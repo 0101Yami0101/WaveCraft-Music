@@ -78,9 +78,17 @@ def upload_video(video_path, title, description, tags, thumbnail_path):
 # Optional test run
 if __name__ == "__main__":
     upload_video(
-        video_path="test.mp4",
-        title="Test Upload",
-        description="Test Description",
-        tags=["test"],
-        thumbnail_path="thumb.png"
+        video_path="D:\\CODE\\Python\\Projects\\YTAuto\\data\\temp\\d714ca19-41f4-0d35-69f9-cc1fe0353c44_visualiser+logo_lyrics.mp4",
+        title=f"Mirror's Dance | Rock | WaveCraft Music ",
+        description="""   
+    Dive into the sound of emotion, rhythm, and atmosphere with WaveCraft Music.
+
+    From late-night drives to quiet moments of reflection, every track is crafted to take you somewhere else.
+
+    Let the music carry you — whether you're chasing memories, creating new ones, or just vibing in the moment.
+
+    🔔 Subscribe for new music regularly
+    🎧 Turn up the volume and feel the wave""",
+        tags=["Rock", "Electronic", "Chill"],
+        thumbnail_path="D:\CODE\Python\Projects\YTAuto\data\d714ca19-41f4-0d35-69f9-cc1fe0353c44_thumbnail.png"
     )
