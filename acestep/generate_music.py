@@ -1,14 +1,19 @@
 import os
 
-# ✅ MUST be before importing or using Client
+# MUST be before importing Client
 os.environ["GRADIO_TEMP_DIR"] = "./temp"
 
+import httpx
 from gradio_client import Client
+
+# LLM constrained decoding can generate 3500+ tokens and takes variable time.
+# A generous timeout prevents httpx.ReadTimeout on slow runs.
+_GRADIO_TIMEOUT = httpx.Timeout(timeout=600.0)
 
 
 class AceStepGenerator:
     def __init__(self, base_url="http://127.0.0.1:7860/"):
-        self.client = Client(base_url)
+        self.client = Client(base_url, httpx_kwargs={"timeout": _GRADIO_TIMEOUT})
         self.initialized = False
 
     # ✅ 1. Initialize model (call ONCE)
@@ -136,23 +141,13 @@ class AceStepGenerator:
         except Exception:
             audio_path = result[8][0]
 
-        # ✅ Extract timestamped lyrics (AutoLRC output)
-        timestamps = None
-        try:
-            timestamps = result[28]["value"]  # THIS is what you want
-        except Exception:
-            print("No timestamps found.")
-
         print("Audio generated:", audio_path)
-        print("Timestamps extracted.")
 
-        return {
-            "audio_path": audio_path,
-            "timestamps": timestamps
-        }
+        return {"audio_path": audio_path}
 
     # ✅ 4. Full pipeline (optional helper)
     def generate_song(self, query):
         metadata = self.generate_metadata(query)
         result = self.generate_audio(metadata)
+        result["lyrics"] = metadata["lyrics"]
         return result

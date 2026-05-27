@@ -24,3 +24,6 @@ lib/
 .env
 auth.json
 secrets.py
+sd_env/lora/dataset/*
+sd_env/lora/processed/*
+assets/chrome_profile/

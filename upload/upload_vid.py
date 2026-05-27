@@ -1,8 +1,10 @@
+import io
 import os
 import pickle
 import google_auth_oauthlib.flow
 import googleapiclient.discovery
 import googleapiclient.http
+from PIL import Image
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 
@@ -36,6 +38,24 @@ def authenticate_youtube():
     return googleapiclient.discovery.build("youtube", "v3", credentials=creds)
 
 
+def _compress_thumbnail(path: str, max_bytes: int) -> io.BytesIO:
+    """Re-encode thumbnail as JPEG, stepping quality down until it fits."""
+    img = Image.open(path).convert("RGB")
+    for quality in (92, 85, 75, 65, 55):
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=quality, optimize=True)
+        if buf.tell() <= max_bytes:
+            buf.seek(0)
+            return buf
+    # Last resort: halve resolution and try again
+    w, h = img.size
+    img = img.resize((w // 2, h // 2), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=75, optimize=True)
+    buf.seek(0)
+    return buf
+
+
 def upload_video(video_path, title, description, tags, thumbnail_path):
     youtube = authenticate_youtube()
 
@@ -64,10 +84,14 @@ def upload_video(video_path, title, description, tags, thumbnail_path):
 
     print("Uploaded Video ID:", video_id)
 
-    # ✅ Upload thumbnail
+    # ✅ Upload thumbnail — compress to JPEG under YouTube's 2 MB limit
+    _THUMB_MAX_BYTES = 2 * 1024 * 1024  # 2 MB
+    thumb_bytes = _compress_thumbnail(thumbnail_path, _THUMB_MAX_BYTES)
     youtube.thumbnails().set(
         videoId=video_id,
-        media_body=googleapiclient.http.MediaFileUpload(thumbnail_path)
+        media_body=googleapiclient.http.MediaIoBaseUpload(
+            thumb_bytes, mimetype="image/jpeg", resumable=False
+        ),
     ).execute()
 
     print("Thumbnail uploaded.")
@@ -78,8 +102,8 @@ def upload_video(video_path, title, description, tags, thumbnail_path):
 # Optional test run
 if __name__ == "__main__":
     upload_video(
-        video_path="D:\\CODE\\Python\\Projects\\YTAuto\\data\\temp\\d714ca19-41f4-0d35-69f9-cc1fe0353c44_visualiser+logo_lyrics.mp4",
-        title=f"Mirror's Dance | Rock | WaveCraft Music ",
+        video_path="D:\\CODE\\Python\\Projects\\YTAuto\\data\\temp\\f7cfc411-df11-9d40-642a-aadd522ece77_visualiser+logo_lyrics.mp4",
+        title=f"Street's Vengeance | Rap, Hip-Hop | WaveCraft Music ",
         description="""   
     Dive into the sound of emotion, rhythm, and atmosphere with WaveCraft Music.
 
@@ -89,6 +113,6 @@ if __name__ == "__main__":
 
     🔔 Subscribe for new music regularly
     🎧 Turn up the volume and feel the wave""",
-        tags=["Rock", "Electronic", "Chill"],
-        thumbnail_path="D:\CODE\Python\Projects\YTAuto\data\d714ca19-41f4-0d35-69f9-cc1fe0353c44_thumbnail.png"
+        tags=["Rap", "Hip-Hop", "Chill"],
+        thumbnail_path="D:\\CODE\\Python\\Projects\\YTAuto\\data\\f7cfc411-df11-9d40-642a-aadd522ece77_thumbnail.png"
     )

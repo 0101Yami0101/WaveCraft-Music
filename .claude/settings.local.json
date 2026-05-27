@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -L \"https://raw.githubusercontent.com/google/fonts/main/ofl/medievalsharp/MedievalSharp.ttf\" -o \"d:/CODE/Python/Projects/YTAuto/assets/MedievalSharp.ttf\" --silent --show-error)"
+    ]
+  }
+}

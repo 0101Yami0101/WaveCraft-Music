@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"d:\\\\CODE\\\\Python\\\\Projects\\\\YTAuto\" -Recurse -Force)",
+      "Bash(Select-Object FullName, PSIsContainer)",
+      "Bash(Sort-Object FullName)",
+      "Bash(Format-List)",
+      "Bash(ls venv/Scripts/pip*)",
+      "Bash(ls sd_env/venv/Scripts/pip*)",
+      "Bash(sd_env/venv/Scripts/pip.exe install *)",
+      "Bash(venv/Scripts/pip.exe install *)",
+      "Bash(venv/Scripts/python.exe -c \"from moviepy import VideoFileClip, ImageClip, CompositeVideoClip; print\\('moviepy OK'\\)\")",
+      "Bash(venv/Scripts/pip.exe show *)",
+      "Bash(venv/Scripts/python.exe -c \"from rembg import remove, new_session; print\\('rembg OK'\\)\")",
+      "Bash(venv/Scripts/python.exe -c \"import onnxruntime; print\\('onnxruntime', onnxruntime.__version__\\)\")",
+      "Bash(sd_env/venv/Scripts/python.exe -c \"from peft import LoraConfig, get_peft_model; print\\('peft OK'\\)\")",
+      "Bash(sd_env/venv/Scripts/python.exe -c \"from peft import LoraConfig, get_peft_model, get_peft_model_state_dict; print\\('peft OK'\\)\")",
+      "Bash(sd_env/venv/Scripts/python.exe -c ' *)",
+      "Bash(sd_envvenvScriptspython.exe -c ' *)"
+    ]
+  }
+}

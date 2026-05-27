@@ -91,8 +91,14 @@ def create_aura_logo_video(video_path, logo_path, output_path="output_aura.mp4")
     # ---------------------------------------------------------
     # 4. BASE LOGOS & POSITION MATH
     # ---------------------------------------------------------
-    logo_scale = 0.05 * 1.4 
-    logo_base = ImageClip(logo_path).with_duration(video.duration).resized(logo_scale)
+    logo_scale = 0.05 * 1.4 * 3   # 3x larger than original
+
+    # Compute proportional size first, then stretch width by 7%
+    _tmp = ImageClip(logo_path).resized(logo_scale)
+    target_w = int(_tmp.size[0] * 1.07)
+    target_h = _tmp.size[1]
+
+    logo_base = ImageClip(logo_path).with_duration(video.duration).resized((target_w, target_h))
     
     video_w, video_h = video.size
     logo_w, logo_h = logo_base.size

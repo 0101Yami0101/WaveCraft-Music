@@ -1,110 +1,118 @@
-from diffusers import StableDiffusionPipeline
-import torch
+"""
+FLUX.1-schnell image generation for the YTAuto pipeline.
+
+Uses Black Forest Labs FLUX.1-schnell with sequential CPU offload so it
+runs on 6GB VRAM (uses system RAM for the rest). First run downloads ~23GB.
+Generation takes 5-15 minutes per image depending on hardware.
+
+Called from bg_process/bg.py via subprocess:
+
+    sd_env/venv/Scripts/python.exe sd_env/generate_imgs.py <prompt> <out_path>
+"""
+
 import os
 import sys
-import json
+
+# Redirect HuggingFace cache to D drive before any HF imports touch the path
+os.environ["HF_HOME"] = r"D:\HuggingFace"
+
+# Load HF_TOKEN from .env if not already set
+_env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+if os.path.exists(_env_path):
+    for _line in open(_env_path):
+        if _line.startswith("HF_TOKEN="):
+            os.environ.setdefault("HF_TOKEN", _line.strip().split("=", 1)[1])
+
+import torch
+from PIL import Image
+from diffusers import FluxPipeline
 
 
-# ================================
-# LOAD MODEL (ONCE)
-# ================================
+# ============================================================
+# CONFIG
+# ============================================================
+
+BASE_MODEL  = "black-forest-labs/FLUX.1-schnell"
+
+GEN_WIDTH   = 1024
+GEN_HEIGHT  = 1024
+OUT_WIDTH   = 1920
+OUT_HEIGHT  = 1080
+
+# schnell is guidance-distilled — scale must be 0, 4 steps is enough
+INFERENCE_STEPS = 4
+GUIDANCE_SCALE  = 0.0
+
+# Prepended to every prompt to lock in the anime aesthetic
+STYLE_PREFIX = (
+    "anime illustration, 2D cel shaded anime art, hand drawn anime style, "
+    "vibrant anime colors, dark gothic anime, ultra detailed anime, "
+    "sharp anime linework, professional anime key visual, "
+)
+
+
+
+# ============================================================
+# PIPELINE
+# ============================================================
+
+_pipe = None
+
 
 def load_pipeline():
-    pipe = StableDiffusionPipeline.from_pretrained(
-        "runwayml/stable-diffusion-v1-5",
-        torch_dtype=torch.float16
-    ).to("cuda")
+    global _pipe
+    if _pipe is not None:
+        return _pipe
 
-    pipe.enable_attention_slicing()
+    print(f"Loading FLUX.1-schnell (first run downloads ~23GB)...")
+    pipe = FluxPipeline.from_pretrained(
+        BASE_MODEL,
+        torch_dtype=torch.bfloat16,
+    )
+
+    # Model CPU offload: moves whole components (transformer/VAE/encoders)
+    # between RAM and VRAM. Much faster than sequential offload on low VRAM.
+    pipe.enable_model_cpu_offload()
     pipe.enable_vae_slicing()
+    pipe.enable_attention_slicing()
 
+    _pipe = pipe
     return pipe
 
 
-# ================================
-# IMAGE GENERATION
-# ================================
-
-STYLE_SUFFIX = "anime style, vibrant colors, ubject centered, dark background, spotlight lighting"
-NEGATIVE_PROMPT = "blurry, low quality, distorted face, bad anatomy, extra limbs"
-
-
-def generate_images_from_scenes(scenes, output_dir):
-    os.makedirs(output_dir, exist_ok=True)
-
+def generate_bg_image(prompt: str, output_path: str) -> str:
+    """Generate one bg image at 1920x1080, return output_path."""
     pipe = load_pipeline()
 
-    image_paths = []
+    print(f"Prompt: {prompt}")
+    print("Generating (FLUX 4 steps — this takes a few minutes on 6GB VRAM)...")
 
-    for i, scene in enumerate(scenes):
-        try:
-            desc = scene["image_description"]
-            prompt = f"{desc}, {STYLE_SUFFIX}"
+    image = pipe(
+        prompt,
+        num_inference_steps=INFERENCE_STEPS,
+        guidance_scale=GUIDANCE_SCALE,
+        width=GEN_WIDTH,
+        height=GEN_HEIGHT,
+    ).images[0]
 
-            print(f"\n Generating image {i+1}/{len(scenes)}")
-            print("Prompt:", prompt)
+    image = image.resize((OUT_WIDTH, OUT_HEIGHT), Image.LANCZOS)
 
-            image = pipe(
-                prompt,
-                negative_prompt=NEGATIVE_PROMPT,
-                num_inference_steps=25,
-                guidance_scale=7.5
-            ).images[0]
-
-            filename = os.path.join(output_dir, f"image{i+1}.png")
-            image.save(filename)
-
-            image_paths.append(filename)
-
-            print(f" Saved: {filename}")
-
-        except Exception as e:
-            print(f" Error generating image {i}: {e}")
-
-    print("\n All images generated!")
-
-    return image_paths
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    image.save(output_path, "PNG")
+    print(f"Saved: {output_path}")
+    return output_path
 
 
-# ================================
-# MAIN (ENTRY FROM SUBPROCESS)
-# ================================
+# ============================================================
+# CLI ENTRY
+# ============================================================
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise ValueError("No JSON path provided")
+    if len(sys.argv) < 3:
+        print("Usage: generate_imgs.py <prompt> <output_path>")
+        sys.exit(1)
 
-    json_path = sys.argv[1]
+    prompt = sys.argv[1]
+    output_path = sys.argv[2]
 
-    if not os.path.exists(json_path):
-        raise FileNotFoundError(f"JSON not found: {json_path}")
-
-    # Extract ID
-    file_id = os.path.splitext(os.path.basename(json_path))[0]
-
-    # Base project path
-    base_dir = r"D:\CODE\Python\Projects\YTAuto"
-
-    # Load scenes
-    with open(json_path, "r") as f:
-        scenes = json.load(f)
-
-    # Output directory → data/shared/{id}/
-    output_dir = os.path.join(base_dir, "data", "shared", file_id)
-
-    # Generate images
-    image_paths = generate_images_from_scenes(scenes, output_dir)
-
-    # Save paths file (optional but useful)
-    paths_file = os.path.join(output_dir, "paths.json")
-    with open(paths_file, "w") as f:
-        json.dump(image_paths, f, indent=2)
-
-    print(f"\n Saved image paths → {paths_file}")
-
-   
-    try:
-        os.remove(json_path)
-        print(f" Deleted input JSON: {json_path}")
-    except Exception as e:
-        print(f" Failed to delete JSON: {e}")
+    generate_bg_image(prompt, output_path)
