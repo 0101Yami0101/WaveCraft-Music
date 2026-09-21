@@ -65,7 +65,14 @@ class ChatGPTCrawler:
         opts.add_argument("--window-size=1440,900")
         opts.add_argument("--disable-notifications")
 
-        self.driver = uc.Chrome(options=opts, headless=False, version_main=148)
+        # version_main is left unset so undetected-chromedriver matches
+        # whatever Chrome is actually installed. Pinning it (this was fixed
+        # at 148) breaks the moment Chrome auto-updates itself, which it
+        # does silently. Set CHROME_MAJOR_VERSION only to override.
+        pinned = os.getenv("CHROME_MAJOR_VERSION", "").strip()
+        version_main = int(pinned) if pinned.isdigit() else None
+
+        self.driver = uc.Chrome(options=opts, headless=False, version_main=version_main)
         self.driver.set_script_timeout(120)   # for execute_async_script downloads
         self._wait  = WebDriverWait(self.driver, 30)
         log.info("Browser ready")
@@ -862,7 +869,7 @@ class ChatGPTCrawler:
 
 def _jitter(lo: float, hi: float):
     time.sleep(random.uniform(lo, hi))
-
+#  Theme: Warrior's Battlecry. Unique brighter but rough color scheme. War inspired mini-skirt and tops to look like war outfit
 
 def _build_prompt(scene: str) -> str:
     return (
@@ -878,9 +885,9 @@ def _build_prompt(scene: str) -> str:
         "The character design, outfit, pose, camera angle, and background scene "
         "must ALL be different from the reference — do not copy or closely imitate "
         "the reference composition in any way. "
-        "Think of an entirely new setup: different body pose, different framing, "
+        "Think of an entirely new setup: different body pose, different framing, Mostly close-up angles. "
         "different environment, unique character look — while keeping the same "
-        "dark gothic anime aesthetic and quality level as the reference. "
+        "dark gothic hot anime aesthetic and quality level as the reference. "
         f"Scene to illustrate: {scene}"
     )
 
@@ -899,7 +906,7 @@ def _build_thumbnail_prompt(song_title: str) -> str:
     )
 
 
-_FIXED_REFERENCE = Path(r"D:\CODE\Python\Projects\YTAuto\sd_env\lora\dataset\file_0000000042d8720881ec3e5b9424e2ef.png")
+_FIXED_REFERENCE = Path(r"D:\CODE\Python\Projects\YTAuto\sd_env\lora\dataset\file_00000000f5c071fab435a21341026fae.png")
 
 def _pick_reference_image() -> Optional[Path]:
     """Return the fixed style reference image."""

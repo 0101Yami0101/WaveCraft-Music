@@ -2,8 +2,11 @@ import json
 import os
 import time
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CHECKPOINT_DIR = os.path.join(BASE_DIR, "data", "checkpoints")
+from config import DATA_DIR
+
+# Lives under DATA_DIR so that pointing YTAUTO_DATA_DIR at a mounted volume
+# makes an interrupted cloud run resumable on the next invocation.
+CHECKPOINT_DIR = os.path.join(str(DATA_DIR), "checkpoints")
 
 
 class CheckpointManager:

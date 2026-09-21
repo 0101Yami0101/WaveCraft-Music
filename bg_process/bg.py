@@ -1,108 +1,48 @@
-﻿import subprocess
-import time
-import requests
-import ollama
-import json
-import re
+"""
+Background artwork and song metadata.
+
+The prompts are the tuned originals; what changed underneath them is the
+plumbing. The local Ollama server became a hosted free-tier LLM called with
+a response schema, and the Selenium/ChatGPT DALL-E crawler became a real
+image API. Nothing here starts or kills a subprocess any more, which is
+what made the old version workstation-only.
+"""
 import os
+import re
 
-# Root of the YTAuto project (one level up from bg_process/)
-_BG_DIR = os.path.dirname(os.path.abspath(__file__))
-BASE_DIR = os.path.dirname(_BG_DIR)
+from config import SHARED_DIR, TEMP_DIR, ensure_dirs
+from services import images, llm
+from bg_process.thumbnail import create_thumbnail
+from bg_process.video_gen import generate_loop_bg_video
 
-
-# ============================================================
-# OLLAMA LIFECYCLE
-# ============================================================
-
-def is_ollama_running():
-    try:
-        requests.get("http://localhost:11434")
-        return True
-    except:
-        return False
-
-
-def start_ollama_server():
-    print("ðŸš€ Starting Ollama server...")
-    proc = subprocess.Popen(
-        ["ollama", "serve"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-
-    for _ in range(15):
-        if is_ollama_running():
-            print("âœ… Ollama ready")
-            return proc
-        time.sleep(1)
-
-    raise RuntimeError("âŒ Failed to start Ollama")
-
-
-def stop_ollama_server(force=True, timeout=5):
-    print("ðŸ›‘ Stopping Ollama server...")
-
-    try:
-        requests.post("http://localhost:11434/api/stop", timeout=2)
-    except:
-        pass
-
-    for _ in range(timeout):
-        try:
-            requests.get("http://localhost:11434", timeout=1)
-            time.sleep(1)
-        except:
-            print("âœ… Ollama stopped gracefully")
-            return
-
-    if force:
-        print("ðŸ’€ Force killing Ollama processes...")
-        try:
-            subprocess.run(
-                ["taskkill", "/F", "/IM", "ollama.exe", "/T"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            print("âœ… Ollama force killed")
-        except Exception as e:
-            print("âŒ Failed to kill Ollama:", e)
-
-    try:
-        requests.get("http://localhost:11434", timeout=1)
-        print("âš ï¸ Ollama still running (unexpected)")
-    except:
-        print("âœ… Ollama fully stopped")
+# Re-exported so existing callers of bg.extract_json keep working.
+extract_json = llm.extract_json
 
 
 # ============================================================
-# JSON EXTRACTOR
+# RESPONSE SCHEMAS
 # ============================================================
 
-def extract_json(text):
-    try:
-        return json.loads(text)
-    except:
-        pass
+_SCENE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {"scene": {"type": "STRING"}},
+    "required": ["scene"],
+}
 
-    candidates = re.findall(r"\{.*?\}|\[.*?\]", text, re.DOTALL)
-    for candidate in candidates:
-        try:
-            return json.loads(candidate)
-        except:
-            continue
-
-    cleaned = re.sub(r"```.*?```", "", text.strip(), flags=re.DOTALL)
-    try:
-        return json.loads(cleaned)
-    except Exception as e:
-        print("âŒ JSON parse error:", e)
-
-    raise ValueError("âŒ Could not extract valid JSON from LLM output")
+_DETAILS_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "name": {"type": "STRING"},
+        "genre": {"type": "STRING"},
+        "tags": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "description": {"type": "STRING"},
+    },
+    "required": ["name", "genre", "tags", "description"],
+}
 
 
 # ============================================================
-# OLLAMA PROMPTS
+# PROMPTS
 # ============================================================
 
 def _scene_is_female_character(scene: str) -> bool:
@@ -113,7 +53,7 @@ def _scene_is_female_character(scene: str) -> bool:
     return has_female and not has_male
 
 
-def generate_bg_prompt(lrc_text, request_prompt, model="mistral:7b-instruct"):
+def generate_bg_prompt(lrc_text, request_prompt):
     """Return a single character-focused scene description that fits the song mood."""
     prompt = f"""You are a music video cover-art director. Based on the user's request and the song lyrics, produce ONE cover-art scene description. The image will be the static background for the entire video and a second thumbnail variation will be generated from it later.
 
@@ -149,20 +89,13 @@ SONG LYRICS:
 
     max_attempts = 4
     for attempt in range(1, max_attempts + 1):
-        response = ollama.chat(
-            model=model,
-            messages=[{"role": "user", "content": prompt}],
-            keep_alive=0,
-        )
-
-        raw = response["message"]["content"].strip()
-        print(f"\nRAW SCENE OUTPUT (attempt {attempt}/{max_attempts}):\n{raw[:500]}\n")
-
-        parsed = extract_json(raw)
+        parsed = llm.chat_json(prompt, temperature=0.9, schema=_SCENE_SCHEMA)
         if "scene" not in parsed:
             raise ValueError("LLM response missing 'scene' field")
 
         scene = str(parsed["scene"]).strip()
+        print(f"\nScene (attempt {attempt}/{max_attempts}): {scene[:300]}\n")
+
         if _scene_is_female_character(scene):
             return scene
 
@@ -171,7 +104,8 @@ SONG LYRICS:
     raise ValueError("Failed to generate a female-only main-character scene after retries")
 
 
-def generate_details(lrc_text, request_prompt, model="mistral:7b-instruct"):
+def generate_details(lrc_text, request_prompt):
+    """Return the song's title, genre, tags and description."""
     prompt = f"""You are a music producer creating song metadata. Based on the user's request and the generated lyrics, create a JSON object with ONLY these fields:
 
 USER REQUEST: {request_prompt}
@@ -194,21 +128,12 @@ Requirements:
 SONG LYRICS:
 {lrc_text}"""
 
-    response = ollama.chat(
-        model=model,
-        messages=[{"role": "user", "content": prompt}],
-        keep_alive=0,
-    )
-
-    raw = response["message"]["content"].strip()
-    print(f"\nðŸ§  RAW DETAILS OUTPUT:\n{raw[:800]}\n")
-
-    details = extract_json(raw)
-    for field in ["name", "genre", "tags", "description"]:
+    details = llm.chat_json(prompt, temperature=0.85, schema=_DETAILS_SCHEMA)
+    for field in ("name", "genre", "tags", "description"):
         if field not in details:
             raise ValueError(f"Missing required field: {field}")
 
-    print(f"\nðŸŽµ Generated song details:")
+    print("\nGenerated song details:")
     print(f"   Name: {details['name']}")
     print(f"   Genre: {details['genre']}")
     print(f"   Tags: {', '.join(details['tags'])}")
@@ -218,60 +143,87 @@ SONG LYRICS:
 
 
 # ============================================================
-# MAIN ENTRY
+# MAIN ENTRIES
 # ============================================================
+
+def generate_scene_and_details(lrc_text, request_prompt) -> dict:
+    """
+    The text-only half: the cover-art scene description plus song metadata.
+
+    Split out from image generation so the hybrid pipeline can run this in
+    the cloud (it needs the lyrics and an LLM) while the artwork itself is
+    produced on the workstation, which is the only place the ChatGPT
+    browser flow can run. Returns everything songstore.create_song needs.
+    """
+    scene = generate_bg_prompt(lrc_text, request_prompt)
+    details = generate_details(lrc_text, request_prompt)
+    return {
+        "scene": scene,
+        "song_name": details["name"],
+        "genre": details["genre"],
+        "tags": details["tags"],
+        "description": details["description"],
+    }
+
 
 def generate_bg_image_and_details(id, lrc_text, request_prompt):
     """
-    Generate the single background image and the song metadata.
+    Generate the background image, the looping motion clip, the thumbnail
+    and the song metadata.
 
     Returns dict with:
         - 'bg_image_path': Path to the 1920x1080 PNG bg image
+        - 'bg_loop_video_path': Path to a short loop-friendly bg video
         - 'thumbnail_path': Path to the generated thumbnail PNG
         - 'song_name', 'description', 'genre', 'tags'
     """
+    ensure_dirs()
 
-    # ----- Ollama: scene + details -----
-    proc = None
-    if not is_ollama_running():
-        proc = start_ollama_server()
-    else:
-        print("âš¡ Ollama already running")
+    print("\nGenerating bg scene prompt and song details...\n")
+    text = generate_scene_and_details(lrc_text, request_prompt)
+    scene = text["scene"]
+    details = {
+        "name": text["song_name"],
+        "genre": text["genre"],
+        "tags": text["tags"],
+        "description": text["description"],
+    }
 
-    try:
-        print("\nðŸ“‹ Generating bg scene prompt and song details with Ollama...\n")
-        scene = generate_bg_prompt(lrc_text, request_prompt)
-        details = generate_details(lrc_text, request_prompt)
-    finally:
-        stop_ollama_server()
+    bg_image_path = str(SHARED_DIR / f"{id}_bg.png")
+    thumbnail_path = str(SHARED_DIR / f"{id}_thumbnail.png")
 
-    print(f"\nðŸŽ¬ Scene: {scene}")
-
-    # ----- ChatGPT / DALL-E 3: generate background + thumbnail -----
-    shared_dir = os.path.join(BASE_DIR, "data", "shared")
-    os.makedirs(shared_dir, exist_ok=True)
-
-    bg_image_path = os.path.join(shared_dir, f"{id}_bg.png")
-    thumbnail_path = os.path.join(shared_dir, f"{id}_thumbnail.png")
-
-    print("\nðŸŽ¨ Generating background + thumbnail via ChatGPT (DALL-E 3)...\n")
-    from chatgpt.crawler import generate_bg_and_thumbnail_images as _chatgpt_gen_pair
-    _chatgpt_gen_pair(scene, details["name"], bg_image_path, thumbnail_path)
-
+    print("\nGenerating background artwork...\n")
+    images.generate_bg_image(scene, bg_image_path)
     if not os.path.exists(bg_image_path):
-        raise FileNotFoundError(f"ChatGPT did not produce {bg_image_path}")
-    if not os.path.exists(thumbnail_path):
-        raise FileNotFoundError(f"ChatGPT did not produce {thumbnail_path}")
+        raise FileNotFoundError(f"Image backend did not produce {bg_image_path}")
+    print(f"Background image created: {bg_image_path}")
 
-    print(f"\nâœ… Background image created: {bg_image_path}")
-    print(f"âœ… Thumbnail image created: {thumbnail_path}")
+    print("\nCompositing thumbnail...\n")
+    create_thumbnail(
+        bg_image_path=bg_image_path,
+        song_name=details["name"],
+        genre=details["genre"],
+        output_path=thumbnail_path,
+    )
+
+    print("\nGenerating background motion clip...\n")
+    bg_loop_video_path = generate_loop_bg_video(
+        image_path=bg_image_path,
+        run_id=id,
+        output_dir=str(TEMP_DIR),
+        width=1920,
+        height=1080,
+        fps=30,
+        clip_seconds=12.0,
+    )
+    print(f"Loop motion video created: {bg_loop_video_path}")
 
     return {
         "bg_image_path": bg_image_path,
+        "bg_loop_video_path": bg_loop_video_path,
         "thumbnail_path": thumbnail_path,
         "song_name":   details["name"],
         "description": details["description"],
         "genre":       details["genre"],
         "tags":        details["tags"],
     }
-

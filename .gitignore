@@ -5,10 +5,12 @@ __pycache__/
 
 upload/client_secrets.json
 upload/token.pickle
+upload/token.json
 ffmpeg
 data/shared/*
 data/*png
 data/temp/*
+data/checkpoints/*
 temp/*
 maintemp.py
 
@@ -22,8 +24,18 @@ lib/
 
 # Secret files (API keys, tokens)
 .env
+.env.modal
 auth.json
 secrets.py
 sd_env/lora/dataset/*
 sd_env/lora/processed/*
 assets/chrome_profile/
+.mp3
+.png
+/assets/*
+data/downloads/*
+
+# Keep a bundled display font for the thumbnail compositor, which the
+# blanket /assets/* rule above would otherwise exclude.
+!assets/fonts/
+!assets/fonts/**

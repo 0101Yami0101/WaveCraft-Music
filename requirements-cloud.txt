@@ -1,0 +1,20 @@
+# Cloud runtime dependencies.
+#
+# Deliberately much smaller than requirements.txt: the cloud path has no
+# browser to drive (selenium, undetected-chromedriver), no local LLM
+# (ollama), and no MoviePy — the video is now a single ffmpeg graph, so
+# librosa/numba/imageio/pycairo all go with it.
+#
+# Add gradio_client only if you set MUSIC_BACKEND=local and are running
+# your own AceStep server in the container.
+
+numpy>=2.0
+pillow>=11.0
+scipy>=1.14
+tqdm>=4.67
+requests>=2.32
+python-dotenv>=1.0
+
+google-api-python-client>=2.190
+google-auth>=2.40
+google-auth-oauthlib>=1.3

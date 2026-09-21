@@ -1,19 +1,25 @@
+"""
+YTAuto pipeline — generate a song, build its video, upload it.
+
+Four checkpointed steps, down from five: the waveform render and the logo
+overlay are now one pass. Every backend (music, LLM, images) is selected by
+environment variable, so this same file runs on the workstation with local
+AceStep and Ollama, or in a container with hosted APIs.
+"""
 import os
 import shutil
 
-from acestep.generate_music import AceStepGenerator
-from visuals.seewav_standalone import generate_waveform_video
+from config import BASE_DIR, DATA_DIR, LOGO_PATH, SHARED_DIR, TEMP_DIR, ensure_dirs
 from bg_process.bg import generate_bg_image_and_details
-from fg_process.logo_overlay import create_aura_logo_video
-from upload.upload_vid import upload_video
-from acestep.acestep_manager import start_acestep, stop_acestep, is_acestep_running
+from bg_process.video_gen import generate_loop_bg_video
 from checkpoint import CheckpointManager
+from services.music import generate_song
+from upload.upload_vid import upload_video
+from visuals.render import generate_music_video
 
 # ============================================================
 # CONFIGURATION
 # ============================================================
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Resume from the last successful step if the pipeline was interrupted.
 # Set to False to always run the full pipeline from scratch.
@@ -24,35 +30,60 @@ CHECKPOINT_ENABLED = True
 # Set to False to keep the final video and thumbnail locally.
 CLEANUP_AFTER_UPLOAD = True
 
-ACESTEP_CHECKPOINTS = r"D:\CODE\Python\Projects\AceStep\checkpoints"
+DEFAULT_REQUEST = (
+    "Punk Rock song about Dreams."
+    "Guitar riff intros and outros. Classic drums. Flute music in middle and flute music ad-libs"
+    "Chill but energetic music with upbeat and jolly vibe"
+    "Emotional, energetic, motivational, Lively"
+)
+
+CHANNEL_BLURB = (
+    "Dive into the sound of emotion, rhythm, and atmosphere with WaveCraft Music.\n\n"
+    "From late-night drives to quiet moments of reflection, every track is crafted "
+    "to take you somewhere else.\n\n"
+    "Let the music carry you — whether you're chasing memories, creating new ones, "
+    "or just vibing in the moment.\n\n"
+    "🔔 Subscribe for new music regularly\n"
+    "🎧 Turn up the volume and feel the wave\n"
+)
 
 
 # ============================================================
 # CLEANUP
 # ============================================================
 
+def _prune_empty_audio_dir(audio_path) -> None:
+    """Remove the audio's parent folder if it is now empty and not shared."""
+    if not audio_path:
+        return
+
+    audio_dir = os.path.abspath(os.path.dirname(audio_path))
+    protected = {os.path.abspath(str(p)) for p in (BASE_DIR, DATA_DIR, TEMP_DIR, SHARED_DIR)}
+    protected.add(os.path.abspath(os.path.join(str(BASE_DIR), "temp")))
+
+    if audio_dir in protected or not os.path.isdir(audio_dir):
+        return
+
+    try:
+        if not os.listdir(audio_dir):
+            os.rmdir(audio_dir)
+            print(f"  Folder: {os.path.basename(audio_dir)}")
+    except OSError as e:
+        print(f"  Skipped {os.path.basename(audio_dir)}: {e}")
+
+
 def _cleanup_run(
     audio_path=None,
     bg_image_path=None,
-    wave_video_path=None,
-    afterlogo_video_path=None,
+    bg_loop_video_path=None,
     final_video_path=None,
     thumbnail_path=None,
     chk: CheckpointManager | None = None,
 ):
     """Delete intermediate and (optionally) final output files."""
-    print("\n🧹 Cleaning up pipeline data...")
+    print("\nCleaning up pipeline data...")
 
-    intermediates = [bg_image_path, wave_video_path]
-    # Only treat afterlogo as an intermediate if it isn't the final video.
-    if afterlogo_video_path and afterlogo_video_path != final_video_path:
-        intermediates.append(afterlogo_video_path)
-
-    # AceStep writes audio to a temp subfolder — delete the whole folder
-    audio_dir = os.path.dirname(audio_path) if audio_path else None
-    gradio_tmp = os.path.join(BASE_DIR, "temp")
-    if audio_dir and os.path.isdir(audio_dir) and audio_dir not in (BASE_DIR, gradio_tmp):
-        intermediates.append(audio_dir)
+    intermediates = [bg_image_path, bg_loop_video_path, audio_path]
 
     finals = [final_video_path, thumbnail_path] if CLEANUP_AFTER_UPLOAD else []
 
@@ -62,32 +93,40 @@ def _cleanup_run(
         try:
             if os.path.isdir(item):
                 shutil.rmtree(item)
-                print(f"  🗑️  Folder: {os.path.basename(item)}")
+                print(f"  Folder: {os.path.basename(item)}")
             elif os.path.exists(item):
                 os.remove(item)
-                print(f"  🗑️  File:   {os.path.basename(item)}")
+                print(f"  File:   {os.path.basename(item)}")
         except Exception as e:
-            print(f"  ⚠️  Skipped {os.path.basename(str(item))}: {e}")
+            print(f"  Skipped {os.path.basename(str(item))}: {e}")
+
+    # AceStep drops its audio in a per-run subfolder. Remove that folder only
+    # once it is empty and only when it is not a directory the pipeline shares
+    # — the previous version rmtree'd the audio file's parent unconditionally,
+    # which takes everything else in it too if the audio is not in a folder
+    # of its own.
+    _prune_empty_audio_dir(audio_path)
 
     if chk:
         chk.delete()
 
-    print("✅ Cleanup complete\n")
+    print("Cleanup complete\n")
 
 
 # ============================================================
 # PIPELINE
 # ============================================================
 
-def init_pipeline():
-    request = (
-        "Song name and about is 'Alone'. Future Bass + Festival Trap + EDM song. "
-        "About 142 BPM, D Major Key, 4/4 time signature, Emotional Melodic Intro, "
-        "Energetic Bass drops, Uplifting yet lonely atmosphere, Big festival-style synths. "
-        "Nostalgic, emotional, energetic, motivational"
-    )
+def init_pipeline(request: str | None = None, custom_lyrics: str | None = None):
+    """
+    `custom_lyrics`, when given, is used verbatim instead of LLM-written
+    lyrics — the rest of the song (caption, bpm, key, artwork) is still
+    auto-composed to match `request`'s mood.
+    """
+    request = request or os.getenv("SONG_REQUEST") or DEFAULT_REQUEST
+    total_steps = 4
 
-    total_steps = 5
+    ensure_dirs()
 
     print("=" * 60)
     print("  YTAuto Pipeline")
@@ -105,7 +144,7 @@ def init_pipeline():
         run_id, _ = chk.find_latest()
         if run_id:
             chk.load(run_id)
-            print(f"🔄 Resuming pipeline run: {run_id}\n")
+            print(f"Resuming pipeline run: {run_id}\n")
 
     step_num = 0
 
@@ -114,20 +153,8 @@ def init_pipeline():
     # ----------------------------------------------------------
     step_num += 1
     if not chk.is_done("audio_generated"):
-        print(f"▶  Step {step_num}/{total_steps}: Generating audio...")
-        acestep_proc = None
-        try:
-            if not is_acestep_running():
-                acestep_proc = start_acestep()
-            else:
-                print("⚡ AceStep already running")
-
-            generator = AceStepGenerator()
-            generator.initialize(ACESTEP_CHECKPOINTS)
-            result = generator.generate_song(request)
-        finally:
-            if acestep_proc:
-                stop_acestep(acestep_proc)
+        print(f"Step {step_num}/{total_steps}: Generating audio...")
+        result = generate_song(request, lyrics=custom_lyrics)
 
         audio_path = result["audio_path"]
         lyrics = result["lyrics"]
@@ -142,16 +169,17 @@ def init_pipeline():
         d = chk.get("audio_generated")
         audio_path = d["audio_path"]
         lyrics = d["lyrics"]
-        print(f"⏭️  Step {step_num}/{total_steps}: Audio already generated — skipping.\n")
+        print(f"Step {step_num}/{total_steps}: Audio already generated — skipping.\n")
 
     # ----------------------------------------------------------
-    # STEP — Background image & song details
+    # STEP — Background artwork, thumbnail & song details
     # ----------------------------------------------------------
     step_num += 1
     if not chk.is_done("bg_image_created"):
-        print(f"▶  Step {step_num}/{total_steps}: Generating background image & song details...")
+        print(f"Step {step_num}/{total_steps}: Generating artwork & song details...")
         bg_result = generate_bg_image_and_details(run_id, lyrics, request)
         bg_image_path = bg_result["bg_image_path"]
+        bg_loop_video_path = bg_result["bg_loop_video_path"]
         thumbnail_path = bg_result["thumbnail_path"]
         song_name     = bg_result["song_name"]
         description   = bg_result["description"]
@@ -159,6 +187,7 @@ def init_pipeline():
         tags          = bg_result["tags"]
         chk.save("bg_image_created", {
             "bg_image_path": bg_image_path,
+            "bg_loop_video_path": bg_loop_video_path,
             "thumbnail_path": thumbnail_path,
             "song_name":     song_name,
             "description":   description,
@@ -168,6 +197,14 @@ def init_pipeline():
     else:
         d             = chk.get("bg_image_created")
         bg_image_path = d["bg_image_path"]
+        bg_loop_video_path = d.get("bg_loop_video_path")
+        if not bg_loop_video_path or not os.path.exists(bg_loop_video_path):
+            print("Rebuilding loop background clip from existing bg image...")
+            bg_loop_video_path = generate_loop_bg_video(
+                image_path=bg_image_path,
+                run_id=run_id,
+                output_dir=str(TEMP_DIR),
+            )
         thumbnail_path = d.get("thumbnail_path")
         if not thumbnail_path:
             raise RuntimeError(
@@ -178,65 +215,38 @@ def init_pipeline():
         description   = d["description"]
         genre         = d["genre"]
         tags          = d["tags"]
-        print(f"⏭️  Step {step_num}/{total_steps}: Background image already created — skipping.\n")
+        print(f"Step {step_num}/{total_steps}: Artwork already created — skipping.\n")
 
     # ----------------------------------------------------------
-    # STEP — Waveform visualizer (over the static bg image)
+    # STEP — Video render (vignette + logo auras, single encode)
     # ----------------------------------------------------------
     step_num += 1
-    if not chk.is_done("waveform_created"):
-        print(f"▶  Step {step_num}/{total_steps}: Generating waveform visualizer...")
-        wave_video_path = generate_waveform_video(
+    if not chk.is_done("video_rendered"):
+        print(f"Step {step_num}/{total_steps}: Rendering video...")
+        final_video_path = generate_music_video(
             audio_path=audio_path,
-            output_path=os.path.join(BASE_DIR, "data", "temp", f"{run_id}_visualiser.mp4"),
-            rate=30,
-            white_bg=False,
-            width=1920,
-            height=1080,
-            stereo=True,
+            output_path=str(TEMP_DIR / f"{run_id}_final.mp4"),
             bg_image=bg_image_path,
+            bg_video=bg_loop_video_path,
+            logo_path=str(LOGO_PATH) if LOGO_PATH.exists() else None,
+            rate=30,
         )
-        chk.save("waveform_created", {"wave_video_path": wave_video_path})
+        chk.save("video_rendered", {"final_video_path": final_video_path})
     else:
-        wave_video_path = chk.get("waveform_created")["wave_video_path"]
-        print(f"⏭️  Step {step_num}/{total_steps}: Waveform already created — skipping.\n")
-
-    # ----------------------------------------------------------
-    # STEP — Logo overlay
-    # ----------------------------------------------------------
-    step_num += 1
-    if not chk.is_done("logo_overlay_done"):
-        print(f"▶  Step {step_num}/{total_steps}: Adding logo overlay...")
-        logo_path = os.path.join(BASE_DIR, "assets", "logo.png")
-        afterlogo_video_path = create_aura_logo_video(
-            wave_video_path,
-            logo_path,
-            os.path.join(BASE_DIR, "data", "temp", f"{run_id}_visualiser+logo.mp4"),
-        )
-        chk.save("logo_overlay_done", {"afterlogo_video_path": afterlogo_video_path})
-    else:
-        afterlogo_video_path = chk.get("logo_overlay_done")["afterlogo_video_path"]
-        print(f"⏭️  Step {step_num}/{total_steps}: Logo overlay already done — skipping.\n")
-
-    final_video_path = afterlogo_video_path
+        final_video_path = chk.get("video_rendered")["final_video_path"]
+        print(f"Step {step_num}/{total_steps}: Video already rendered — skipping.\n")
 
     # ----------------------------------------------------------
     # STEP — YouTube upload
     # ----------------------------------------------------------
     step_num += 1
     if not chk.is_done("uploaded"):
-        print(f"▶  Step {step_num}/{total_steps}: Uploading to YouTube...")
+        print(f"Step {step_num}/{total_steps}: Uploading to YouTube...")
         tags_str = " ".join(f"#{tag}" for tag in tags)
         description_full = (
             f"{description}\n\n"
             ".\n.\n\n"
-            "Dive into the sound of emotion, rhythm, and atmosphere with WaveCraft Music.\n\n"
-            "From late-night drives to quiet moments of reflection, every track is crafted "
-            "to take you somewhere else.\n\n"
-            "Let the music carry you — whether you're chasing memories, creating new ones, "
-            "or just vibing in the moment.\n\n"
-            "🔔 Subscribe for new music regularly\n"
-            f"🎧 Turn up the volume and feel the wave\n{tags_str}"
+            f"{CHANNEL_BLURB}{tags_str}"
         )
         video_id = upload_video(
             video_path=final_video_path,
@@ -247,20 +257,22 @@ def init_pipeline():
         )
         chk.save("uploaded", {"video_id": video_id})
     else:
-        print(f"⏭️  Step {step_num}/{total_steps}: Already uploaded — skipping.\n")
+        video_id = chk.get("uploaded")["video_id"]
+        print(f"Step {step_num}/{total_steps}: Already uploaded — skipping.\n")
 
     # ----------------------------------------------------------
     # DONE
     # ----------------------------------------------------------
     chk.complete()
-    print("\n✅ Pipeline executed successfully")
+    print("\nPipeline executed successfully")
 
     _cleanup_run(
         audio_path=audio_path,
         bg_image_path=bg_image_path,
-        wave_video_path=wave_video_path,
-        afterlogo_video_path=afterlogo_video_path,
+        bg_loop_video_path=bg_loop_video_path,
         final_video_path=final_video_path,
         thumbnail_path=thumbnail_path,
         chk=chk,
     )
+
+    return video_id

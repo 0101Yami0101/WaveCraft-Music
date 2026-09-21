@@ -1,0 +1,76 @@
+name: Daily song
+
+# The zero-GPU route. Public repos get unlimited free Actions minutes, so
+# the compute here costs nothing; only the music generation is paid, via
+# fal.ai at roughly $0.036 a song. On a private repo the Free plan allows
+# 2000 minutes a month, which a daily run of this length will exhaust —
+# either make the repo public or use the Modal deployment instead.
+on:
+  schedule:
+    - cron: "0 3 * * *"      # 03:00 UTC daily
+  workflow_dispatch:
+    inputs:
+      request:
+        description: "Song request prompt (blank uses the pipeline default)"
+        required: false
+        type: string
+
+concurrency:
+  group: daily-song
+  cancel-in-progress: false
+
+permissions:
+  contents: write            # only to append the run log, see the last step
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    env:
+      MUSIC_BACKEND: fal
+      LLM_BACKEND: gemini
+      IMAGE_BACKEND: together
+      BG_MOTION: ffmpeg
+      PYTHONIOENCODING: utf-8
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+      FAL_KEY: ${{ secrets.FAL_KEY }}
+      YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+      SONG_REQUEST: ${{ inputs.request }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg and a display font
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          mkdir -p assets/fonts
+          curl -fsSL -o assets/fonts/Anton-Regular.ttf \
+            https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || true
+
+      - name: Install Python dependencies
+        run: pip install -r requirements-cloud.txt
+
+      - name: Run pipeline
+        run: python main.py
+
+      - name: Record the run
+        # Doubles as the keepalive: a public repo with no activity for 60
+        # days has its scheduled workflows disabled by GitHub, and this
+        # commit resets that clock every day.
+        if: always()
+        run: |
+          mkdir -p data
+          echo "$(date -u +%FT%TZ) job=${{ github.run_number }} result=${{ job.status }}" >> data/runs.log
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/runs.log
+          git diff --staged --quiet || git commit -m "chore: log daily run ${{ github.run_number }}"
+          git push
