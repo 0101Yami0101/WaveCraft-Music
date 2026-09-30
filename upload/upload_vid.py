@@ -134,7 +134,7 @@ def _compress_thumbnail(path: str, max_bytes: int) -> io.BytesIO:
 # UPLOAD
 # ============================================================
 
-def upload_video(video_path, title, description, tags, thumbnail_path):
+def upload_video(video_path, title, description, tags, thumbnail_path=None):
     """
     Upload a video and set its thumbnail. Returns the YouTube video id.
 
@@ -167,6 +167,10 @@ def upload_video(video_path, title, description, tags, thumbnail_path):
     response = request.execute()
     video_id = response["id"]
     print("Uploaded Video ID:", video_id)
+
+    # Shorts pass None: YouTube picks a Short's cover from its own frames.
+    if not thumbnail_path:
+        return video_id
 
     thumb_bytes = _compress_thumbnail(thumbnail_path, _THUMB_MAX_BYTES)
     youtube.thumbnails().set(

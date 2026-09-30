@@ -3,7 +3,8 @@
 # Deliberately much smaller than requirements.txt: the cloud path has no
 # browser to drive (selenium, undetected-chromedriver), no local LLM
 # (ollama), and no MoviePy — the video is now a single ffmpeg graph, so
-# librosa/numba/imageio/pycairo all go with it.
+# imageio/pycairo go with it. librosa is back, but only for Shorts: it ranks
+# the song's best stretch (services/highlights.py).
 #
 # Add gradio_client only if you set MUSIC_BACKEND=local and are running
 # your own AceStep server in the container.
@@ -18,3 +19,8 @@ python-dotenv>=1.0
 google-api-python-client>=2.190
 google-auth>=2.40
 google-auth-oauthlib>=1.3
+
+# Shorts: best-part detection, and the anime face detector that places the
+# vertical crop (services/shorts.py).
+librosa>=0.10
+onnxruntime>=1.18

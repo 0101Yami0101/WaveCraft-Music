@@ -87,6 +87,7 @@ def create_song(
     tags: list,
     description: str,
     audio_bytes: bytes,
+    tagline: str = "",
     data_dir: str = "/data",
 ) -> str:
     """Record a freshly generated song as awaiting artwork. Returns its run_id."""
@@ -106,6 +107,8 @@ def create_song(
         "scene": scene,
         "song_name": song_name,
         "genre": genre,
+        # The "Name - Genre - Catchy Line" video title's third part.
+        "tagline": tagline,
         "tags": tags,
         "description": description,
     }, data_dir)
@@ -150,7 +153,8 @@ def mark_published(run_id: str, video_id: str, data_dir: str = "/data") -> dict:
 
     The volume's free tier is 10 GB and AceStep's checkpoints already use
     most of it, so published songs keep their metadata but drop the audio,
-    background and thumbnail.
+    background and thumbnail — except that a song whose Short is still to
+    come keeps its audio and background, which the Short is cut from.
     """
     meta = read_meta(run_id, data_dir)
     meta["status"] = STATUS_PUBLISHED
@@ -159,6 +163,91 @@ def mark_published(run_id: str, video_id: str, data_dir: str = "/data") -> dict:
     write_meta(run_id, meta, data_dir)
 
     d = song_dir(run_id, data_dir)
+    (d / THUMB_NAME).unlink(missing_ok=True)
+    if not short_pending(meta):
+        _free_media(d)
+    return meta
+
+
+# ============================================================
+# SHORTS
+# ============================================================
+#
+# meta["short"] = {
+#     "status":     "pending" | "published" | "skipped",
+#     "candidates": [{"start", "end", "duration", "score", ...}, ...],
+#     "choice":     index into candidates, or None (= use #0),
+#     "video_id":   set once uploaded,
+# }
+# Songs from before Shorts existed have no "short" key and are left alone.
+
+SHORT_PENDING = "pending"
+SHORT_PUBLISHED = "published"
+SHORT_SKIPPED = "skipped"
+
+
+def short_candidate_name(k: int) -> str:
+    return f"short_cand_{k}.mp3"
+
+
+def short_pending(meta: dict) -> bool:
+    return (meta.get("short") or {}).get("status") == SHORT_PENDING
+
+
+def _free_media(d: Path) -> None:
     for name in (AUDIO_NAME, BG_NAME, THUMB_NAME):
         (d / name).unlink(missing_ok=True)
+    for clip in d.glob("short_cand_*.mp3"):
+        clip.unlink(missing_ok=True)
+
+
+def set_short_candidates(run_id: str, candidates: list, data_dir: str = "/data") -> dict:
+    meta = read_meta(run_id, data_dir)
+    meta["short"] = {"status": SHORT_PENDING, "candidates": candidates,
+                     "choice": None, "video_id": None}
+    write_meta(run_id, meta, data_dir)
+    return meta
+
+
+def add_short_candidate(run_id: str, candidate: dict, data_dir: str = "/data") -> tuple[dict, int]:
+    """Append a hand-picked stretch to the candidate list. Returns (meta, index)."""
+    meta = read_meta(run_id, data_dir)
+    short = meta.get("short") or {"status": SHORT_PENDING, "candidates": [], "choice": None,
+                                  "video_id": None}
+    short.setdefault("candidates", []).append(candidate)
+    meta["short"] = short
+    write_meta(run_id, meta, data_dir)
+    return meta, len(short["candidates"]) - 1
+
+
+def set_short_choice(run_id: str, choice, data_dir: str = "/data") -> dict:
+    """`choice` is a candidate index, or "skip" for no Short at all."""
+    meta = read_meta(run_id, data_dir)
+    short = meta.get("short") or {}
+    if choice == "skip":
+        short["status"] = SHORT_SKIPPED
+        short["choice"] = None
+        meta["short"] = short
+        write_meta(run_id, meta, data_dir)
+        if meta.get("status") == STATUS_PUBLISHED:
+            _free_media(song_dir(run_id, data_dir))
+        return meta
+
+    if not 0 <= int(choice) < len(short.get("candidates") or []):
+        raise ValueError(f"No candidate {choice} for {run_id}")
+    short["choice"] = int(choice)
+    short["status"] = SHORT_PENDING
+    meta["short"] = short
+    write_meta(run_id, meta, data_dir)
+    return meta
+
+
+def mark_short_published(run_id: str, video_id: str, data_dir: str = "/data") -> dict:
+    meta = read_meta(run_id, data_dir)
+    meta["short"]["status"] = SHORT_PUBLISHED
+    meta["short"]["video_id"] = video_id
+    meta["short"]["published_at"] = time.time()
+    write_meta(run_id, meta, data_dir)
+    if meta.get("status") == STATUS_PUBLISHED:
+        _free_media(song_dir(run_id, data_dir))
     return meta

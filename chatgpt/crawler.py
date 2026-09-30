@@ -45,6 +45,69 @@ IMAGE_TIMEOUT   = 240   # seconds to wait for DALL-E image
 MAX_RETRIES     = 3
 
 
+def _installed_chrome_major() -> Optional[int]:
+    """
+    Major version of the Chrome actually installed, or None if it cannot be
+    determined (in which case undetected-chromedriver falls back to its own
+    guess). Chrome writes its version to the registry on every update, which
+    is both cheaper and more reliable than launching the browser to ask it.
+    """
+    import re as _re
+    import subprocess
+
+    if os.name == "nt":
+        for hive, key in (("HKCU", r"Software\Google\Chrome\BLBeacon"),
+                          ("HKLM", r"SOFTWARE\Wow6432Node\Google\Update\Clients"
+                                   r"\{8A69D345-D564-463c-AFF1-A69D9E530F96}")):
+            try:
+                out = subprocess.run(
+                    ["reg", "query", f"{hive}\\{key}", "/v", "version"],
+                    capture_output=True, text=True, timeout=10,
+                ).stdout
+            except (OSError, subprocess.SubprocessError):
+                continue
+            m = _re.search(r"version\s+REG_SZ\s+(\d+)\.", out)
+            if m:
+                return int(m.group(1))
+        return None
+
+    for exe in ("google-chrome", "chromium", "chromium-browser"):
+        try:
+            out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        m = _re.search(r"(\d+)\.", out)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def _discard_mismatched_driver(chrome_major: int) -> None:
+    """
+    Delete undetected-chromedriver's cached binary when it is built for a
+    different Chrome. It caches under one fixed filename regardless of
+    version, so a driver downloaded for last week's Chrome is reused
+    silently and fails at session creation instead of at download.
+    """
+    import re as _re
+    import subprocess
+
+    cached = Path(os.getenv("APPDATA") or Path.home() / ".local/share") / "undetected_chromedriver"
+    exe = cached / ("undetected_chromedriver.exe" if os.name == "nt" else "undetected_chromedriver")
+    if not exe.is_file():
+        return
+    try:
+        out = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=15).stdout
+        found = _re.search(r"ChromeDriver\s+(\d+)\.", out)
+        if found and int(found.group(1)) == chrome_major:
+            return
+        log.info(f"Cached driver is v{found.group(1) if found else '?'}, Chrome is "
+                 f"v{chrome_major} — removing it so a matching one is fetched")
+        exe.unlink()
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.warning(f"Could not check the cached driver ({exc}); leaving it in place")
+
+
 # ══════════════════════════════════════════════════════════════════════════
 class ChatGPTCrawler:
     """Thin automation layer over ChatGPT for DALL-E 3 image generation."""
@@ -65,12 +128,17 @@ class ChatGPTCrawler:
         opts.add_argument("--window-size=1440,900")
         opts.add_argument("--disable-notifications")
 
-        # version_main is left unset so undetected-chromedriver matches
-        # whatever Chrome is actually installed. Pinning it (this was fixed
-        # at 148) breaks the moment Chrome auto-updates itself, which it
-        # does silently. Set CHROME_MAJOR_VERSION only to override.
+        # The installed Chrome's major version, passed explicitly. Leaving
+        # version_main unset does NOT mean "match the browser" — it means
+        # "fetch the newest driver", which breaks whenever a ChromeDriver
+        # release lands before Chrome updates itself to the same major (as
+        # it did with driver 154 against Chrome 153). Set
+        # CHROME_MAJOR_VERSION only to override this.
         pinned = os.getenv("CHROME_MAJOR_VERSION", "").strip()
-        version_main = int(pinned) if pinned.isdigit() else None
+        version_main = int(pinned) if pinned.isdigit() else _installed_chrome_major()
+        if version_main:
+            log.info(f"Chrome {version_main} detected — matching the driver to it")
+            _discard_mismatched_driver(version_main)
 
         self.driver = uc.Chrome(options=opts, headless=False, version_main=version_main)
         self.driver.set_script_timeout(120)   # for execute_async_script downloads
@@ -212,18 +280,23 @@ class ChatGPTCrawler:
         bg_output_path: str,
         thumbnail_output_path: str,
         reference_image: Optional[Path] = None,
+        bg_prompt: Optional[str] = None,
+        thumbnail_prompt: Optional[str] = None,
     ) -> Optional[Tuple[str, str]]:
         """
         Generate two images in one chat flow:
         1) base image from `scene`
         2) thumbnail variant with song title text behind the character
+
+        `bg_prompt`/`thumbnail_prompt` replace the built prompts outright —
+        that is how `local_art.py --edit` hands over a hand-tweaked version.
         Returns (bg_output_path, thumbnail_output_path) on success.
         """
         if not self.ensure_logged_in():
             return None
 
-        first_prompt = _build_prompt(scene)
-        second_prompt = _build_thumbnail_prompt(song_title)
+        first_prompt = bg_prompt or _build_prompt(scene)
+        second_prompt = thumbnail_prompt or _build_thumbnail_prompt(song_title)
 
         for attempt in range(1, MAX_RETRIES + 1):
             log.info(f"Two-image generation attempt {attempt}/{MAX_RETRIES}")
@@ -885,28 +958,62 @@ def _build_prompt(scene: str) -> str:
         "The character design, outfit, pose, camera angle, and background scene "
         "must ALL be different from the reference — do not copy or closely imitate "
         "the reference composition in any way. "
-        "Think of an entirely new setup: different body pose, different framing, Mostly close-up angles. "
-        "different environment, unique character look — while keeping the same "
-        "dark gothic hot anime aesthetic and quality level as the reference. "
+        "Think of an entirely new setup: different body pose, different environment, "
+        "unique character look — while keeping the same dark gothic hot anime aesthetic "
+        "and quality level as the reference. "
+        "Follow the scene's own hair colour, hair style, outfit, palette, framing, "
+        "lighting and expression exactly — those are chosen deliberately to make this "
+        "song's artwork unlike the last one's, so do not drift back toward a default "
+        "look, a default camera distance, or the reference's own character. "
         f"Scene to illustrate: {scene}"
     )
 
 
 def _build_thumbnail_prompt(song_title: str) -> str:
+    """
+    The title must read as a poster headline the character happens to stand
+    in front of — not as text squeezed into whatever gap she leaves.
+
+    Told only to put the title "behind the character", the model treats her
+    silhouette as an obstacle: it shrinks the words, bends them around her,
+    or parks them in a corner. So the instruction here is the opposite —
+    lay the headline out first, full width, and let her cover whatever she
+    covers. Partial letters are explicitly fine, because that overlap is
+    what makes it look like two real layers.
+    """
     return (
         "Create a second, separate image as a YouTube thumbnail in WIDE 16:9 LANDSCAPE "
         "format (much wider than tall — like a standard YouTube thumbnail). "
         "The entire canvas must be filled edge-to-edge in landscape orientation; "
         "do NOT produce a portrait or square image. "
-        "Use the same character and visual style as the previous image. "
-        "Foreground: character in front. Mid layer: the song title text exactly "
-        f"'{song_title}' in large, bold, readable letters, placed behind the character. "
-        "Background: atmospheric scene behind the title text. Keep strong contrast so the "
-        "title is clear at thumbnail size. Do not include logos or watermarks."
+        "Use the same character, outfit, colours and visual style as the previous image. "
+        "\n\nBuild it as three separate layers:\n"
+        "1. BACK: the atmospheric scene.\n"
+        f"2. MIDDLE: the song title, exactly '{song_title}', as one big poster headline "
+        "laid out across the frame as if the character were not there — large, bold, "
+        "confident type, roughly centred, spanning most of the width, sitting high enough "
+        "that it frames her rather than sits on her feet.\n"
+        "3. FRONT: the character, drawn over the title.\n"
+        "\nCRITICAL about the title: lay the type out FIRST, at full size, and only then "
+        "place the character on top of it. She WILL overlap the lettering and that is "
+        "exactly what is wanted — letters partly hidden behind her body, hair or weapon "
+        "look right, the way a film poster does. Do NOT shrink the title, do NOT squeeze "
+        "it into an empty gap, do NOT push it to one side or into a corner, do NOT curve "
+        "or arch it around her silhouette, and do NOT break it onto odd lines to avoid "
+        "her. A reader should still recognise the title from the parts that show. "
+        "Give the type a colour and treatment that suits the artwork's palette. "
+        "Do not include logos, watermarks, or any text other than the title."
     )
 
 
-_FIXED_REFERENCE = Path(r"D:\CODE\Python\Projects\YTAuto\sd_env\lora\dataset\file_00000000f5c071fab435a21341026fae.png")
+# Deliberately one fixed image, not a rotation: this is the reference that
+# defines the channel's look, and it stays put so the style stays anchored.
+# Variety is the prompt's job — services/variety.py rolls the hair, outfit,
+# palette, setting, prop, framing and lighting per song, and the scene is
+# written to those. Rotating the reference as well was tried and reverted:
+# it moves the style itself, which is the one thing that should not move.
+_FIXED_REFERENCE = DATASET_DIR / "file_00000000f5c071fab435a21341026fae.png"
+
 
 def _pick_reference_image() -> Optional[Path]:
     """Return the fixed style reference image."""
@@ -938,11 +1045,18 @@ def generate_bg_image(scene: str, output_path: str) -> str:
         crawler.quit()
 
 
+def build_prompts(scene: str, song_title: str) -> Tuple[str, str]:
+    """The two prompts as they would be sent — for previewing or editing."""
+    return _build_prompt(scene), _build_thumbnail_prompt(song_title)
+
+
 def generate_bg_and_thumbnail_images(
     scene: str,
     song_title: str,
     bg_output_path: str,
     thumbnail_output_path: str,
+    bg_prompt: Optional[str] = None,
+    thumbnail_prompt: Optional[str] = None,
 ) -> Tuple[str, str]:
     """
     Generate both the background image and a thumbnail variant via ChatGPT.
@@ -965,6 +1079,8 @@ def generate_bg_and_thumbnail_images(
             bg_output_path=bg_output_path,
             thumbnail_output_path=thumbnail_output_path,
             reference_image=reference,
+            bg_prompt=bg_prompt,
+            thumbnail_prompt=thumbnail_prompt,
         )
         if not result:
             raise RuntimeError("ChatGPT two-image generation failed after all retries")

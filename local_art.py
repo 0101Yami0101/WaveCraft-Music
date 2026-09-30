@@ -105,7 +105,52 @@ def pick(songs: list[dict]) -> list[dict]:
 # ARTWORK
 # ============================================================
 
-def make_art(song: dict, regen: bool = False) -> tuple[Path, Path]:
+def edit_prompts(scene: str, song_title: str) -> tuple[str, str]:
+    """
+    Open both prompts in a text editor and use whatever comes back.
+
+    The scene is written in the cloud hours earlier, so this is the one
+    moment the artwork can still be steered by hand before it is generated.
+    Saving an unchanged file just sends the defaults.
+    """
+    import os
+    import subprocess
+    import tempfile
+
+    from chatgpt.crawler import build_prompts
+
+    bg_prompt, thumb_prompt = build_prompts(scene, song_title)
+    sep = "\n\n" + "=" * 70 + "\nTHUMBNAIL PROMPT (below this line)\n" + "=" * 70 + "\n\n"
+    header = (
+        "# Edit either prompt, save and close to continue. Keep the separator line.\n"
+        "# Lines starting with # are dropped.\n\n"
+    )
+
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as fh:
+        fh.write(header + bg_prompt + sep + thumb_prompt)
+        path = fh.name
+
+    editor = os.getenv("EDITOR") or ("notepad" if os.name == "nt" else "nano")
+    print(f"  opening the prompts in {editor} — save and close when done")
+    try:
+        subprocess.run([editor, path], check=True)
+        text = Path(path).read_text(encoding="utf-8")
+        text = "\n".join(l for l in text.splitlines() if not l.startswith("#"))
+        if sep.strip() in text or "THUMBNAIL PROMPT" in text:
+            parts = text.split("=" * 70)
+            edited_bg = parts[0].strip()
+            edited_thumb = parts[-1].strip()
+            if edited_bg and edited_thumb:
+                return edited_bg, edited_thumb
+        print("  separator was lost — using the default prompts")
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"  could not open an editor ({exc}) — using the default prompts")
+    finally:
+        Path(path).unlink(missing_ok=True)
+    return bg_prompt, thumb_prompt
+
+
+def make_art(song: dict, regen: bool = False, edit: bool = False) -> tuple[Path, Path]:
     """
     Drive ChatGPT for one song, exactly as the original pipeline did:
     a background with no text, and a thumbnail with the title composited in.
@@ -125,11 +170,17 @@ def make_art(song: dict, regen: bool = False) -> tuple[Path, Path]:
         print("  reusing artwork already on disk (pass --regen to redo it)")
         return bg_path, thumb_path
 
+    bg_prompt = thumb_prompt = None
+    if edit:
+        bg_prompt, thumb_prompt = edit_prompts(song["scene"], song["song_name"])
+
     generate_bg_and_thumbnail_images(
         scene=song["scene"],
         song_title=song["song_name"],
         bg_output_path=str(bg_path),
         thumbnail_output_path=str(thumb_path),
+        bg_prompt=bg_prompt,
+        thumbnail_prompt=thumb_prompt,
     )
     for p in (bg_path, thumb_path):
         if not p.exists():
@@ -170,6 +221,8 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="show the queue and exit")
     ap.add_argument("--keep", action="store_true", help="keep local image files after upload")
     ap.add_argument("--regen", action="store_true", help="redo artwork even if it exists on disk")
+    ap.add_argument("--edit", action="store_true",
+                    help="open both image prompts in an editor before sending them to ChatGPT")
     args = ap.parse_args()
 
     songs = fetch_queue()
@@ -195,7 +248,7 @@ def main() -> int:
     for i, song in enumerate(selected, 1):
         print(f"[{i}/{len(selected)}] {song['song_name']}")
         try:
-            bg_path, thumb_path = make_art(song, regen=args.regen)
+            bg_path, thumb_path = make_art(song, regen=args.regen, edit=args.edit)
             upload_art(song["run_id"], bg_path, thumb_path)
             if not args.keep:
                 bg_path.unlink(missing_ok=True)

@@ -34,10 +34,11 @@ _DETAILS_SCHEMA = {
     "properties": {
         "name": {"type": "STRING"},
         "genre": {"type": "STRING"},
+        "tagline": {"type": "STRING"},
         "tags": {"type": "ARRAY", "items": {"type": "STRING"}},
         "description": {"type": "STRING"},
     },
-    "required": ["name", "genre", "tags", "description"],
+    "required": ["name", "genre", "tagline", "tags", "description"],
 }
 
 
@@ -54,10 +55,22 @@ def _scene_is_female_character(scene: str) -> bool:
 
 
 def generate_bg_prompt(lrc_text, request_prompt):
-    """Return a single character-focused scene description that fits the song mood."""
+    """
+    Return a single character-focused scene description that fits the song mood.
+
+    The look (hair, outfit, palette, setting, prop, framing, lighting) is
+    rolled by services/variety.py and passed in as fixed requirements. Left
+    to itself the model converges on the same silver-haired woman in the
+    same black dress every run — the variety has to come from outside it.
+    """
+    from services import variety
+
+    look = variety.roll()
     prompt = f"""You are a music video cover-art director. Based on the user's request and the song lyrics, produce ONE cover-art scene description. The image will be the static background for the entire video and a second thumbnail variation will be generated from it later.
 
 USER REQUEST: {request_prompt}
+
+{variety.describe(look)}
 
 Return ONLY valid JSON with this exact structure and no other text:
 {{
@@ -67,22 +80,23 @@ Return ONLY valid JSON with this exact structure and no other text:
 REQUIRED COMPOSITION:
 - A SINGLE prominent FEMALE CHARACTER ONLY (a stylized anime woman or girl). Never use a male character.
 - The character must be explicitly described as female by using words like "woman", "girl", "female", "lady", "heroine", "queen", or "princess".
-- The character should fill a significant portion of the frame (upper body or three-quarter body framing, not a tiny figure in the distance).
-- A SYMBOLIC OBJECT held by, worn by, or surrounding the character that represents the song's theme or title (e.g. a tarnished crown for a song about lost glory, a broken compass for a song about being lost, a glowing heart for a song about love, a cracked mask for a song about identity, chained wings for a song about restraint).
-- A dark, moody backdrop with atmospheric depth that supports the theme but stays simple and non-busy (the title text will be composited behind the character later, so the negative space around the character should be relatively clean).
-- Centered or center-right composition is ideal. The character's silhouette will be cut out and layered on top of the title text, so a clearly-defined character with strong outline reads best.
+- Use the hair, outfit, palette, setting, symbolic object, framing, lighting and expression given above. They are the point of the image — describe them concretely rather than generically.
+- The character should fill a significant portion of the frame, as the framing above dictates.
+- The symbolic object above should be tied to the song's own theme in how it is held, worn, broken or used.
+- A backdrop with atmospheric depth that supports the theme. The title will be drawn as its own layer behind her later, so the backdrop should have depth but not fight a headline.
+- Describe her face and build specifically too (face shape, eyes, skin tone, stature), so she is her own character rather than a generic one.
 
 REQUIREMENTS:
-- ONE scene only, no list, 1-3 sentences
-- Vivid, concrete, visual: describe pose, attire, the symbolic object, and the backdrop
+- ONE scene only, no list, 2-4 sentences
+- Vivid, concrete, visual: pose, face, attire, the symbolic object, the light and the backdrop
 - Forbidden words for the main character: "man", "boy", "male", "he", "him", "his", "gentleman", "prince", "king"
-- Do NOT include the words "anime", "cinematic", "lighting", "style", or any other style descriptors: those are added separately
+- Do NOT include the words "anime", "cinematic" or "style": the art style is added separately. Describing how the light falls IS wanted.
 - Do NOT mention text, letters, words, titles, or typography in the scene: those are added in a separate compositing pass
 - RETURN ONLY VALID JSON
 
-EXAMPLES:
-{{"scene": "A dark-haired woman in a tattered black gown holds a shattered porcelain mask in her gloved hands, gazing forward with a melancholy expression, framed against a simple dim throne room with cold blue light bleeding through broken stained glass"}}
-{{"scene": "A young woman with silver hair in a torn leather jacket cradles a dying neon heart between her palms, looking down at it with quiet sorrow, against a soft red haze of distant city lights"}}
+EXAMPLES (note how different these are from each other — yours should differ just as much):
+{{"scene": "A broad-shouldered woman with molten copper hair shaved close on one side stands in a flooded cavern, water to her knees, cradling a caged songbird whose light is the only warm thing in the frame. Her jade and copper ritual robes hang sodden; a hard rim light behind her throws her jaw and cheekbones into sharp relief while her face stays unreadable."}}
+{{"scene": "Seen from a low angle, a slight girl with pale rose pink twin tails grins with a wicked smirk over the hilt of a greatsword driven into the ballroom floor. Toxic green and charcoal light from the shattered chandelier above catches her punk harness and fishnets, and a swarm of ember butterflies drifts past her shoulder."}}
 
 SONG LYRICS:
 {lrc_text}"""
@@ -97,6 +111,7 @@ SONG LYRICS:
         print(f"\nScene (attempt {attempt}/{max_attempts}): {scene[:300]}\n")
 
         if _scene_is_female_character(scene):
+            variety.remember(look)
             return scene
 
         print("Scene was not female-only. Retrying...")
@@ -114,13 +129,21 @@ Return ONLY valid JSON with this exact structure and no other text:
 {{
   "name": "Song Title Here",
   "genre": "Genre",
+  "tagline": "A Short Catchy Line",
   "tags": ["Tag1", "Tag2"],
   "description": "Song description here."
 }}
 
 Requirements:
 - name: 1-3 word catchy song title
-- genre: One music genre
+- genre: One music genre, specific rather than broad (e.g. "Fusion Metal", "Dark Alt-Pop")
+- tagline: the hook of the video title. It goes after the name and genre, like this:
+      Veil of Devotion - Fusion Metal - Absolute Loyalty Becomes Absolute Ruin
+      Shattered Pact - Heavy Metal Fusion - The Cost Of Betrayal
+  Write it In Title Case, 3-8 words, no ending punctuation, no quotes.
+  Say what the song is ABOUT in a way that makes someone want to click — the turn,
+  the cost, the choice at its centre. Not a description of the music, not a
+  restatement of the name, and no "a song about ...".
 - tags: 2-4 descriptive words in array
 - description: 1-2 sentences about the song.
 - RETURN ONLY VALID JSON
@@ -129,13 +152,14 @@ SONG LYRICS:
 {lrc_text}"""
 
     details = llm.chat_json(prompt, temperature=0.85, schema=_DETAILS_SCHEMA)
-    for field in ("name", "genre", "tags", "description"):
+    for field in ("name", "genre", "tagline", "tags", "description"):
         if field not in details:
             raise ValueError(f"Missing required field: {field}")
 
     print("\nGenerated song details:")
     print(f"   Name: {details['name']}")
     print(f"   Genre: {details['genre']}")
+    print(f"   Tagline: {details['tagline']}")
     print(f"   Tags: {', '.join(details['tags'])}")
     print(f"   Description: {details['description'][:100]}...")
 
@@ -161,6 +185,7 @@ def generate_scene_and_details(lrc_text, request_prompt) -> dict:
         "scene": scene,
         "song_name": details["name"],
         "genre": details["genre"],
+        "tagline": details["tagline"],
         "tags": details["tags"],
         "description": details["description"],
     }

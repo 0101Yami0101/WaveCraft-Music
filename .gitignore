@@ -34,8 +34,12 @@ assets/chrome_profile/
 .png
 /assets/*
 data/downloads/*
+# Social sharing state: refreshed login tokens, the ledger, the hub build
+data/social/
 
 # Keep a bundled display font for the thumbnail compositor, which the
 # blanket /assets/* rule above would otherwise exclude.
 !assets/fonts/
 !assets/fonts/**
+.cache/
+data/variety_history.json

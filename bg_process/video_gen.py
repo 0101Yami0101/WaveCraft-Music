@@ -7,8 +7,13 @@ risk of a diffusion model warping the character's face, which is the usual
 failure mode of img2vid on anime portraits.
 
 Backends (BG_MOTION):
-    ffmpeg  Slow zoom plus a touch of horizontal drift, ping-ponged so it
-            loops forever with no visible seam. The default.
+    static  No motion at all: the artwork held still. The default, because
+            the drift read as jagged on the channel even after the stepping
+            was fixed — at these speeds any motion is a pixel or less per
+            frame, which is also exactly what YouTube's encoder smears.
+    ffmpeg  Slow zoom plus a touch of horizontal drift, looping with no
+            visible seam. (The name is historical — the frames are now
+            positioned in numpy/PIL and only encoded by ffmpeg.)
     svd     Stable Video Diffusion img2vid, for workstation runs where the
             GPU and the ~10 GB of weights are already sitting there.
             Requires torch + diffusers to be installed already.
@@ -17,16 +22,25 @@ import subprocess as sp
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
+from PIL import Image
+
 from config import FFMPEG_PATH, env_float, env_str
 
 SVD_MODEL_ID = env_str("SVD_MODEL_ID", "stabilityai/stable-video-diffusion-img2vid-xt")
-BG_MOTION = env_str("BG_MOTION", "ffmpeg")
+BG_MOTION = env_str("BG_MOTION", "static")
+
+
+def motion_enabled() -> bool:
+    return BG_MOTION != "static"
 
 # Motion envelope. Kept deliberately small — this sits under a pulsing
-# vignette and a waveform, so anything stronger reads as a distraction.
-ZOOM_AMOUNT = env_float("BG_ZOOM_AMOUNT", 0.05)     # 5% zoom across the clip
-DRIFT_AMOUNT = env_float("BG_DRIFT_AMOUNT", 0.012)  # 1.2% horizontal travel
-SUPERSAMPLE = 2                                     # render the pan at 2x, then downscale
+# vignette and the logo auras, so anything stronger reads as a distraction.
+ZOOM_AMOUNT = env_float("BG_ZOOM_AMOUNT", 0.03)     # 3% breathing zoom
+DRIFT_AMOUNT = env_float("BG_DRIFT_AMOUNT", 0.006)  # 0.6% horizontal travel
+# A permanent slight zoom so the drift always has image to move into; at
+# zoom 1.0 any sideways motion would pull the frame edge into view.
+BASE_ZOOM = 1.0 + 2.2 * DRIFT_AMOUNT
 
 
 def _run_ffmpeg(cmd: list[str]) -> None:
@@ -41,6 +55,17 @@ def _run_ffmpeg(cmd: list[str]) -> None:
 # FFMPEG DRIFT
 # ============================================================
 
+def _fit_to_aspect(img: Image.Image, width: int, height: int) -> Image.Image:
+    """Centre-crop to the output's aspect ratio, keeping every source pixel."""
+    W, H = img.size
+    target = width / height
+    if W / H > target:
+        cw = round(H * target)
+        return img.crop(((W - cw) // 2, 0, (W - cw) // 2 + cw, H))
+    ch = round(W / target)
+    return img.crop((0, (H - ch) // 2, W, (H - ch) // 2 + ch))
+
+
 def _ffmpeg_drift(
     image_path: Path,
     output_path: Path,
@@ -52,47 +77,68 @@ def _ffmpeg_drift(
     """
     Render one seamless cycle of slow zoom and horizontal drift.
 
-    Two details matter here:
+    Looping. The envelopes are periodic over the clip: the zoom follows a
+    raised cosine and the drift a sine, so both position *and* velocity
+    match at the loop point — no reverse pass, and it eases in and out of
+    each turnaround instead of reversing direction abruptly.
 
-    Looping. Rather than rendering a one-way pan and appending its reverse,
-    the envelopes are periodic over the clip: the zoom follows a raised
-    cosine and the drift a sine, so both position *and* velocity match at
-    the loop point. That needs no reverse pass — which saves a full
-    re-encode generation and the half-gigabyte frame buffer `reverse` would
-    hold — and it eases in and out of each turnaround instead of reversing
-    direction abruptly the way a ping-pong does.
-
-    Smoothness. zoompan rounds its crop origin to whole source pixels,
-    which at 1080p shows up as motion that periodically stalls for a frame.
-    Feeding it a 2x-upscaled source makes that rounding sub-pixel; measured
-    on real artwork it takes the per-frame motion minimum from 0.00 (frozen
-    frames) to 0.58, and cuts jitter about threefold. 4x measured no better
-    than 2x, so 2x is where this stops paying.
+    Smoothness. This used to be ffmpeg's zoompan, which snaps its crop to
+    whole pixels every frame. At the tiny speeds a background drift moves
+    (under one pixel per frame) that snapping IS the motion: measured on
+    real artwork, the drift stopped dead 29 times in a 360-frame cycle and
+    its frame-to-frame jitter was a quarter of its top speed. Even a 2x
+    supersample only shrank the steps. So each frame is now placed exactly
+    — an affine resample of the original artwork at fractional-pixel
+    offsets and scale (bicubic) — and ffmpeg only encodes the result.
     """
     frames = max(2, int(round(clip_seconds * fps)))
-    src_w, src_h = width * SUPERSAMPLE, height * SUPERSAMPLE
-
-    phase = f"2*PI*on/{frames}"
-    zoom_expr = f"1+{ZOOM_AMOUNT}*(0.5-0.5*cos({phase}))"
-    x_expr = f"iw/2-(iw/zoom/2)+{DRIFT_AMOUNT}*iw*sin({phase})"
-    y_expr = "ih/2-(ih/zoom/2)"
+    src = _fit_to_aspect(Image.open(image_path).convert("RGB"), width, height)
+    sw, sh = src.size
 
     cmd = [
         FFMPEG_PATH, "-y", "-loglevel", "error",
-        "-loop", "1", "-framerate", str(fps), "-i", str(image_path.resolve()),
-        "-frames:v", str(frames),
-        "-vf", (
-            f"scale={src_w}:{src_h}:flags=lanczos,"
-            f"zoompan=z='{zoom_expr}':x='{x_expr}':y='{y_expr}'"
-            f":d=1:s={width}x{height}:fps={fps},"
-            "format=yuv420p"
-        ),
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
+        "-r", str(fps), "-i", "pipe:0",
         # This clip is decoded and re-encoded into the final video, so it is
         # kept near-lossless to keep generational loss off the base layer.
-        "-c:v", "libx264", "-crf", "12", "-preset", "medium",
+        "-c:v", "libx264", "-crf", "12", "-preset", "medium", "-pix_fmt", "yuv420p",
         str(output_path.resolve()),
     ]
-    _run_ffmpeg(cmd)
+    proc = sp.Popen(cmd, stdin=sp.PIPE, stderr=sp.PIPE)
+    try:
+        for i in range(frames):
+            phase = 2 * np.pi * i / frames
+            zoom = BASE_ZOOM + ZOOM_AMOUNT * (0.5 - 0.5 * np.cos(phase))
+            view_w, view_h = sw / zoom, sh / zoom
+            left = (sw - view_w) / 2 + DRIFT_AMOUNT * sw * np.sin(phase)
+            top = (sh - view_h) / 2
+            # PIL's affine maps each OUTPUT pixel to a source position; the
+            # offsets stay fractional, which is the whole point.
+            frame = src.transform(
+                (width, height), Image.Transform.AFFINE,
+                (view_w / width, 0, left, 0, view_h / height, top),
+                resample=Image.Resampling.BICUBIC,
+            )
+            proc.stdin.write(frame.tobytes())
+    finally:
+        proc.stdin.close()
+        err = proc.stderr.read()
+        if proc.wait() != 0:
+            raise RuntimeError(f"FFmpeg failed:\n{err.decode(errors='replace')}")
+
+
+def _static_clip(image_path: Path, output_path: Path, width: int, height: int, fps: int) -> None:
+    """One second of the still artwork; the renderer loops it for the whole song."""
+    src = _fit_to_aspect(Image.open(image_path).convert("RGB"), width, height)
+    still = output_path.with_suffix(".png")
+    src.resize((width, height), Image.Resampling.LANCZOS).save(still)
+    _run_ffmpeg([
+        FFMPEG_PATH, "-y", "-loglevel", "error",
+        "-loop", "1", "-framerate", str(fps), "-i", str(still.resolve()), "-t", "1",
+        "-c:v", "libx264", "-crf", "12", "-preset", "medium", "-pix_fmt", "yuv420p",
+        str(output_path.resolve()),
+    ])
+    still.unlink(missing_ok=True)
 
 
 # ============================================================
@@ -203,6 +249,9 @@ def generate_loop_bg_video(
     if BG_MOTION == "ffmpeg":
         print(f"  Generating {clip_seconds:g}s seamless drift clip ({frames} frames)...")
         _ffmpeg_drift(src, loop_clip, width, height, fps, clip_seconds)
+    elif BG_MOTION == "static":
+        print("  Background motion off (BG_MOTION=static)")
+        _static_clip(src, loop_clip, width, height, fps)
     elif BG_MOTION == "svd":
         # SVD output is one-way, so it still needs the reverse to loop.
         motion_clip = out_dir / f"{run_id}_bg_motion.mp4"
@@ -211,6 +260,6 @@ def generate_loop_bg_video(
         _make_pingpong_loop(motion_clip, loop_clip, fps, frames)
         motion_clip.unlink(missing_ok=True)
     else:
-        raise RuntimeError(f"Unknown BG_MOTION '{BG_MOTION}'. Use 'ffmpeg' or 'svd'.")
+        raise RuntimeError(f"Unknown BG_MOTION '{BG_MOTION}'. Use 'ffmpeg', 'static' or 'svd'.")
 
     return str(loop_clip)
