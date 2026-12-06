@@ -1,0 +1,6 @@
+requests>=2.32
+trafilatura>=2.0
+defusedxml>=0.7
+python-dotenv>=1.0
+modal==1.5.5
+fastapi>=0.115

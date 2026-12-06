@@ -1,0 +1,116 @@
+# How WaveCraft Music shares each release beyond YouTube. See SOCIAL.md.
+#
+# Logins never go in this file. Each platform reads them from environment
+# variables named SOCIAL_WAVECRAFT_<PLATFORM>_<KEY> (in .env on this PC),
+# unless a `<key>_env = "..."` line below names a different variable.
+#
+#   python -m social check      lists what each platform still needs
+#
+# A platform that isn't set up yet is simply skipped, so "auto" is safe to
+# leave on while you work through the set-up. "off" skips it on purpose.
+
+[channel]
+name = "WaveCraft Music"
+youtube = ""                          # your channel's URL, e.g. "https://www.youtube.com/@yourhandle"
+disclosure = ""                       # nothing is added to posts beyond what the YouTube Short says
+hashtags = []                         # no extra hashtags: only the song's own tags, as on YouTube
+genre_hashtag = false                 # ...and no genre hashtag in front of them
+teaser_seconds = 45                   # the longest clip any platform gets
+language = "en"
+
+# ---------------------------------------------------------------------
+# The hub: one page for every bio (Cloudflare Pages, free)
+# ---------------------------------------------------------------------
+[hub]
+mode = "off"                          # "auto" once the Pages project exists (SOCIAL.md, set-up step 9)
+url = ""                              # e.g. "https://wavecraft.pages.dev"
+project = ""                          # the Pages project's name, e.g. "wavecraft"
+show = 12                             # songs listed on the page
+analytics_token = ""                  # optional: Cloudflare Web Analytics site token
+# needs SOCIAL_WAVECRAFT_HUB_API_TOKEN and SOCIAL_WAVECRAFT_HUB_ACCOUNT_ID
+
+# ---------------------------------------------------------------------
+# Free, no approval needed
+# ---------------------------------------------------------------------
+[platforms.telegram]
+mode = "off"                          # off for now: Meta platforms first
+chat = ""                             # your public channel, e.g. "@wavecraftmusic"
+bot_token_env = "TELEGRAM_BOT_TOKEN"  # the bot the pipeline already uses
+
+[platforms.discord]
+mode = "off"
+# needs SOCIAL_WAVECRAFT_DISCORD_WEBHOOK_URL
+
+[platforms.bluesky]
+mode = "off"
+handle = ""                           # e.g. "wavecraftmusic.bsky.social"
+# needs SOCIAL_WAVECRAFT_BLUESKY_APP_PASSWORD
+
+[platforms.mastodon]
+mode = "off"
+instance = ""                         # e.g. "https://mastodon.social"
+# needs SOCIAL_WAVECRAFT_MASTODON_ACCESS_TOKEN
+
+[platforms.tumblr]
+mode = "off"
+blog = ""                             # the blog's name, e.g. "wavecraftmusic"
+# needs SOCIAL_WAVECRAFT_TUMBLR_CONSUMER_KEY, _CONSUMER_SECRET, _TOKEN, _TOKEN_SECRET
+
+# ---------------------------------------------------------------------
+# Meta (Development-mode app, your own accounts as testers: no App Review)
+# ---------------------------------------------------------------------
+[platforms.threads]
+mode = "off"                          # off for now: doing Facebook/Instagram by hand first
+# needs SOCIAL_WAVECRAFT_THREADS_ACCESS_TOKEN (python -m social auth threads)
+
+[platforms.facebook]
+mode = "auto"
+# The YouTube Short's own title, description, sign-off and tags, plus where the link is.
+caption = """
+{title}
+
+{description}
+
+▶ Full song on YouTube: link in the comments
+
+{footer}
+{hashtags}"""
+hashtags = 30                         # all of the song's tags
+page_id = "1313237361876603"          # the WaveCraft Page (from: python -m social auth meta)
+# needs SOCIAL_WAVECRAFT_FACEBOOK_PAGE_TOKEN (same command)
+
+[platforms.instagram]
+mode = "auto"
+caption = """
+{title}
+
+{description}
+
+▶ Full song on YouTube: link in bio
+
+{footer}
+{hashtags}"""
+hashtags = 5                          # Instagram ignores more than five
+login = "facebook"                    # via the linked Page: direct upload, token never expires
+page_id = "1313237361876603"          # the same Page as above; its Instagram is @wavecraft00
+access_token_env = "SOCIAL_WAVECRAFT_FACEBOOK_PAGE_TOKEN"   # the Page token posts to its Instagram too
+
+# ---------------------------------------------------------------------
+# YouTube's own growth levers
+# ---------------------------------------------------------------------
+[platforms.youtube]
+mode = "off"                          # off for now: Meta platforms first
+all = ""                              # a playlist every song goes into too; "" for none
+other = ""                            # for genres no rule below matches; "" for none
+shorts = ""                           # e.g. "WaveCraft Music · Shorts" to collect the Shorts
+# needs: python -m social auth youtube (once, in a browser)
+
+# A song goes into every playlist whose words appear in its genre. The titles
+# are the channel's existing playlists (matched ignoring case), the same five
+# families services/song_brief.py rolls songs from.
+[platforms.youtube.playlists]
+"RAP" = ["rap", "drill", "grime"]
+"METAL" = ["metal", "djent", "deathcore"]
+"ROCK" = ["rock", "punk", "grunge", "shoegaze", "post-hardcore"]
+"HIP-HOP" = ["hip hop", "hip-hop", "g-funk"]
+"COUNTRY" = ["country", "bluegrass", "americana", "honky-tonk", "western"]

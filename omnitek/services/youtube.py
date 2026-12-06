@@ -1,0 +1,113 @@
+"""
+Uploading to the OmniteK YouTube channel (YouTube Data API v3, plain HTTPS: no Google client library needed).
+
+The login is the token made once by tools/youtube_login.py (WaveCraft's Google login app, the OmniteK channel
+chosen), stored in the Modal secret "omnitek-youtube" and seen here as YOUTUBE_TOKEN_JSON. Each upload swaps
+its long-lived refresh token for a short-lived access token, then sends the video in one resumable upload.
+
+Quota: the Google project's 10,000 units a day are shared with WaveCraft; an upload costs 1,600.
+"""
+import json
+import os
+import re
+
+import requests
+
+TOKEN_ENV = "YOUTUBE_TOKEN_JSON"
+UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
+THUMB_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set"
+THUMB_MAX = 2 * 1024 * 1024     # YouTube's limit for a custom thumbnail
+CATEGORY_TECH = "28"            # Science & Technology
+TITLE_MAX, DESCRIPTION_MAX, TAGS_MAX = 100, 4900, 450
+
+
+class NotConnected(RuntimeError):
+    """No YouTube login yet (run tools/youtube_login.py)."""
+
+
+class Refused(RuntimeError):
+    """YouTube said no outright (403): e.g. a channel that isn't verified can't use custom thumbnails."""
+
+
+def connected() -> bool:
+    return bool(os.environ.get(TOKEN_ENV, "").strip())
+
+
+def access_token(post=requests.post) -> str:
+    raw = os.environ.get(TOKEN_ENV, "").strip()
+    if not raw:
+        raise NotConnected("YouTube isn't connected yet: run tools/youtube_login.py once")
+    info = json.loads(raw)
+    resp = post(info.get("token_uri") or "https://oauth2.googleapis.com/token", timeout=30, data={
+        "client_id": info["client_id"], "client_secret": info["client_secret"],
+        "refresh_token": info["refresh_token"], "grant_type": "refresh_token"})
+    body = resp.json()
+    if "access_token" not in body:
+        raise RuntimeError(f"YouTube login refused: {body.get('error_description') or body.get('error') or body}")
+    return body["access_token"]
+
+
+def _clean(text: str, limit: int) -> str:
+    text = re.sub(r"[<>]", "", " ".join(str(text or "").split()))          # YouTube rejects < and > in titles
+    return text[:limit].rstrip()
+
+
+def short_metadata(script: dict) -> dict:
+    """Title, description and tags for a Short from its script (sources credited, #Shorts so it's filed as one)."""
+    title = _clean(script.get("title") or "OmniteK", TITLE_MAX - 8)
+    if "#shorts" not in title.lower():
+        title = f"{title} #Shorts"
+    beats = script.get("beats") or []
+    hook = " ".join(b["say"] for b in beats[:2]) if beats else ""
+    lines = [hook, "", "Sources:"] + [f"- {s.get('title') or s['url']}: {s['url']}" for s in script.get("sources", [])[:12]]
+    lines += ["", "#Shorts #tech #AI #explained"]
+    description = "\n".join(lines)
+    description = re.sub(r"[<>]", "", description)[:DESCRIPTION_MAX]
+    words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9+.-]{2,}", script.get("title", "")) if w.lower() not in
+             {"what", "why", "how", "the", "and", "for", "with", "this", "that", "your", "does", "work", "works"}]
+    tags, total = [], 0
+    for tag in [*dict.fromkeys(w.lower() for w in words), "tech explained", "ai", "omnitek", "shorts"]:
+        if total + len(tag) + 1 > TAGS_MAX:
+            break
+        tags.append(tag)
+        total += len(tag) + 1
+    return {"title": title, "description": description, "tags": tags}
+
+
+def upload(video: bytes, title: str, description: str, tags: list[str], privacy: str = "public",
+           publish_at: str | None = None, post=requests.post, put=requests.put) -> dict:
+    """Upload one video. publish_at (RFC 3339, UTC) schedules it (it stays private until then).
+    Returns {"id", "url"}."""
+    token = access_token(post)
+    status = {"privacyStatus": "private" if publish_at else privacy, "selfDeclaredMadeForKids": False,
+              "embeddable": True, "license": "youtube"}
+    if publish_at:
+        status["publishAt"] = publish_at
+    meta = {"snippet": {"title": _clean(title, TITLE_MAX), "description": description, "tags": tags,
+                        "categoryId": CATEGORY_TECH, "defaultLanguage": "en", "defaultAudioLanguage": "en"},
+            "status": status}
+    start = post(f"{UPLOAD_URL}?uploadType=resumable&part=snippet,status", json=meta, timeout=60,
+                 headers={"Authorization": f"Bearer {token}", "X-Upload-Content-Type": "video/mp4",
+                          "X-Upload-Content-Length": str(len(video))})
+    if start.status_code >= 300 or not start.headers.get("Location"):
+        raise RuntimeError(f"YouTube refused the upload ({start.status_code}): {start.text[:300]}")
+    done = put(start.headers["Location"], data=video, timeout=900,
+               headers={"Authorization": f"Bearer {token}", "Content-Type": "video/mp4"})
+    if done.status_code >= 300:
+        raise RuntimeError(f"YouTube upload failed ({done.status_code}): {done.text[:300]}")
+    video_id = done.json()["id"]
+    return {"id": video_id, "url": f"https://youtube.com/shorts/{video_id}"}
+
+
+def set_thumbnail(video_id: str, image: bytes, post=requests.post) -> None:
+    """A video's custom thumbnail (a JPEG up to 2 MB; 50 quota units). For a Short, set it once YouTube has
+    processed the video (episodes/runner.py set_thumbnails waits): set earlier it may silently not stick."""
+    if len(image) > THUMB_MAX:
+        raise ValueError(f"thumbnail is {len(image):,} bytes, over YouTube's 2 MB")
+    token = access_token(post)
+    resp = post(f"{THUMB_URL}?videoId={video_id}&uploadType=media", data=image, timeout=120,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "image/jpeg"})
+    if resp.status_code == 403:
+        raise Refused(f"YouTube refused the thumbnail (403): {resp.text[:300]}")
+    if resp.status_code >= 300:
+        raise RuntimeError(f"YouTube thumbnail failed ({resp.status_code}): {resp.text[:300]}")

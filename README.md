@@ -1,41 +1,27 @@
 # YTAuto
 
-AI music generation and processing → YouTube upload automation pipeline.
+Home for the YouTube automation projects, one folder per channel.
 
-One command produces a finished, uploaded music video: song, cover artwork,
-thumbnail, animated background, waveform vignette, logo auras, upload.
-
-```bash
-cp .env.example .env     # fill in the keys for the backends you pick
-python main.py           # or: python main.py "Punk rock song about dreams"
-```
-
-## Pipeline
-
-| Step | Module | What it does |
+| Folder | Channel | What it makes |
 |---|---|---|
-| 1 | `services/music.py` | Song + lyrics (local AceStep, or hosted) |
-| 2 | `bg_process/bg.py` | Scene prompt, metadata, artwork, thumbnail, motion clip |
-| 3 | `visuals/render.py` | Vignette pulse + logo auras + audio, one ffmpeg encode |
-| 4 | `upload/upload_vid.py` | YouTube upload + thumbnail |
+| [wavecraft/](wavecraft/) | WaveCraft Music | A daily AI song with anime artwork, its music video and Short, uploaded and shared automatically. See [wavecraft/README.md](wavecraft/README.md). |
+| [omnitek/](omnitek/) | OmniteK (in development) | Explainers on trending tech topics, plus Shorts. See [omnitek/PLAN.md](omnitek/PLAN.md) and [omnitek/README.md](omnitek/README.md). |
 
-Every step is checkpointed to `data/checkpoints`, so an interrupted run
-resumes at the step that failed instead of starting over.
+## Conventions
 
-## Backends
+- **Each project is self-contained**: its own code, `venv`, `.env`, `data/`, `.gitignore` and
+  Modal app. Run everything from inside the project's folder, for example:
 
-Each stage is swappable by environment variable, so the same code runs fully
-local on a workstation or entirely on hosted free tiers in a container.
+  ```
+  cd wavecraft
+  modal deploy modal_app.py
+  python art_agent.py --now
+  ```
 
-| Variable | Options |
-|---|---|
-| `MUSIC_BACKEND` | `local` (AceStep + CUDA) · `fal` (hosted) |
-| `LLM_BACKEND` | `gemini` · `groq` · `ollama` |
-| `IMAGE_BACKEND` | `together` · `cloudflare` |
-| `BG_MOTION` | `ffmpeg` · `svd` |
-
-## Running it in the cloud
-
-See **[CLOUD.md](CLOUD.md)** — daily unattended runs on Modal for $0, or on
-GitHub Actions for about $1/month. Includes the measured render benchmarks and
-quality verification.
+- **New channel = new sibling folder** (e.g. `tech-news/`). Shared code is pulled out into a common
+  folder only when a second project actually needs it, so the split follows real reuse.
+- **Modal**: each project uses its own app, secret and volume names. The free plan allows 5
+  scheduled jobs across the whole workspace and WaveCraft uses 3, so a second scheduled channel
+  needs its jobs merged into one dispatcher.
+- `.github/` stays here at the root (GitHub only reads it here); each workflow sets
+  `working-directory` to its project's folder.

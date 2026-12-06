@@ -26,6 +26,9 @@ jobs:
   build-and-upload:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: wavecraft     # the channel's project folder
 
     env:
       MUSIC_BACKEND: fal
@@ -46,6 +49,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: wavecraft/requirements-cloud.txt
 
       - name: Install ffmpeg and a display font
         run: |

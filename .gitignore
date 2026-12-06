@@ -1,45 +1,8 @@
-# Byte-compiled / optimized / DLL files
+# Rules every project here shares. Each project keeps its own .gitignore in
+# its folder (wavecraft/.gitignore), whose paths are relative to that folder.
 __pycache__/
 *.py[cod]
-*$py.class
-
-upload/client_secrets.json
-upload/token.pickle
-upload/token.json
-ffmpeg
-data/shared/*
-data/*png
-data/temp/*
-data/checkpoints/*
-temp/*
-maintemp.py
-
-# Environments
 .venv/
 venv/
-ENV/
-env/
-bin/
-lib/
-
-# Secret files (API keys, tokens)
 .env
-.env.modal
-auth.json
-secrets.py
-sd_env/lora/dataset/*
-sd_env/lora/processed/*
-assets/chrome_profile/
-.mp3
-.png
-/assets/*
-data/downloads/*
-# Social sharing state: refreshed login tokens, the ledger, the hub build
-data/social/
-
-# Keep a bundled display font for the thumbnail compositor, which the
-# blanket /assets/* rule above would otherwise exclude.
-!assets/fonts/
-!assets/fonts/**
 .cache/
-data/variety_history.json

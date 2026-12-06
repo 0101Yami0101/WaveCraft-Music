@@ -1,0 +1,1 @@
+Then the big model checks all five in a single pass, like a teacher with a red pen and zero patience.
