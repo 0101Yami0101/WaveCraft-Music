@@ -40,6 +40,10 @@ export const pose = (name: string, f: number): Pose => {
   switch (name) {
     case 'point':
       return {r: [372 + s(f / 9) * 6, 236 + c(f / 11) * 6], l: [118, 440], look: 1, tilt: 3};
+    case 'hold':          // holding something out front
+      return {r: [352, 340 + s(f / 11) * 4], l: [170, 380], look: 0.6, tilt: 2};
+    case 'pour':          // arm raised, tipping what it holds
+      return {r: [376, 246 + s(f / 6) * 5], l: [180, 360], look: 1, tilt: 6};
     case 'wave':
       return {r: [318 + s(f / 3.5) * 34, 112], l: [116, 440], tilt: -3};
     case 'think':

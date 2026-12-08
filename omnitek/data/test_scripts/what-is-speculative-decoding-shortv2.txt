@@ -1,0 +1,40 @@
+What Is Speculative Decoding?
+~55 s, 132 words, 11 beats
+Thumbnail: SPEED UP AI (icon cpu, robot excited)
+
+ 1. Every time AI chats, a multimillion-dollar supercomputer crawls one slow word at a time.
+    feel: deadpan
+    show: [{"backdrop": "datacenter"}, {"add": "giant", "kind": "character", "role": "robot", "size": "big", "label": "Big AI", "look": {"head": "tv", "body": "box", "legs": "treads"}, "mood": "tired", "pose": "shrug"}]
+ 2. [joke] Its massive silicon brain sits there, twiddling its thumbs, accomplishing nothing.
+    feel: mildly unimpressed
+    show: [{"set": "giant", "mood": "tired", "pose": "facepalm"}]
+ 3. Luckily, speculative decoding speeds generation two to three times without dropping quality.
+    feel: intrigued
+    show: [{"add": "speed_chart", "kind": "bars", "label": "Generation speed", "labels": ["Standard", "Speculative"], "values": [1, 1], "at": "left"}, {"set": "speed_chart", "values": [1, 2.5]}, {"set": "giant", "mood": "shocked", "pose": "point"}]
+ 4. [joke] Memory bandwidth is so dang bottlenecked, yo mama could deliver punch cards faster.
+    feel: mildly unimpressed
+    show: [{"remove": "speed_chart"}, {"add": "mem", "kind": "icon", "thing": "memory stick", "icon": "memory-stick", "label": "Model memory", "at": "left"}, {"send": "brain", "from": "mem", "to": "giant", "style": "haul"}]
+ 5. Enter a tiny draft model to hastily guess five words ahead.
+    feel: matter-of-fact
+    show: [{"remove": "mem"}, {"add": "assistant", "kind": "character", "role": "robot", "size": "small", "label": "Draft AI", "look": {"head": "dome", "body": "slim", "legs": "wheel"}, "mood": "excited", "pose": "talk", "at": "left"}]
+ 6. [joke] Why did the helper model bring a jacket? Caught in a rough draft.
+    feel: amused
+    show: [{"add": "draft_words", "kind": "words", "words": ["The", "cat", "sat", "on", "the"], "label": "Draft guess", "after": "assistant"}, {"set": "assistant", "mood": "worried", "pose": "shrug"}]
+ 7. Validating five words takes the giant roughly the same time as generating one.
+    feel: matter-of-fact
+    show: [{"focus": "giant"}, {"highlight": "draft_words"}]
+ 8. The giant verifies all five in one pass, casually approving what works.
+    feel: smug
+    show: [{"focus": "all"}, {"check": "draft_words", "marks": ["yes", "yes", "yes", "no", "no"], "by": "giant"}, {"set": "giant", "mood": "calm", "pose": "point"}]
+ 9. [joke] Spot an error? Toss that crap straight in the trash.
+    feel: mock-serious
+    show: [{"remove": "assistant"}, {"add": "trash", "kind": "icon", "thing": "trash can", "icon": "trash-2", "label": "Trash", "at": "right"}, {"send": "brain", "from": "draft_words", "to": "trash", "style": "throw"}]
+10. It fixes mistakes instantly, keeping outputs identical with zero retraining.
+    feel: dry
+    show: [{"remove": "trash"}, {"set": "draft_words", "words": ["The", "cat", "sat", "down"]}, {"stamp": "draft_words", "mark": "yes"}]
+11. [joke] Congrats humanity: we built the ultimate supercomputer just to give it an intern.
+    feel: smug
+    show: [{"remove": "draft_words"}, {"set": "giant", "mood": "smug", "pose": "celebrate"}]
+
+Issues for review:
+- Line 4: no swearing in the opening, softened: damn

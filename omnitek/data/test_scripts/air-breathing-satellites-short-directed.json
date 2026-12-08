@@ -1,0 +1,538 @@
+{
+ "sheet": {
+  "topic": "What is Air-Breathing Satellite Propulsion?",
+  "summary": "Air-breathing satellite propulsion is a technology that allows spacecraft to operate in very low Earth orbit (VLEO) by collecting trace atmospheric gases to use as propellant. By eliminating the need to carry heavy fuel tanks, this system enables satellites to remain in orbit indefinitely and maneuver more flexibly.",
+  "facts": [
+   {
+    "id": "F1",
+    "text": "Air-breathing electric propulsion (ABEP) uses residual gases in the atmosphere as propellant to generate thrust in low orbits.",
+    "sources": [
+     "S3",
+     "S6"
+    ],
+    "kind": "definition"
+   },
+   {
+    "id": "F2",
+    "text": "Very low Earth orbit (VLEO) is defined as the region from about 100 kilometers to 400 kilometers above the Earth's surface.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F3",
+    "text": "Satellites in VLEO experience significant atmospheric drag, which causes them to spiral lower until they burn up if not compensated for by propulsion.",
+    "sources": [
+     "S2",
+     "S5"
+    ],
+    "kind": "limitation"
+   },
+   {
+    "id": "F4",
+    "text": "Conventional electric thrusters, such as Hall-effect thrusters, typically rely on stored propellants like xenon, limiting mission duration once the fuel is exhausted.",
+    "sources": [
+     "S2",
+     "S3",
+     "S6"
+    ],
+    "kind": "comparison"
+   },
+   {
+    "id": "F5",
+    "text": "Air-breathing propulsion systems consist of an intake to collect atmospheric gas and an electric thruster to ionize and accelerate it.",
+    "sources": [
+     "S3",
+     "S6"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F6",
+    "text": "The first studies on using the upper atmosphere as a propulsive fluid accumulator date back to 1959.",
+    "sources": [
+     "S3",
+     "S6"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F7",
+    "text": "DARPA's Otter program aims to develop and demonstrate an air-breathing electric propulsion engine that can maintain orbit for a year.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "who"
+   },
+   {
+    "id": "F8",
+    "text": "Redwire is under contract with DARPA to build a 900-pound satellite called SaberSat for the Otter program, with a test launch planned for 2027.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F9",
+    "text": "The Spanish startup Kreios Space has developed an air-breathing engine and received $9 million from the NATO Innovation Fund.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "who"
+   },
+   {
+    "id": "F10",
+    "text": "The Indian startup Bellatrix is planning a 2028 launch for its own air-breathing electric propulsion engine on a 400-pound satellite.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "who"
+   },
+   {
+    "id": "F11",
+    "text": "ESA announced the first successful RAM-EP prototype on-ground demonstration in March 2018.",
+    "sources": [
+     "S3",
+     "S6"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F12",
+    "text": "VLEO is considered a 'self-cleaning' orbit because satellites without propulsion will naturally deorbit in a matter of weeks, days, or hours, preventing long-term space debris accumulation.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "impact"
+   },
+   {
+    "id": "F13",
+    "text": "Atmospheric density in VLEO varies based on the 11-year solar cycle, which heats and expands the atmosphere, increasing drag.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "limitation"
+   },
+   {
+    "id": "F14",
+    "text": "Air-breathing propulsion does not provide as much thrust as xenon-based systems for a given amount of electricity.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "comparison"
+   },
+   {
+    "id": "F15",
+    "text": "The European Union-funded AETHER project, active from 2019 to 2022, focused on advancing the technology readiness level of ABEP systems.",
+    "sources": [
+     "S3",
+     "S6"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F16",
+    "text": "The Institute of Space Systems at the University of Stuttgart is developing an RF helicon-based Plasma Thruster (IPT) that avoids direct contact with plasma to minimize erosion.",
+    "sources": [
+     "S3",
+     "S6"
+    ],
+    "kind": "who"
+   },
+   {
+    "id": "F17",
+    "text": "NewOrbit Space reported development work on an air-breathing ion propulsion system in 2021, claiming specific impulses on the order of 6,000 seconds.",
+    "sources": [
+     "S3",
+     "S6"
+    ],
+    "kind": "who"
+   }
+  ],
+  "misconceptions": [
+   "That air-breathing satellites fly like airplanes; they cannot maneuver anywhere at will, though they do have the ability to maneuver repeatedly.",
+   "That air-breathing propulsion is a new idea; studies on the concept date back to 1959."
+  ],
+  "glossary": [
+   {
+    "term": "VLEO",
+    "meaning": "Very Low Earth Orbit, the region of space between 100 and 400 kilometers above Earth."
+   },
+   {
+    "term": "Atmospheric Drag",
+    "meaning": "The resistance caused by thin gases in the upper atmosphere that slows down satellites and causes them to lose altitude."
+   },
+   {
+    "term": "Propellant",
+    "meaning": "The mass (gas or fluid) expelled by a rocket engine to create thrust."
+   },
+   {
+    "term": "Ionization",
+    "meaning": "The process of giving an atom or molecule an electric charge by removing or adding electrons."
+   },
+   {
+    "term": "Specific Impulse (Isp)",
+    "meaning": "A measure of how efficiently a rocket engine uses its propellant; higher values indicate better efficiency."
+   },
+   {
+    "term": "Kessler Syndrome",
+    "meaning": "A scenario where the density of objects in low Earth orbit is high enough that collisions between objects could cause a cascade of further collisions and debris."
+   }
+  ],
+  "uncertain": [
+   "The exact level of progress China has made in air-breathing propulsion, as their experimental Shiyan-25 satellite's engine type is not publicly confirmed.",
+   "The performance claims of NewOrbit Space, as detailed peer-reviewed results for their system are not publicly available.",
+   "Whether net positive thrust has been achieved in all experimental prototypes, as some ground tests have demonstrated feasibility without achieving net positive thrust."
+  ],
+  "sources": [
+   {
+    "id": "S1",
+    "url": "https://www.technologyreview.com/2026/12/04/1150892/the-download-air-breathing-satellites-ai-drug-industry/",
+    "title": "The Download: Air-breathing satellites and AI’s drug industry takeover",
+    "origin": "MIT Tech Review"
+   },
+   {
+    "id": "S2",
+    "url": "https://www.technologyreview.com/2026/12/04/1150807/air-breathing-electric-propulsion-race-for-very-low-earth-orbit/",
+    "title": "Air-breathing engines are in a race for the lowest Earth orbits",
+    "origin": "MIT Tech Review"
+   },
+   {
+    "id": "S3",
+    "url": "https://en.wikipedia.org/wiki/Air-breathing_electric_propulsion",
+    "title": "Wikipedia: Air-breathing electric propulsion",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S4",
+    "url": "https://en.wikipedia.org/wiki/Ion_thruster",
+    "title": "Wikipedia: Ion thruster",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S5",
+    "url": "https://en.wikipedia.org/wiki/Low_Earth_orbit",
+    "title": "Wikipedia: Low Earth orbit",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S6",
+    "url": "https://en.wikipedia.org/wiki/Atmosphere-breathing_electric_propulsion",
+    "title": "Wikipedia: Atmosphere-breathing electric propulsion",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S7",
+    "url": "https://en.wikipedia.org/wiki/Spacecraft_propulsion",
+    "title": "Wikipedia: Spacecraft propulsion",
+    "origin": "Wikipedia"
+   }
+  ],
+  "notes": [
+   "searched for: Air-breathing electric propulsion / news: ESA tests air-breathing satellite engine"
+  ]
+ },
+ "short": {
+  "title": "Air-Breathing Satellites Explained",
+  "beats": [
+   {
+    "say": "Satellites usually die because they run out of gas, leaving a floating, multi-million dollar piece of space junk.",
+    "note": "Deadpan, mildly unimpressed",
+    "do": [
+     {
+      "backdrop": "outer space"
+     },
+     {
+      "add": "sat",
+      "kind": "character",
+      "role": "creature",
+      "thing": "satellite",
+      "icon": "satellite",
+      "mood": "tired",
+      "pose": "talk"
+     },
+     {
+      "add": "tank",
+      "kind": "icon",
+      "thing": "xenon fuel tank",
+      "icon": "battery",
+      "label": "Fuel",
+      "at": "right"
+     },
+     {
+      "drain": "tank"
+     },
+     {
+      "set": "sat",
+      "mood": "tired",
+      "pose": "facepalm"
+     }
+    ],
+    "facts": [
+     "F4"
+    ],
+    "joke": false,
+    "picture": "A satellite hovers in space next to its xenon fuel tank as the fuel rapidly drains to empty."
+   },
+   {
+    "say": "What if satellites stopped lugging fuel and just inhaled the atmosphere instead?",
+    "note": "Intrigued, slightly smug",
+    "do": [
+     {
+      "remove": "tank"
+     },
+     {
+      "set": "sat",
+      "mood": "excited",
+      "pose": "think"
+     },
+     {
+      "add": "air",
+      "kind": "icon",
+      "thing": "atmospheric air intake",
+      "icon": "wind",
+      "label": "Atmosphere",
+      "at": "left"
+     },
+     {
+      "emit": "air",
+      "stuff": "air",
+      "to": "sat"
+     }
+    ],
+    "facts": [
+     "F1",
+     "F5"
+    ],
+    "joke": false,
+    "picture": "The satellite drops the depleted fuel tank and pulls in incoming air streams from the surrounding atmosphere."
+   },
+   {
+    "say": "This is air-breathing electric propulsion, designed to keep satellites alive in the very low Earth orbit where most stuff just burns up.",
+    "note": "Matter-of-fact",
+    "do": [
+     {
+      "remove": "air"
+     },
+     {
+      "add": "drag",
+      "kind": "icon",
+      "thing": "atmospheric drag",
+      "icon": "flame",
+      "label": "VLEO Drag",
+      "at": "left"
+     },
+     {
+      "emit": "drag",
+      "stuff": "fire",
+      "to": "sat"
+     },
+     {
+      "glow": "sat",
+      "color": "#00ffff"
+     },
+     {
+      "set": "sat",
+      "mood": "strained",
+      "pose": "flex"
+     }
+    ],
+    "facts": [
+     "F2",
+     "F3"
+    ],
+    "joke": false,
+    "picture": "The satellite braves the fiery drag of low Earth orbit, glowing blue as its electric propulsion activates."
+   },
+   {
+    "say": "It functions like a space-vacuum, ionizing thin air to generate thrust.",
+    "note": "amused",
+    "do": [
+     {
+      "remove": "drag"
+     },
+     {
+      "add": "intake",
+      "kind": "icon",
+      "thing": "air intake scoop",
+      "icon": "cog",
+      "label": "Intake",
+      "at": "left"
+     },
+     {
+      "add": "thruster",
+      "kind": "icon",
+      "thing": "plasma thruster",
+      "icon": "zap",
+      "label": "Thruster",
+      "at": "right"
+     },
+     {
+      "emit": "intake",
+      "stuff": "air",
+      "to": "thruster"
+     },
+     {
+      "emit": "thruster",
+      "stuff": "sparks",
+      "color": "#00ffff"
+     }
+    ],
+    "facts": [
+     "F5"
+    ],
+    "joke": false,
+    "picture": "An intake scoop channels air particles directly into the plasma thruster, shooting out high-speed thrust sparks."
+   },
+   {
+    "say": "We have been studying this since 1959, a long time to wait for a working prototype.",
+    "note": "Mock-dramatic, then flat",
+    "do": [
+     {
+      "remove": "intake"
+     },
+     {
+      "remove": "thruster"
+     },
+     {
+      "add": "year",
+      "kind": "number",
+      "value": "1959",
+      "label": "Started"
+     },
+     {
+      "add": "doc",
+      "kind": "character",
+      "role": "human",
+      "look": {
+       "outfit": "labcoat",
+       "hair": "bald",
+       "face": "glasses"
+      },
+      "label": "Scientist",
+      "mood": "tired",
+      "pose": "think",
+      "at": "left"
+     },
+     {
+      "jump": "sat",
+      "times": 1
+     }
+    ],
+    "facts": [
+     "F6"
+    ],
+    "joke": false,
+    "picture": "A lab scientist watches the year counter starting in 1959 while the satellite waits for its prototype test."
+   },
+   {
+    "say": "Finally, we have taught satellites how to use the atmosphere to avoid becoming space debris.",
+    "note": "Dry, mildly unimpressed",
+    "do": [
+     {
+      "remove": "year"
+     },
+     {
+      "remove": "doc"
+     },
+     {
+      "add": "earth",
+      "kind": "icon",
+      "thing": "planet earth",
+      "icon": "globe",
+      "label": "Earth",
+      "at": "left"
+     },
+     {
+      "set": "sat",
+      "mood": "happy",
+      "pose": "celebrate"
+     },
+     {
+      "orbit": "sat",
+      "around": "earth",
+      "turns": 1
+     }
+    ],
+    "facts": [
+     "F12"
+    ],
+    "joke": false,
+    "picture": "The satellite happily orbits around planet Earth, successfully flying without becoming space debris."
+   }
+  ],
+  "issues": [
+   "6 sentences; write 10-18",
+   "only 0 joke/roast line(s); a Short needs at least 2 (about every second beat)",
+   "94 words spoken; aim for about 120",
+   "sentence 4: nothing is ACTED out; show what the sentence says with ACTIONS (hold, pour, emit, break, transform, hit, spin, grow, send...), not just things appearing or changing labels",
+   "sentence 4: brings on 2 things at once; bring them on one at a time, when needed",
+   "8 different things over the Short; use at most 6 and keep reusing them",
+   "stage: give is for objects, not character: {'give': 'sat', 'to': 'trash'}"
+  ],
+  "words": 94,
+  "thumb": {
+   "text": "AIR-BREATHING SATELLITES",
+   "highlight": "SATELLITES",
+   "icon": "satellite",
+   "mood": "smug",
+   "pose": "point"
+  },
+  "comedy": [
+   "sentence 2: joke scored 5/10 (A bit clunky, trying to be clever with the 'inhale' metaphor), rewritten",
+   "sentence 4: joke scored 4/10 (The 'space-vacuum' comparison is a bit tired.), rewritten",
+   "sentence 5: joke scored 3/10 (Forced pun on holding breath.), rewritten",
+   "sentence 6: joke scored 1/10 (Uses the banned 'congrats humanity' trope.), rewritten"
+  ],
+  "est_seconds": 39,
+  "description": "Air-breathing satellite propulsion is a technology that allows spacecraft to operate in very low Earth orbit (VLEO) by collecting trace atmospheric gases to use as propellant. By eliminating the need to carry heavy fuel tanks, this system enables satellites to remain in orbit indefinitely and maneuver more flexibly.\n\nSources:\n- The Download: Air-breathing satellites and AI’s drug industry takeover: https://www.technologyreview.com/2026/12/04/1150892/the-download-air-breathing-satellites-ai-drug-industry/\n- Air-breathing engines are in a race for the lowest Earth orbits: https://www.technologyreview.com/2026/12/04/1150807/air-breathing-electric-propulsion-race-for-very-low-earth-orbit/\n- Wikipedia: Air-breathing electric propulsion: https://en.wikipedia.org/wiki/Air-breathing_electric_propulsion\n- Wikipedia: Ion thruster: https://en.wikipedia.org/wiki/Ion_thruster\n- Wikipedia: Low Earth orbit: https://en.wikipedia.org/wiki/Low_Earth_orbit\n- Wikipedia: Atmosphere-breathing electric propulsion: https://en.wikipedia.org/wiki/Atmosphere-breathing_electric_propulsion\n- Wikipedia: Spacecraft propulsion: https://en.wikipedia.org/wiki/Spacecraft_propulsion",
+  "sources": [
+   {
+    "id": "S1",
+    "url": "https://www.technologyreview.com/2026/12/04/1150892/the-download-air-breathing-satellites-ai-drug-industry/",
+    "title": "The Download: Air-breathing satellites and AI’s drug industry takeover",
+    "origin": "MIT Tech Review"
+   },
+   {
+    "id": "S2",
+    "url": "https://www.technologyreview.com/2026/12/04/1150807/air-breathing-electric-propulsion-race-for-very-low-earth-orbit/",
+    "title": "Air-breathing engines are in a race for the lowest Earth orbits",
+    "origin": "MIT Tech Review"
+   },
+   {
+    "id": "S3",
+    "url": "https://en.wikipedia.org/wiki/Air-breathing_electric_propulsion",
+    "title": "Wikipedia: Air-breathing electric propulsion",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S4",
+    "url": "https://en.wikipedia.org/wiki/Ion_thruster",
+    "title": "Wikipedia: Ion thruster",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S5",
+    "url": "https://en.wikipedia.org/wiki/Low_Earth_orbit",
+    "title": "Wikipedia: Low Earth orbit",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S6",
+    "url": "https://en.wikipedia.org/wiki/Atmosphere-breathing_electric_propulsion",
+    "title": "Wikipedia: Atmosphere-breathing electric propulsion",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S7",
+    "url": "https://en.wikipedia.org/wiki/Spacecraft_propulsion",
+    "title": "Wikipedia: Spacecraft propulsion",
+    "origin": "Wikipedia"
+   }
+  ],
+  "format": "short",
+  "structure": "short",
+  "directed": "director staged 6 sentence(s)"
+ }
+}

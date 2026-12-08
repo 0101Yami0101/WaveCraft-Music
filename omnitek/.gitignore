@@ -3,5 +3,8 @@ __pycache__/
 venv/
 .venv/
 .env
-data/
+# data/ holds videos, voices and drawings (big, made on demand); only the test scripts (text and SVG,
+# used by tests and the fix tool) are kept in git.
+data/*
+!data/test_scripts/
 .cache/

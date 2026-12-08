@@ -60,5 +60,46 @@ class Cast(unittest.TestCase):
         self.assertIn("penguin", menu)
 
 
+class Origins(unittest.TestCase):
+    """People look like where they're from (owner, 2026-12-08: an English scientist was drawn looking Punjabi)."""
+
+    def test_nationality_words_name_a_region(self):
+        self.assertEqual(cast.region_of("an English scientist"), "northern_europe")
+        self.assertEqual(cast.region_of("Japanese engineers"), "east_asia")
+        self.assertEqual(cast.region_of("from Sri Lanka"), "south_asia")
+        self.assertIsNone(cast.region_of("an American CEO"))                  # every background: the writer says
+        self.assertIsNone(cast.region_of("a German and a Japanese team"))      # two regions: can't tell who's who
+
+    def test_an_english_scientist_always_looks_english(self):
+        for seed in range(300):
+            look = cast.look_for("human", {"outfit": "labcoat"}, f"video {seed}", "sci", "English Scientist")
+            self.assertIn(look["skin"], cast.REGIONS["northern_europe"]["skin"])
+            self.assertIn(look["hair_color"], cast.REGIONS["northern_europe"]["hair_color"])
+            self.assertEqual(look["outfit"], "labcoat")
+
+    def test_a_real_persons_own_colours_win(self):
+        look = cast.look_for("human", {"origin": "british", "skin": "light", "hair_color": "grey", "hair": "side"},
+                             "v", "turing")
+        self.assertEqual((look["skin"], look["hair_color"], look["hair"]),
+                         (cast.SKIN_NAMES.index("light"), cast.HAIR_COLOUR_NAMES.index("grey"), "side"))
+
+    def test_no_topknot_with_a_beard_unless_asked(self):
+        for seed in range(600):
+            look = cast.look_for("human", None, f"v{seed}", "guy")
+            self.assertFalse(look["hair"] == "bun" and look["face"] in ("beard", "moustache"), look)
+        asked = cast.look_for("human", {"origin": "punjabi", "hair": "bun", "face": "beard"}, "v", "singh")
+        self.assertEqual((asked["hair"], asked["face"]), ("bun", "beard"))
+
+    def test_the_stage_reads_nationality_from_the_label_or_the_sentence(self):
+        states, _ = stage.compile_beats([
+            {"say": "Scientists proposed this in 1959.", "do": [
+                {"add": "sci", "kind": "character", "role": "human", "label": "English Scientist", "look": {"outfit": "labcoat"}}]},
+            {"say": "A Japanese engineer built the first one.", "do": [
+                {"add": "eng", "kind": "character", "role": "human", "label": "Engineer"}]}], "portrait", seed="t")
+        self.assertEqual(states[0]["actors"]["sci"]["costume"]["origin"], "northern_europe")
+        self.assertEqual(states[1]["actors"]["eng"]["costume"]["origin"], "east_asia")
+        self.assertEqual(states[1]["actors"]["sci"]["costume"]["origin"], "northern_europe")   # keeps its look
+
+
 if __name__ == "__main__":
     unittest.main()

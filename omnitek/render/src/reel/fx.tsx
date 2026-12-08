@@ -105,7 +105,13 @@ export const BigText: React.FC<{text: string; local: number; frames: number; t: 
   ({text, local, frames, t, top = 120, size = 140}) => {
   const at = local - 4;
   if (at < 0) return null;
-  const s = at < 6 ? interpolate(at, [0, 6], [2.6, 0.95]) : 1 + Math.sin((at - 6) / 2.3) * 0.04 * Math.exp(-(at - 6) / 8);
+  // Fit the phone's width (owner, 2026-12-08: the hook's words ran off both edges): shrink long words to fit, and
+  // slam in from a smaller overshoot on a narrow screen so the first frames aren't cut off either.
+  const room = top > 150 ? 960 : 1700;
+  size = Math.min(size, room / Math.max(1, text.length * 0.6));
+  const wide = size * text.length * 0.6;                   // about how wide the words are, settled
+  const from = top > 150 ? Math.max(1.0, Math.min(1.6, 1040 / Math.max(1, wide))) : 2.6;
+  const s = at < 6 ? interpolate(at, [0, 6], [from, 0.95]) : 1 + Math.sin((at - 6) / 2.3) * 0.04 * Math.exp(-(at - 6) / 8);
   const out = interpolate(local, [Math.min(frames - 8, 70), Math.min(frames, 82)], [1, 0], clamp);
   const base: React.CSSProperties = {fontFamily: t.display, fontSize: size, fontWeight: 700, letterSpacing: 1, whiteSpace: 'nowrap', lineHeight: 1};
   return (

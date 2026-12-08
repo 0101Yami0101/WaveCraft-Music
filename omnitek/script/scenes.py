@@ -23,7 +23,8 @@ TEXT_TYPES = {"title", "bullets", "quote", "stat", "code"}
 TEXT_SHARE = 1 / 6
 MAX_AI_CLIPS = 3
 MAX_CODE_LINES = 12
-POSES = ["talk", "point", "wave", "think", "celebrate", "shrug", "walk", "pull", "write", "facepalm", "flex", "throw"]
+POSES = ["talk", "point", "wave", "think", "celebrate", "shrug", "walk", "pull", "write", "facepalm", "flex", "throw",
+         "hold", "pour"]
 
 # Lucide icon names (MIT) the renderer draws; kebab-case as in Lucide.
 ICONS = sorted("""

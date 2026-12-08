@@ -313,9 +313,38 @@ class Bot(TempData):
         self.assertEqual(runner.due(MONDAY), [key])                                  # production starts at once
         self.assertEqual(picker.queued(), ["what is a TPU"])                         # taken off the queue
         self.assertEqual(picker.discover(fake_fetch, now=MONDAY + 60)["status"], "picked")   # 09:00 run leaves it be
-        bot.handle_update(message("/run"), now=MONDAY + 60)
-        self.assertIn("already", self.last_text())                                   # one Short a day
-        self.assertEqual(picker.queued(), ["what is a TPU"])
+        bot.handle_update(message("/run"), now=MONDAY + 60)                        # today's done: an extra Short
+        self.assertIn("Short #2 today", self.last_text())
+        self.assertEqual(store.read(f"episodes/{key}-2.json")["topic"]["title"], "what is a TPU")
+        self.assertEqual(store.read(f"episodes/{key}.json")["topic"]["title"], "how do passkeys work")
+        self.assertEqual(picker.queued(), [])
+
+    def test_extra_shorts_stop_at_the_daily_cap(self):
+        settings.set_value("max_shorts_per_day", "2")
+        for t in ("a", "b", "c"):
+            bot.handle_update(message(f"/topic {t}"), now=MONDAY)
+        bot.handle_update(message("/run"), now=MONDAY)
+        bot.handle_update(message("/run"), now=MONDAY)
+        bot.handle_update(message("/run"), now=MONDAY)
+        self.assertIn("daily cap", self.last_text())
+        self.assertEqual(picker.queued(), ["c"])                                     # stays queued
+        self.assertEqual(len(picker.slots(picker.day_key(MONDAY))), 2)
+        bot.handle_update(message("/status"), now=MONDAY)
+        self.assertIn("Today's Shorts (2", self.last_text())
+
+    def test_shorts_per_day_starts_the_days_other_shorts_with_the_pick(self):
+        settings.set_value("shorts_per_day", "3")
+        bot.handle_update(message("/topic my own idea"), now=MONDAY)
+        rec = picker.discover(fake_fetch, now=MONDAY, chat_json=Picker.suggestions_reply(self, n=3))
+        key = rec["date"]
+        out = picker.pick(key, 1, now=MONDAY + 30)                                  # you pick #2
+        self.assertIn("Also today", out)
+        titles = [ep["topic"]["title"] for ep in picker.slots(key)]
+        self.assertEqual(len(titles), 3)
+        self.assertEqual(titles[0], rec["suggestions"][1]["title"])                  # your pick is the day's main Short
+        self.assertNotIn(titles[0], titles[1:])
+        from episodes import runner
+        self.assertEqual(sorted(runner.due(MONDAY + 30)), sorted([key, f"{key}-2", f"{key}-3"]))
 
     def test_more_ideas_after_todays_short_are_queued_never_replacing_it(self):
         bot.handle_update(message("/topic how do passkeys work"), now=MONDAY)

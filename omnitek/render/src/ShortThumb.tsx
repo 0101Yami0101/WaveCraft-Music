@@ -3,7 +3,7 @@ import {AbsoluteFill, Img, staticFile} from 'remotion';
 import {resolveTheme} from './theme';
 import {MoodFx} from './reel/Robot';
 import {CastMember} from './reel/Cast';
-import {Thing} from './reel/heroes';
+import {ObjectsContext, Thing} from './reel/heroes';
 
 // A Short's custom thumbnail (1080x1920). The SAME layout and brand colours every time, so the channel's
 // Shorts read as one series (owner, 2026-12-05); only what says the topic changes (script/thumbs.py):
@@ -37,6 +37,7 @@ export const ShortThumb: React.FC<any> = (props) => {
   const mood = props.mood || 'shocked';
   const gold = '#ffbe3d';
   return (
+    <ObjectsContext.Provider value={props.objects || {}}>
     <AbsoluteFill style={{background: `linear-gradient(180deg, #0d1d38 0%, ${t.bg} 72%)`, fontFamily: t.font, overflow: 'hidden'}}>
       {/* backdrop: steel-blue haze and a faint circuit grid fading out from the middle */}
       <AbsoluteFill style={{background: `radial-gradient(ellipse 70% 45% at 50% 62%, ${t.haze}88, transparent 75%)`}} />
@@ -94,5 +95,6 @@ export const ShortThumb: React.FC<any> = (props) => {
       <div style={{position: 'absolute', inset: 24, borderRadius: 48, border: `6px solid ${t.accent}`,
                    boxShadow: `0 0 36px ${t.accent}66, inset 0 0 36px ${t.accent}33`}} />
     </AbsoluteFill>
+    </ObjectsContext.Provider>
   );
 };

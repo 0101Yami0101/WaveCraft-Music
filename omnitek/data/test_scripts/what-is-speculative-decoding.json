@@ -1,0 +1,945 @@
+{
+ "script": {
+  "title": "Speculative Decoding vs Standard LLM Generation Explained",
+  "structure": "x_vs_y",
+  "hook": "Large language models spend most of their time waiting for memory transfers rather than doing math. What if a smaller helper model guessed several words ahead for free, without changing the output quality at all?",
+  "payoff": "Speculative decoding accelerates LLM generation by 2x to 3x by replacing slow token-by-token generation with fast draft guessing and batched verification, preserving exact output quality.",
+  "scenes": [
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "Large language models spend most of their time waiting for memory transfers instead of doing math. What if a smaller helper model guessed several tokens ahead, without changing output quality?",
+    "facts": [
+     "F3",
+     "F5",
+     "F9"
+    ],
+    "short": false,
+    "visual": {
+     "type": "title",
+     "text": "Standard LLM Decoding",
+     "subtitle": "Why memory bandwidth limits generation"
+    },
+    "id": "N1"
+   },
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "Imagine asking a library clerk for a long recipe. For every single word, they walk to a distant vault to fetch a massive, heavy master ledger. It is slow and inefficient.",
+    "facts": [],
+    "short": false,
+    "visual": {
+     "type": "ai_image",
+     "prompt": "a clerk carrying a huge heavy book in a vast dim library, warm atmospheric light"
+    },
+    "id": "N2"
+   },
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "That's how standard autoregressive decoding works. The model generates text one word at a time, just like our clerk fetching one word per trip.",
+    "facts": [
+     "F2"
+    ],
+    "short": true,
+    "visual": {
+     "type": "diagram",
+     "kind": "flow",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Context"
+      },
+      {
+       "id": "t",
+       "label": "Next Token"
+      }
+     ],
+     "edges": [
+      [
+       "c",
+       "t",
+       "predict step"
+      ]
+     ]
+    },
+    "id": "N3"
+   },
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "At each step, it calculates the odds for every possible word, picks one, and adds it to the sequence. It is a rigid, repetitive cycle.",
+    "facts": [
+     "F2"
+    ],
+    "short": true,
+    "visual": {
+     "type": "bullets",
+     "heading": "Autoregressive Loop",
+     "items": [
+      "Compute vocabulary probabilities",
+      "Sample next token",
+      "Feed token back into context"
+     ]
+    },
+    "id": "N4"
+   },
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "You might think complex math slows things down. But standard decoding is actually bottlenecked by memory bandwidth, not how fast the chip can calculate.",
+    "facts": [
+     "F3"
+    ],
+    "short": true,
+    "visual": {
+     "type": "compare",
+     "left_title": "Math Computation",
+     "right_title": "Memory Bandwidth",
+     "rows": [
+      [
+       "Speed",
+       "Extremely fast",
+       "Main bottleneck"
+      ],
+      [
+       "Task",
+       "Token math",
+       "Loading parameters"
+      ]
+     ]
+    },
+    "id": "N5"
+   },
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "Loading billions of model parameters from memory into the processor takes up most of the time at every single step.",
+    "facts": [
+     "F3"
+    ],
+    "short": true,
+    "visual": {
+     "type": "broll",
+     "query": "server data transfer glow"
+    },
+    "id": "N6"
+   },
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "Because loading those parameters takes so long, the chip finishes its math fast and spends the rest of the time waiting. It is like the clerk rushing to the vault only to realize they forgot their pen, wasting time.",
+    "facts": [
+     "F3"
+    ],
+    "short": true,
+    "visual": {
+     "type": "stat",
+     "value": "1 token",
+     "label": "generated per full parameter memory load"
+    },
+    "id": "N7"
+   },
+   {
+    "beat": "How Standard Decoding Works",
+    "narration": "Like our clerk spending most of their shift walking back and forth to fetch one word, the hardware sits idle during generation. Since loading one token or several in a batch takes roughly the same time, we need a better way to fill that idle time.",
+    "facts": [
+     "F3",
+     "F4"
+    ],
+    "short": false,
+    "visual": {
+     "type": "ai_clip",
+     "prompt": "glowing data signals crawling slowly across a dark silicon chip surface, cinematic slow motion"
+    },
+    "id": "N8"
+   },
+   {
+    "beat": "The Speculative Decoding Alternative",
+    "narration": "Instead of waiting for a big model to think, we use a tiny 'draft' model. Think of it like having an intern quickly sketch out a draft for you to review. You don't have to do the heavy lifting yourself, you just check their work.",
+    "facts": [
+     "F1",
+     "F5"
+    ],
+    "short": true,
+    "visual": {
+     "type": "ai_image",
+     "prompt": "a small robot handing a stack of papers to a larger, more complex robot in a clean, futuristic office"
+    },
+    "id": "N9"
+   },
+   {
+    "beat": "The Speculative Decoding Alternative",
+    "narration": "This draft model is super fast. It guesses a sequence of three to twelve tokens in one go. Sometimes, the intern gets impatient and rushes, sketching out a long string of ideas before you have even sat down at your desk.",
+    "facts": [
+     "F5"
+    ],
+    "short": false,
+    "visual": {
+     "type": "bullets",
+     "heading": "This draft model is super fast.",
+     "items": [
+      "It guesses a sequence of three to twelve",
+      "tokens in one go. Sometimes, the intern gets",
+      "impatient and rushes, sketching out a long string"
+     ],
+     "repaired_from": "animation"
+    },
+    "id": "N10"
+   },
+   {
+    "beat": "The Speculative Decoding Alternative",
+    "narration": "Remember how loading data is the real bottleneck? It takes about the same time for the hardware to process one token as it does for a small batch. Like a library clerk, the time spent walking to the shelf is the same whether they grab one book or a small stack.",
+    "facts": [
+     "F3",
+     "F4"
+    ],
+    "short": false,
+    "visual": {
+     "type": "compare",
+     "left_title": "Single token",
+     "right_title": "Batch of tokens",
+     "rows": [
+      [
+       "Memory load time",
+       "Same",
+       "Same"
+      ]
+     ]
+    },
+    "id": "N11"
+   },
+   {
+    "beat": "The Speculative Decoding Alternative",
+    "narration": "The big model then checks all those guesses at once. It's a single, efficient pass that verifies the entire sequence. If the intern rushed and made a mistake, the big model corrects it, ensuring the output is perfectly accurate.",
+    "facts": [
+     "F6",
+     "F7",
+     "F8",
+     "F9"
+    ],
+    "short": false,
+    "visual": {
+     "type": "diagram",
+     "kind": "flow",
+     "nodes": [
+      {
+       "id": "d",
+       "label": "Draft Model"
+      },
+      {
+       "id": "t",
+       "label": "Target Model"
+      }
+     ],
+     "edges": [
+      [
+       "d",
+       "t",
+       "Verify all at once"
+      ]
+     ]
+    },
+    "id": "N12"
+   },
+   {
+    "beat": "The Speculative Decoding Alternative",
+    "narration": "By filling that idle time with useful work, we generate multiple tokens per step. It makes the whole process much smoother, achieving 2-3x speedups on models like T5-XXL. Researchers at Google showed this works without retraining, keeping the original quality intact.",
+    "facts": [
+     "F1",
+     "F4",
+     "F9",
+     "F10",
+     "F14"
+    ],
+    "short": false,
+    "visual": {
+     "type": "stat",
+     "value": "2-3x",
+     "label": "Typical speedup"
+    },
+    "id": "N13"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "You might wonder how the main model keeps its high standards while letting a faster model guess ahead. It uses a strict verification step to ensure the final output remains exactly what the main model would have produced on its own.",
+    "facts": [
+     "F7",
+     "F9"
+    ],
+    "short": false,
+    "visual": {
+     "type": "ai_image",
+     "prompt": "a minimalist digital scale balancing glowing tokens in a clean dark room"
+    },
+    "id": "N14"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "It relies on a math trick called rejection sampling. The target model compares the draft probabilities against its own for every single token. It is like an editor checking an intern's draft line by line.",
+    "facts": [
+     "F7"
+    ],
+    "short": false,
+    "visual": {
+     "type": "diagram",
+     "kind": "flow",
+     "nodes": [
+      {
+       "id": "d",
+       "label": "Draft Probabilities"
+      },
+      {
+       "id": "rs",
+       "label": "Rejection Sampling"
+      },
+      {
+       "id": "t",
+       "label": "Target Probabilities"
+      }
+     ],
+     "edges": [
+      [
+       "d",
+       "rs",
+       "compare"
+      ],
+      [
+       "t",
+       "rs",
+       "compare"
+      ]
+     ]
+    },
+    "id": "N15"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "Think of the target model as a head editor. The intern submits a whole page of text at once. The editor reviews each word. If the word matches the editor's own style, it gets approved.",
+    "facts": [
+     "F7"
+    ],
+    "short": false,
+    "visual": {
+     "type": "broll",
+     "query": "editor reviewing manuscript text"
+    },
+    "id": "N16"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "Sometimes, the intern rushes and picks a word that doesn't fit. If a word fails the editor's standard, it gets rejected immediately.",
+    "facts": [
+     "F8"
+    ],
+    "short": true,
+    "visual": {
+     "type": "compare",
+     "left_title": "Passed Token",
+     "right_title": "Failed Token",
+     "rows": [
+      [
+       "Verification",
+       "Accepted",
+       "Rejected"
+      ],
+      [
+       "Next Step",
+       "Keep token",
+       "Trigger fallback"
+      ]
+     ]
+    },
+    "id": "N17"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "When that happens, the editor doesn't just guess. They force a new choice from a corrected list of options to ensure the output remains perfect.",
+    "facts": [
+     "F8"
+    ],
+    "short": true,
+    "visual": {
+     "type": "diagram",
+     "kind": "flow",
+     "nodes": [
+      {
+       "id": "f",
+       "label": "Failed Token"
+      },
+      {
+       "id": "cd",
+       "label": "Corrected Distribution"
+      },
+      {
+       "id": "nt",
+       "label": "New Token"
+      }
+     ],
+     "edges": [
+      [
+       "f",
+       "cd",
+       "recalculate"
+      ],
+      [
+       "cd",
+       "nt",
+       "resample"
+      ]
+     ]
+    },
+    "id": "N18"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "Because the intern rushed, the subsequent words likely don't make sense anymore. The editor tosses out the rest of the draft, as those later words relied on the mistake.",
+    "facts": [
+     "F8"
+    ],
+    "short": true,
+    "visual": {
+     "type": "bullets",
+     "heading": "When Verification Fails",
+     "items": [
+      "Resample failed token from corrected distribution",
+      "Discard all downstream draft tokens",
+      "Start next draft cycle"
+     ]
+    },
+    "id": "N19"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "Because of this strict editorial process, speculative decoding keeps the original output exactly as the main model intended. You get the same results as standard decoding every time.",
+    "facts": [
+     "F9"
+    ],
+    "short": true,
+    "visual": {
+     "type": "stat",
+     "value": "100%",
+     "label": "original output distribution preserved"
+    },
+    "id": "N20"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "You get the same results as standard decoding every time, with no loss in quality. It is a win for speed without any trade-off in accuracy.",
+    "facts": [
+     "F9"
+    ],
+    "short": false,
+    "visual": {
+     "type": "compare",
+     "left_title": "Standard Decoding",
+     "right_title": "Speculative Decoding",
+     "rows": [
+      [
+       "Output Distribution",
+       "Standard",
+       "Identical"
+      ],
+      [
+       "Text Quality",
+       "Standard",
+       "Identical"
+      ]
+     ]
+    },
+    "id": "N21"
+   },
+   {
+    "beat": "Verification: Rejection Sampling and Quality",
+    "narration": "Best of all, you can speed up existing models without needing to retrain them or change how they are built. It just works with what you already have.",
+    "facts": [
+     "F10"
+    ],
+    "short": false,
+    "visual": {
+     "type": "bullets",
+     "heading": "Zero Model Retraining",
+     "items": [
+      "Applies to off-the-shelf LLMs",
+      "Preserves existing weights",
+      "No architecture changes required"
+     ]
+    },
+    "id": "N22"
+   },
+   {
+    "beat": "Comparing Real-World Performance and Adoption",
+    "narration": "Imagine you are a chef in a busy kitchen. Normally, you have to stop and walk to the pantry for every single ingredient, one by one. This is how large language models work; they are bottlenecked by memory bandwidth, meaning loading parameters takes most of the time. Because of this, generating one token takes about as long as generating several. If you try to rush and grab ingredients without a plan, you just end up tripping over your own feet.",
+    "facts": [
+     "F3",
+     "F4"
+    ],
+    "short": false,
+    "visual": {
+     "type": "bullets",
+     "heading": "Imagine you are a chef in",
+     "items": [
+      "a busy kitchen. Normally, you have to stop",
+      "and walk to the pantry for every single",
+      "ingredient, one by one. This is how large"
+     ],
+     "repaired_from": "animation"
+    },
+    "id": "N23"
+   },
+   {
+    "beat": "Comparing Real-World Performance and Adoption",
+    "narration": "Speculative decoding fixes this by using a fast draft model. Think of it as a sous-chef who guesses what you need and puts a small pile of ingredients on your counter ahead of time. This draft model generates a short run of about 3 to 12 candidate tokens. It is fast, but it might guess wrong if it tries to rush too far ahead without checking the recipe.",
+    "facts": [
+     "F5"
+    ],
+    "short": false,
+    "visual": {
+     "type": "bullets",
+     "heading": "Speculative decoding fixes this by using",
+     "items": [
+      "a fast draft model. Think of it as",
+      "a sous-chef who guesses what you need and",
+      "puts a small pile of ingredients on your"
+     ],
+     "repaired_from": "animation"
+    },
+    "id": "N24"
+   },
+   {
+    "beat": "Comparing Real-World Performance and Adoption",
+    "narration": "Now, you as the head chef verify those ingredients in one go. The target model scores the entire draft sequence in a single batched pass. If the sous-chef guessed right, you save massive amounts of time. Researchers at Google demonstrated this can lead to a 2x to 3x acceleration on models like the 11 billion parameter T5-XXL. It is a smart way to work without needing to retrain your models.",
+    "facts": [
+     "F6",
+     "F10",
+     "F14"
+    ],
+    "short": false,
+    "visual": {
+     "type": "bullets",
+     "heading": "Now, you as the head chef",
+     "items": [
+      "verify those ingredients in one go. The target",
+      "model scores the entire draft sequence in a",
+      "single batched pass. If the sous-chef guessed right,"
+     ],
+     "repaired_from": "chart"
+    },
+    "id": "N25"
+   },
+   {
+    "beat": "Comparing Real-World Performance and Adoption",
+    "narration": "Google uses this same prep-work logic in their AI Overviews feature. It helps them serve your search results much faster, keeping that kitchen running smoothly. Because the system uses rejection sampling to check the draft, the final output is mathematically identical to standard decoding. You get the speed without losing any quality.",
+    "facts": [
+     "F9",
+     "F20"
+    ],
+    "short": false,
+    "visual": {
+     "type": "ai_image",
+     "prompt": "a clean minimalist search bar interface with glowing data flowing rapidly"
+    },
+    "id": "N26"
+   },
+   {
+    "beat": "Comparing Real-World Performance and Adoption",
+    "narration": "You don't have to build this from scratch. Popular tools like vLLM have this tech built right in, so you can use it like a pre-stocked pantry. It is an efficient way to handle your workload, provided you have the right tools to manage the verification flow.",
+    "facts": [
+     "F21"
+    ],
+    "short": false,
+    "visual": {
+     "type": "bullets",
+     "heading": "Frameworks with support",
+     "items": [
+      "vLLM",
+      "TensorRT-LLM",
+      "SGLang"
+     ]
+    },
+    "id": "N27"
+   },
+   {
+    "beat": "How to Tell Advanced Variants Apart",
+    "narration": "We started with blockwise parallel decoding back in 2018, but it was limited. Think of it like a single-lane road where you can only move one car at a time. It only worked for greedy generation, not the full sampling distribution we use now.",
+    "facts": [
+     "F11"
+    ],
+    "short": false,
+    "visual": {
+     "type": "timeline",
+     "events": [
+      {
+       "when": "2018",
+       "what": "Blockwise parallel decoding"
+      },
+      {
+       "when": "2022",
+       "what": "Speculative decoding"
+      }
+     ]
+    },
+    "id": "N28"
+   },
+   {
+    "beat": "How to Tell Advanced Variants Apart",
+    "narration": "By November 2022, researchers at Google formalized speculative decoding. It became the standard way to speed things up, like adding a carpool lane to that road, while keeping the exact output quality we expect.",
+    "facts": [
+     "F12",
+     "F16"
+    ],
+    "short": true,
+    "visual": {
+     "type": "broll",
+     "query": "research lab desk"
+    },
+    "id": "N29"
+   },
+   {
+    "beat": "How to Tell Advanced Variants Apart",
+    "narration": "Newer techniques like Medusa skip the separate draft model. They add lightweight decoding heads directly to the target model to predict future tokens, much like adding extra signposts along our road to help drivers anticipate the next turn.",
+    "facts": [
+     "F18"
+    ],
+    "short": true,
+    "visual": {
+     "type": "diagram",
+     "kind": "layers",
+     "nodes": [
+      {
+       "id": "m",
+       "label": "Target Model"
+      },
+      {
+       "id": "h",
+       "label": "Medusa Heads"
+      }
+     ],
+     "edges": [
+      [
+       "m",
+       "h",
+       "predicts"
+      ]
+     ]
+    },
+    "id": "N30"
+   },
+   {
+    "beat": "How to Tell Advanced Variants Apart",
+    "narration": "EAGLE takes this further by performing autoregression on the target model's second-to-top layer internal feature representations. It uses the model's own internal state to guess the path ahead, like a driver using a GPS to see traffic patterns before they reach the intersection.",
+    "facts": [
+     "F19"
+    ],
+    "short": true,
+    "visual": {
+     "type": "ai_image",
+     "prompt": "abstract representation of neural network layers with glowing connections"
+    },
+    "id": "N31"
+   },
+   {
+    "beat": "How to Tell Advanced Variants Apart",
+    "narration": "Then you have SpecInfer, which uses multiple small language models to jointly build a tree of candidate continuations. It’s like having several assistants brainstorming paths simultaneously at a junction to find the best one.",
+    "facts": [
+     "F17"
+    ],
+    "short": true,
+    "visual": {
+     "type": "diagram",
+     "kind": "flow",
+     "nodes": [
+      {
+       "id": "t",
+       "label": "Target"
+      },
+      {
+       "id": "b1",
+       "label": "Draft A"
+      },
+      {
+       "id": "b2",
+       "label": "Draft B"
+      }
+     ],
+     "edges": [
+      [
+       "t",
+       "b1"
+      ],
+      [
+       "t",
+       "b2"
+      ]
+     ]
+    },
+    "id": "N32"
+   },
+   {
+    "beat": "How to Tell Advanced Variants Apart",
+    "narration": "Whether you use a separate draft or internal guessing, the result is the same. You accelerate generation by two to three times, clearing the traffic by replacing slow, single-step movement with fast, batched verification.",
+    "facts": [
+     "F14",
+     "F19"
+    ],
+    "short": false,
+    "visual": {
+     "type": "stat",
+     "value": "2-3x",
+     "label": "typical speedup"
+    },
+    "id": "N33"
+   }
+  ],
+  "chapters": [
+   "How Standard Decoding Works",
+   "The Speculative Decoding Alternative",
+   "Verification: Rejection Sampling and Quality",
+   "Comparing Real-World Performance and Adoption",
+   "How to Tell Advanced Variants Apart"
+  ],
+  "words": 1269,
+  "est_minutes": 8.5,
+  "issues": [],
+  "description": "Speculative decoding is an optimization technique for large language models that accelerates text generation by using a fast draft model to guess several tokens ahead, which the main model then verifies in a single parallel step. Because memory bandwidth bottlenecks make validating multiple tokens take about the same time as generating one token, this approach cuts latency by two to three times. Importantly, it achieves this speedup while producing outputs mathematically identical to standard decoding without needing to retrain the main model.\n\nSources:\n- https://arxiv.org/abs/2211.17192: https://arxiv.org/abs/2211.17192\n- Wikipedia: Speculative decoding: https://en.wikipedia.org/wiki/Speculative_decoding\n- Wikipedia: Transformer (deep learning): https://en.wikipedia.org/wiki/Transformer_%28deep_learning%29",
+  "sources": [
+   {
+    "id": "S1",
+    "url": "https://arxiv.org/abs/2211.17192",
+    "title": "https://arxiv.org/abs/2211.17192",
+    "origin": "test"
+   },
+   {
+    "id": "S2",
+    "url": "https://en.wikipedia.org/wiki/Speculative_decoding",
+    "title": "Wikipedia: Speculative decoding",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S3",
+    "url": "https://en.wikipedia.org/wiki/Transformer_%28deep_learning%29",
+    "title": "Wikipedia: Transformer (deep learning)",
+    "origin": "Wikipedia"
+   }
+  ]
+ },
+ "sheet": {
+  "topic": "What is speculative decoding?",
+  "summary": "Speculative decoding is an optimization technique for large language models that accelerates text generation by using a fast draft model to guess several tokens ahead, which the main model then verifies in a single parallel step. Because memory bandwidth bottlenecks make validating multiple tokens take about the same time as generating one token, this approach cuts latency by two to three times. Importantly, it achieves this speedup while producing outputs mathematically identical to standard decoding without needing to retrain the main model.",
+  "facts": [
+   {
+    "id": "F1",
+    "text": "Speculative decoding is an inference-time optimization for autoregressive large language models that generates multiple tokens per decoding step instead of one.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "definition"
+   },
+   {
+    "id": "F2",
+    "text": "Standard autoregressive decoding in large language models generates one token at a time by computing a probability distribution over its vocabulary, sampling the next token, and feeding it back as input.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F3",
+    "text": "Standard decoding for large models is bottlenecked by memory bandwidth rather than arithmetic throughput, as loading model parameters from high-bandwidth memory (HBM) takes up most wall-clock time at each step.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "limitation"
+   },
+   {
+    "id": "F4",
+    "text": "Due to memory bandwidth constraints, a forward pass over one token and a forward pass over several tokens in a batch take roughly the same time.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F5",
+    "text": "During the drafting phase of speculative decoding, a fast approximation model generates a short run of K candidate tokens, typically between 3 and 12.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F6",
+    "text": "During the verification phase, the target model scores the entire draft sequence in a single batched forward pass.",
+    "sources": [
+     "S1",
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F7",
+    "text": "A modified rejection sampling algorithm compares draft and target probabilities at each position to determine token acceptance.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F8",
+    "text": "If a candidate token fails verification, it is resampled from a corrected distribution and all subsequent tokens in the draft are discarded.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F9",
+    "text": "Speculative decoding preserves the target model's original output distribution, producing identical results to standard decoding.",
+    "sources": [
+     "S1",
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F10",
+    "text": "Speculative decoding can accelerate existing off-the-shelf models without retraining or architecture changes.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F11",
+    "text": "An early precursor called blockwise parallel decoding was proposed in 2018 by Stern, Shazeer, and Uszkoreit, but it worked only with greedy decoding and did not preserve the full sampling distribution.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F12",
+    "text": "Yaniv Leviathan, Matan Kalman, and Yossi Matias at Google Research posted 'Fast Inference from Transformers via Speculative Decoding' on arXiv in November 2022.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F13",
+    "text": "Charlie Chen and colleagues at DeepMind published a closely related method called speculative sampling in February 2023.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F14",
+    "text": "Leviathan et al. demonstrated a 2X-3X acceleration on T5-XXL, an 11 billion parameter model.",
+    "sources": [
+     "S1",
+     "S2"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F15",
+    "text": "Chen et al. reported a 2-2.5x speedup on the Chinchilla model, a 70 billion parameter model.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F16",
+    "text": "The paper by Leviathan et al. was presented as an oral at the International Conference on Machine Learning in July 2023.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F17",
+    "text": "SpecInfer (Miao et al., 2024) uses multiple small language models to jointly build a tree of candidate continuations with reported speedups of 1.5–3.5x.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F18",
+    "text": "Medusa (Cai et al., 2024) attaches extra lightweight decoding heads directly to the target model to predict future tokens without using a separate draft model, measuring 2.2–3.6x speedup.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F19",
+    "text": "EAGLE (Li et al., 2024) performs autoregression on the target model's second-to-top layer internal feature representations, achieving a 2.7–3.5x latency reduction on LLaMA 2 Chat 70B.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F20",
+    "text": "Google uses speculative decoding in the AI Overviews feature of Google Search.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "impact"
+   },
+   {
+    "id": "F21",
+    "text": "By 2024, open-source inference frameworks such as vLLM, NVIDIA's TensorRT-LLM, and SGLang included built-in support for speculative decoding.",
+    "sources": [
+     "S2"
+    ],
+    "kind": "impact"
+   }
+  ],
+  "misconceptions": [
+   "That speculative decoding changes or degrades the output quality or randomness of the target model; rejection sampling guarantees the exact original output distribution is preserved.",
+   "That deploying speculative decoding requires architectural modifications or expensive retraining of the target model; it works on off-the-shelf models."
+  ],
+  "glossary": [
+   {
+    "term": "Autoregressive model",
+    "meaning": "A model that generates output sequentially, predicting each new token based on the previously generated tokens."
+   },
+   {
+    "term": "Draft model",
+    "meaning": "A smaller, fast approximation model used in speculative decoding to quickly generate candidate tokens."
+   },
+   {
+    "term": "Target model",
+    "meaning": "The main, larger language model whose accuracy is desired and which verifies the draft model's predictions."
+   },
+   {
+    "term": "Rejection sampling",
+    "meaning": "A probabilistic verification technique used to accept or reject draft tokens while ensuring the output distribution perfectly matches the target model."
+   },
+   {
+    "term": "High-bandwidth memory (HBM)",
+    "meaning": "High-speed computer memory used on hardware accelerators whose transfer limits create the main bottleneck in single-token LLM inference."
+   }
+  ],
+  "uncertain": [
+   "Specific speedup multipliers for custom variants (such as EAGLE-2 and EAGLE-3 claiming 3–6.5x speedup) rely on individual researcher reported benchmarks across specific model setups."
+  ],
+  "sources": [
+   {
+    "id": "S1",
+    "url": "https://arxiv.org/abs/2211.17192",
+    "title": "https://arxiv.org/abs/2211.17192",
+    "origin": "test"
+   },
+   {
+    "id": "S2",
+    "url": "https://en.wikipedia.org/wiki/Speculative_decoding",
+    "title": "Wikipedia: Speculative decoding",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S3",
+    "url": "https://en.wikipedia.org/wiki/Transformer_%28deep_learning%29",
+    "title": "Wikipedia: Transformer (deep learning)",
+    "origin": "Wikipedia"
+   }
+  ]
+ }
+}

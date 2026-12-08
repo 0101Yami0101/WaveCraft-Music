@@ -40,6 +40,11 @@ SETTINGS = {s.name: s for s in [
             "Hours to pick a topic before the top suggestion is taken automatically.", low=0, high=48),
     Setting("suggestions", "OMNITEK_SUGGESTIONS", 3, "int",
             "Topics suggested each publishing day.", low=1, high=5),
+    Setting("shorts_per_day", "OMNITEK_SHORTS_PER_DAY", 1, "int",
+            "Shorts the daily flow makes on its own: your pick (or #1) plus the next best suggestions.", low=1, high=4),
+    Setting("max_shorts_per_day", "OMNITEK_MAX_SHORTS_PER_DAY", 4, "int",
+            "Safety cap: the most Shorts one day may make, extra /run ones included (Modal credit, Gemini quota).",
+            low=1, high=9),
     Setting("paused", "OMNITEK_PAUSED", "off", "onoff",
             "Pause the whole channel: no suggestions, no videos."),
     Setting("upload_privacy", "OMNITEK_UPLOAD_PRIVACY", "public", "choice",
@@ -53,8 +58,9 @@ SETTINGS = {s.name: s for s in [
             low=0, high=72),
     Setting("video_minutes", "OMNITEK_VIDEO_MINUTES", 7, "int",
             "Target length of a long video, in minutes.", low=3, high=15),
-    Setting("search_grounding", "OMNITEK_SEARCH_GROUNDING", "on", "onoff",
-            "Let research use Google Search (through Gemini) to find more sources."),
+    Setting("search_grounding", "OMNITEK_SEARCH_GROUNDING", "off", "onoff",
+            "Let research use Google Search (through Gemini) to find more sources. Off: the free Gemini tier always "
+            "refuses it (a wasted call per video); turn on with a billed key."),
     Setting("voice", "OMNITEK_VOICE", "british", "choice",
             "Narrator voice: british (the channel's calm narrator, locked), ryan (energetic), aiden (warm), "
             "designed (described voice), indian (Indian English accent), kokoro (old, free, flat).",

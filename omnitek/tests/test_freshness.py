@@ -77,6 +77,19 @@ class Judge(unittest.TestCase):
         self.assertEqual(len(notes), 2)
         self.assertIn("Congrats humanity, we did it.", seen[0])                # the judge knows what was already used
 
+    def test_the_judge_also_settles_jokes_and_the_thumbnail(self):
+        reply = {"items": [{"n": 1, "trying": False, "score": 0, "why": "", "better": "", "better_is_joke": False},
+                           {"n": 2, "trying": True, "score": 3, "why": "stale", "better": "A sharper new line.",
+                            "better_is_joke": True},
+                           {"n": 3, "trying": True, "score": 8, "why": "", "better": "", "better_is_joke": False},
+                           {"n": 4, "trying": False, "score": 0, "why": "", "better": "", "better_is_joke": False}],
+                 "thumb": {"text": "AI types faster", "highlight": "AI", "icon": "bot", "mood": "excited"}}
+        beats = self.beats()
+        judged = reel_writer.judge_jokes(beats, lambda p, **k: reply, [], "Speculative decoding")
+        self.assertTrue(judged.ok)
+        self.assertEqual([b["joke"] for b in beats], [False, True, True, False])   # only real jokes get acted
+        self.assertEqual(judged.thumb["text"], "AI types faster")
+
     def test_a_judge_failure_changes_nothing(self):
         beats = self.beats()
         self.assertEqual(reel_writer.judge_jokes(beats, mock.Mock(side_effect=RuntimeError)), [])

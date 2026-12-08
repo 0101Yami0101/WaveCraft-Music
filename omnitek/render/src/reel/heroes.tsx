@@ -189,9 +189,34 @@ export const hasHero = (icon: string) => Boolean(HEROES[icon]) || ORBS.has(icon)
 // Objects drawn for this story (video/objects.py): {library name: svg}, handed down from the composition's props.
 export const ObjectsContext = React.createContext<Record<string, string>>({});
 
+// A drawing's moving parts (owner, 2026-12-08: a train's wheels all orbited one point; "no video should have this
+// kind of bug, on any object"). video/objects.py measures every part and marks its own pivot, in the drawing's own
+// coordinates, and each moves round exactly that point with a plain SVG transform:
+//   data-spin="cx cy"            a wheel/fan/propeller: turns `turn` degrees round its own axle;
+//   data-hinge="lid l|r hx hy"   a lid: swings up on its own back edge, by how far it's `open`;
+//   data-hinge="door l|r hx hy"  a door: folds away towards its own hinge side.
+// Screens and lights (by name) only glow, which moves nothing.
+const GLOWS = /(^|[-_])(screen|display|monitor|light|lights|lamp|led|bulb|window|windows|glow)s?([-_\d]|$)/i;
+
+const hinged = (kind: string, side: string, hx: string, hy: string, open: number) => {
+  const s = side === 'r' ? 1 : -1;
+  if (kind === 'lid') return `transform="rotate(${(s * 70 * open).toFixed(2)} ${hx} ${hy})"`;
+  const k = 1 - 0.82 * open;                          // a door seen swinging away: narrower, sheared a touch
+  return `transform="translate(${hx} ${hy}) skewY(${(-s * 10 * open).toFixed(2)}) scale(${k.toFixed(3)} 1) translate(${-Number(hx)} ${-Number(hy)})"`;
+};
+
+export const withParts = (svg: string, open: number, f: number, turn: number) =>
+  svg
+    .replace(/<g id="([^"]+)"/g, (whole, id) =>
+      GLOWS.test(id) && open > 0
+        ? `<g id="${id}" style="filter:brightness(${(1 + open * (1 + 0.3 * Math.sin(f / 4))).toFixed(3)}) drop-shadow(0 0 ${(12 * open).toFixed(1)}px #fff6c8)"`
+        : whole)
+    .replace(/data-spin="(-?[\d.]+) (-?[\d.]+)"/g, (_, cx, cy) => `transform="rotate(${turn.toFixed(2)} ${cx} ${cy})"`)
+    .replace(/data-hinge="(lid|door) ([lr]) (-?[\d.]+) (-?[\d.]+)"/g, (_, kind, side, hx, hy) => hinged(kind, side, hx, hy, open));
+
 // A drawn object, alive: it breathes, tilts a little and catches the light, like the hand-made heroes.
-const DrawnObject: React.FC<{svg: string; size: number; f: number}> = ({svg, size, f}) => {
-  const html = svg.replace('<svg ', '<svg width="100%" height="100%" ');
+const DrawnObject: React.FC<{svg: string; size: number; f: number; open?: number; turn?: number}> = ({svg, size, f, open = 0, turn = 0}) => {
+  const html = withParts(svg, open, f, turn).replace('<svg ', '<svg width="100%" height="100%" ');
   const breathe = 1 + Math.sin(f / 16) * 0.025;
   return (
     <div style={{width: size, height: size, transform: `rotate(${Math.sin(f / 37) * 3}deg) scale(${breathe}, ${2 - breathe})`,
@@ -202,12 +227,12 @@ const DrawnObject: React.FC<{svg: string; size: number; f: number}> = ({svg, siz
 
 // The thing itself: an object drawn for this story ("obj:<name>|<fallback icon>"), else a hand-made drawing if we
 // have one, else a glossy tile with the icon.
-export const Thing: React.FC<{icon: string; color: string; size: number; f: number}> = ({icon: asked, color, size, f}) => {
+export const Thing: React.FC<{icon: string; color: string; size: number; f: number; open?: number; turn?: number}> = ({icon: asked, color, size, f, open = 0, turn = 0}) => {
   const drawn = React.useContext(ObjectsContext);
   let icon = String(asked || 'sparkles');
   if (icon.startsWith('obj:')) {
     const [name, fallback] = icon.slice(4).split('|');
-    if (drawn[name]) return <DrawnObject svg={drawn[name]} size={size} f={f} />;
+    if (drawn[name]) return <DrawnObject svg={drawn[name]} size={size} f={f} open={open} turn={turn} />;
     icon = fallback || 'sparkles';
   }
   const H = HEROES[icon];

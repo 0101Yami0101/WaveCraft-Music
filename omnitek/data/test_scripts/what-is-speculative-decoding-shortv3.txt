@@ -1,0 +1,34 @@
+What Is Speculative Decoding?
+~52 s, 125 words, 10 beats
+Thumbnail: SPECULATIVE DECODING (icon zap, robot smug)
+
+ 1. Your chatbot stalls because memory chips deliver just one word at a time.
+    feel: mildly unimpressed
+    show: [{"backdrop": "datacenter"}, {"add": "big_bot", "kind": "character", "role": "robot", "size": "big", "label": "Target Model", "mood": "tired", "pose": "shrug"}, {"wobble": "big_bot"}, {"add": "mem", "kind": "icon", "thing": "high speed memory", "icon": "memory-stick", "label": "HBM Memory", "at": "left"}, {"emit": "mem", "stuff": "binary", "to": "big_bot"}]
+ 2. Luckily, speculative decoding speeds it up two to three times without retraining.
+    feel: intrigued
+    show: [{"add": "speed", "kind": "number", "value": "2X-3X", "label": "Speedup", "at": "right"}, {"slam": "speed"}, {"set": "big_bot", "mood": "excited", "pose": "flex"}, {"spin": "big_bot"}]
+ 3. Standard decoding loads entire model parameters just to fetch a single word.
+    feel: dry
+    show: [{"remove": "speed"}, {"add": "words", "kind": "words", "words": ["The"], "label": "Token"}, {"send": "brain", "thing": "parameters", "from": "mem", "to": "big_bot", "style": "haul"}, {"hold": "words", "by": "big_bot"}]
+ 4. Since memory bandwidth limits speed, checking five words takes about the same time.
+    feel: matter-of-fact
+    show: [{"set": "words", "words": ["The", "cat", "sat", "on", "mat"]}, {"grow": "words", "by": 1.5}, {"set": "big_bot", "mood": "intrigued", "pose": "think"}, {"wobble": "words"}]
+ 5. [joke] Enter speculative decoding: a tiny draft model rapidly generates several guesses.
+    feel: amused
+    show: [{"remove": "mem"}, {"add": "draft_bot", "kind": "character", "role": "creature", "size": "small", "look": {"limbs": "gold", "eyes": "dots"}, "label": "Draft Model", "mood": "excited", "pose": "talk", "at": "left"}, {"emit": "draft_bot", "stuff": "sparkles", "to": "words"}, {"send": "guesses", "thing": "draft tokens", "from": "draft_bot", "to": "words", "style": "stream", "words": ["The", "cat", "sat", "on", "mat"]}]
+ 6. The target model then verifies that entire batch in a single forward pass.
+    feel: deadpan
+    show: [{"check": "words", "marks": ["yes", "yes", "yes", "yes", "yes"], "by": "big_bot"}, {"set": "big_bot", "mood": "smug", "pose": "celebrate"}, {"jump": "big_bot", "times": 2}]
+ 7. If a guess fails, it and all subsequent predictions are tossed into the trash.
+    feel: mock-serious
+    show: [{"add": "bin", "kind": "icon", "thing": "trash bin", "icon": "trash-2", "label": "Trash", "at": "right"}, {"check": "words", "marks": ["yes", "yes", "no", "no", "no"], "by": "draft_bot"}, {"send": "trash", "thing": "rejected words", "from": "words", "to": "bin", "style": "throw", "words": ["no"]}, {"hit": "draft_bot", "by": "big_bot"}]
+ 8. Yet rejection sampling ensures the output matches the original model exactly.
+    feel: mildly surprised
+    show: [{"remove": "bin"}, {"set": "words", "words": ["Exact", "Match"]}, {"set": "big_bot", "mood": "calm", "pose": "talk"}, {"glow": "words", "color": "#00ff00"}]
+ 9. Google already uses this exact shortcut to power AI Overviews in search.
+    feel: matter-of-fact
+    show: [{"pan": true, "keep": ["big_bot", "draft_bot"], "backdrop": "datacenter"}, {"set": "big_bot", "mood": "proud", "pose": "point"}, {"spin": "draft_bot", "turns": 2}, {"emit": "big_bot", "stuff": "zaps", "to": "draft_bot"}]
+10. [joke] The tiny model does the heavy lifting while the big model claims the trophy.
+    feel: smug
+    show: [{"set": "draft_bot", "mood": "tired", "pose": "pull"}, {"set": "big_bot", "mood": "smug", "pose": "celebrate"}, {"push": "draft_bot", "by": "big_bot"}, {"bigtext": "ZERO CREDIT"}]

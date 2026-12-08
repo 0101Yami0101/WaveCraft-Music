@@ -1,0 +1,33 @@
+Why Big Tech is panicking over Quantum Computing
+~61 s, 147 words, 7 beats
+Thumbnail: QUANTUM COMPUTING THREAT (icon shield, robot shocked)
+
+ 1. [joke] Your browser security is basically a padlock from a dollar store that future quantum computers will pick for fun.
+    feel: smug
+    show: [{"backdrop": "city"}, {"add": "browser", "kind": "character", "role": "creature", "thing": "browser window", "icon": "browser", "mood": "calm", "pose": "talk"}, {"add": "lock", "kind": "character", "role": "creature", "thing": "padlock", "icon": "lock", "mood": "happy", "pose": "talk", "at": "right"}]
+ 2. [joke] Congrats humanity! We successfully secured our most private secrets with the digital equivalent of a screen door for a submarine.
+    feel: Mildly unimpressed
+    show: [{"set": "lock", "mood": "shocked", "pose": "facepalm"}, {"add": "sub", "kind": "character", "role": "creature", "thing": "submarine", "icon": "ship", "mood": "worried", "pose": "talk"}]
+ 3. Bad actors are harvesting your data now, eagerly waiting for their shiny quantum rig to hit the market between 2029 and 2031.
+    feel: Mock-serious
+    show: [{"add": "hacker", "kind": "character", "role": "human", "look": {"outfit": "hoodie", "face": "mask"}, "mood": "smug", "pose": "walk"}, {"send": "data", "thing": "stolen data bag", "from": "browser", "to": "hacker", "style": "haul"}]
+ 4. Big Tech wants you to switch to post-quantum cryptography, which is encryption designed to run on ordinary computers while resisting attacks from powerful quantum computers.
+    feel: Deadpan
+    show: [{"add": "math", "kind": "words", "words": ["New", "Math"], "label": "PQC"}, {"set": "hacker", "mood": "angry", "pose": "think"}]
+ 5. [joke] It is an upgrade that makes yo mama's encryption look like a napkin with a phone number scrawled in crayon.
+    feel: amused
+    show: [{"remove": "data"}, {"add": "napkin", "kind": "words", "words": ["123-4567"], "label": "Old Security"}, {"add": "shield", "kind": "character", "role": "creature", "thing": "shield", "icon": "shield", "mood": "proud", "pose": "flex"}, {"send": "zap", "thing": "energy beam", "from": "shield", "to": "napkin", "style": "fly"}, {"burst": "napkin"}]
+ 6. Your bank is dumping 2.5% to 5% of their annual IT budget into this so they don't have to deal with a total meltdown.
+    feel: Dry
+    show: [{"add": "budget", "kind": "number", "value": "5%", "label": "IT Budget"}, {"add": "bin", "kind": "icon", "thing": "trash bin", "icon": "trash-2", "at": "right"}, {"send": "money", "thing": "cash", "from": "browser", "to": "bin", "style": "throw"}]
+ 7. [joke] Get that garbage security out of here, because quantum bots are coming to kick your digital ass.
+    feel: Mildly unimpressed
+    show: [{"set": "browser", "mood": "excited", "pose": "celebrate"}, {"send": "old", "thing": "old lock", "from": "browser", "to": "bin", "style": "throw"}]
+
+Issues for review:
+- 7 sentences; write 10-18
+- 147 words spoken; aim for about 120
+- sentence 5: number(s) shown on screen but not in the fact sheet: 123, 4567
+- sentence 5: brings on 2 things at once; bring them on one at a time, when needed
+- sentence 6: brings on 2 things at once; bring them on one at a time, when needed
+- 9 different things over the Short; use at most 6 and keep reusing them

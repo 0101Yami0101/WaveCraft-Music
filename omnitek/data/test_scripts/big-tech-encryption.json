@@ -1,0 +1,220 @@
+{
+ "sheet": {
+  "topic": "Why big tech just told everyone to replace their encryption (post-quantum cryptography explained)",
+  "summary": "Big Tech companies and government agencies are urging organizations to transition to post-quantum cryptography (PQC) to protect digital infrastructure against future quantum computing threats. While there is no evidence that current encryption has been broken at scale, the migration is necessary to prevent 'harvest now, decrypt later' attacks where sensitive data is intercepted today to be decrypted once powerful quantum computers exist.",
+  "facts": [
+   {
+    "id": "F1",
+    "text": "Encryption scrambles information so that only intended recipients can read it.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "definition"
+   },
+   {
+    "id": "F2",
+    "text": "Public-key cryptography enables secure communications and underpins digital signatures.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "definition"
+   },
+   {
+    "id": "F3",
+    "text": "A sufficiently powerful quantum computer could crack the math underpinning today's public-key cryptography in hours, whereas conventional computers would take thousands of years.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "comparison"
+   },
+   {
+    "id": "F4",
+    "text": "Some experts estimate a significant chance that powerful quantum computers could emerge between 2029 and 2031.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F5",
+    "text": "Post-quantum cryptography (PQC) refers to encryption and digital-signature methods designed to run on ordinary computers while resisting attacks from sufficiently powerful quantum computers.",
+    "sources": [
+     "S2",
+     "S4"
+    ],
+    "kind": "definition"
+   },
+   {
+    "id": "F6",
+    "text": "NIST finalized its first three PQC standards in 2024: ML-KEM for key establishment, and ML-DSA and SLH-DSA for digital signatures.",
+    "sources": [
+     "S2",
+     "S3"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F7",
+    "text": "NIST plans to phase out quantum-vulnerable algorithms from its standards by 2035.",
+    "sources": [
+     "S2",
+     "S3"
+    ],
+    "kind": "impact"
+   },
+   {
+    "id": "F8",
+    "text": "On December 2, 2026, a coalition including Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, and Oracle urged organizations to accelerate the migration to PQC.",
+    "sources": [
+     "S1",
+     "S2",
+     "S3",
+     "S4"
+    ],
+    "kind": "who"
+   },
+   {
+    "id": "F9",
+    "text": "The 'harvest now, decrypt later' threat involves attackers collecting encrypted data today to store and decrypt it once quantum technology advances sufficiently.",
+    "sources": [
+     "S3",
+     "S4"
+    ],
+    "kind": "how_it_works"
+   },
+   {
+    "id": "F10",
+    "text": "Symmetric cryptographic algorithms and hash functions are generally considered relatively secure against quantum computer attacks if key sizes are doubled.",
+    "sources": [
+     "S4"
+    ],
+    "kind": "comparison"
+   },
+   {
+    "id": "F11",
+    "text": "The U.S. government requires federal agencies to transition high-value assets to PQC for key establishment by December 31, 2030, and for digital signatures by December 31, 2031.",
+    "sources": [
+     "S3"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F12",
+    "text": "Jean-Francois Bobier of Boston Consulting Group estimates the migration could cost 2.5% to 5% of an annual IT budget, spread over several years.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F13",
+    "text": "Past cryptographic transitions have historically taken 10 to 15 years.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "history"
+   },
+   {
+    "id": "F14",
+    "text": "Cloudflare reports that 73% of human traffic on its network already uses post-quantum encryption.",
+    "sources": [
+     "S1"
+    ],
+    "kind": "number"
+   },
+   {
+    "id": "F15",
+    "text": "Shor's algorithm is a quantum algorithm that can factor integers in polynomial time, potentially breaking RSA and elliptic-curve cryptography.",
+    "sources": [
+     "S6"
+    ],
+    "kind": "how_it_works"
+   }
+  ],
+  "misconceptions": [
+   "That online banking, messaging, or the wider internet has suddenly been compromised.",
+   "That the recent warnings are proof of an active, mass break-in of current encryption.",
+   "That post-quantum cryptography is the same as quantum cryptography.",
+   "That AI has already 'cracked the internet'."
+  ],
+  "glossary": [
+   {
+    "term": "Public-key cryptography",
+    "meaning": "A system using pairs of keys (public and private) to secure communications and verify identities."
+   },
+   {
+    "term": "Quantum computer",
+    "meaning": "A type of computer that uses quantum-mechanical phenomena to perform calculations much faster than classical computers for specific problems."
+   },
+   {
+    "term": "Q-Day",
+    "meaning": "The hypothetical future date when quantum computers become powerful enough to break current encryption standards."
+   },
+   {
+    "term": "Lattice-based cryptography",
+    "meaning": "A type of post-quantum cryptographic approach based on the difficulty of solving mathematical problems involving lattices."
+   },
+   {
+    "term": "Symmetric cryptography",
+    "meaning": "Encryption where the same key is used for both encryption and decryption."
+   }
+  ],
+  "uncertain": [
+   "The specific technical details behind the recent AI-related discoveries cited by the government have not been fully explained to the public.",
+   "It is unclear exactly which cryptographic systems are affected by the recent AI-related findings.",
+   "There is no consensus on the exact date when a sufficiently powerful quantum computer will emerge, with estimates ranging around 2029-2031."
+  ],
+  "sources": [
+   {
+    "id": "S1",
+    "url": "https://www.thehindu.com/sci-tech/technology/big-tech-races-to-protect-encryption-from-ai-and-quantum-computers/article71775703.ece",
+    "title": "Big Tech races to protect encryption from AI and quantum computers",
+    "origin": "news (Bing)"
+   },
+   {
+    "id": "S2",
+    "url": "https://itmunch.com/big-tech-urges-faster-post-quantum-cryptography-shift/",
+    "title": "Big Tech Urges Faster Post-Quantum Cryptography Shift",
+    "origin": "news (Bing)"
+   },
+   {
+    "id": "S3",
+    "url": "https://bravenewcoin.com/insights/amazon-google-openai-anthropic-and-others-back-urgent-transition-to-post-quantum-cryptography",
+    "title": "Amazon, Google, OpenAI, Anthropic and Others Back Urgent Transition to Post-Quantum Cryptography",
+    "origin": "news (Bing)"
+   },
+   {
+    "id": "S4",
+    "url": "https://en.wikipedia.org/wiki/Post-quantum_cryptography",
+    "title": "Wikipedia: Post-quantum cryptography",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S5",
+    "url": "https://en.wikipedia.org/wiki/Public-key_cryptography",
+    "title": "Wikipedia: Public-key cryptography",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S6",
+    "url": "https://en.wikipedia.org/wiki/Shor%27s_algorithm",
+    "title": "Wikipedia: Shor's algorithm",
+    "origin": "Wikipedia"
+   },
+   {
+    "id": "S7",
+    "url": "https://en.wikipedia.org/wiki/Quantum_cryptography",
+    "title": "Wikipedia: Quantum cryptography",
+    "origin": "Wikipedia"
+   }
+  ],
+  "notes": [
+   "searched for: Post-quantum cryptography / news: big tech replace encryption post-quantum cryptography",
+   "https://www.firstpost.com/tech/what-is-post-quantum-cryptography-nsa-musk-big-te: HTTP 403",
+   "https://aroundprague.cz/en/news/technology/big-tech-post-quantum-warning-explain: HTTP 403",
+   "https://www.wionews.com/world/post-quantum-cryptography-why-is-this-tech-backed-: HTTP 403",
+   "https://www.msn.com/en-us/news/other/the-feds-and-big-tech-are-calling-for-bette: no readable text on the page",
+   "https://www.business-standard.com/technology/tech-news/what-is-post-quantum-cryp: HTTP 403"
+  ]
+ }
+}

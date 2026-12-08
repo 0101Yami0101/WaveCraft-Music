@@ -132,7 +132,7 @@ class Drama(unittest.TestCase):
 
     def test_background_sets(self):
         states, _ = run([{"add": "a"}], [{"backdrop": "city"}], [{"pan": True}], [{"pan": True, "backdrop": "space"}], [{"backdrop": "moon"}])
-        self.assertEqual([s["set"] for s in states], ["circuit", "city", "datacenter", "space", "space"])
+        self.assertEqual([s["set"] for s in states], ["circuit", "city", "datacenter", "space", "scene:moon|space"])
         self.assertEqual([s["area"] for s in states], [0, 0, 1, 2, 2])
 
     def test_things_sliced_by_the_frame_are_marked(self):
@@ -198,7 +198,8 @@ class Drama(unittest.TestCase):
         tall, _ = stage.compile_beats([{"say": "s0", "do": beats[0]}], "portrait")
         a, b = tall[0]["actors"]["bot"], tall[0]["actors"]["w"]
         self.assertNotEqual(a["y"], b["y"])                                    # stacked, not side by side
-        self.assertEqual(wide[0]["actors"]["bot"]["y"], wide[0]["actors"]["w"]["y"])
+        bot, w = wide[0]["actors"]["bot"], wide[0]["actors"]["w"]
+        self.assertEqual(bot["y"] + bot["h"] / 2, w["y"] + w["h"] / 2)          # side by side, standing on one floor
         self.assertFalse(any(x.get("cut") for x in tall[0]["actors"].values()))
 
     def test_link_speed(self):
@@ -214,10 +215,12 @@ class Effects(unittest.TestCase):
         beats = [{"start_frame": 0, "state": states[0]}, {"start_frame": 90, "state": states[1]}]
         cues = sfx.cues(beats, 30)
         kinds = [k for _, k in cues]
-        self.assertEqual(kinds.count("pop"), 3)
+        # the opening's two things are already popping at frame 0 (one pop sound for both); the next sentence's one
+        self.assertEqual(kinds.count("pop"), 2)
         self.assertIn("whoosh", kinds)
         self.assertIn("buzz", kinds)
-        self.assertEqual(cues[0], (round(4 / 30, 3), "pop"))
+        self.assertEqual(cues[0], (0.0, "pop"))
+        self.assertIn((round((90 + 4) / 30, 3), "pop"), cues)                 # later sentences: 4 frames in, as before
 
     def test_sends_and_checks_have_sounds_at_the_right_moments(self):
         from voice import sfx

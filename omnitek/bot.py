@@ -21,7 +21,10 @@ HELP = """OmniteK bot
 /top <n>: move topic n to the front of the queue
 /unqueue <n>: remove topic n from the queue
 /clearqueue: remove every queued topic
-/run [n]: make today's Short from queued topic n right now (default: the top one), no topic search
+/run [n]: make a Short from queued topic n right now (default: the top one), no topic search. Today's Short
+  already made? It's an extra one (up to max_shorts_per_day).
+/set shorts_per_day <n>: how many Shorts the daily flow makes on its own (default 1)
+/set max_shorts_per_day <n>: the most Shorts one day may make, extra /run ones included (default 4)
 /discover: look for topics right now (even on a non-publishing day)
 /script: the latest script again (summary + full text file)
 /approve: approve the waiting script (or, once it's made, the waiting video)
@@ -30,6 +33,9 @@ HELP = """OmniteK bot
 /redo: a new voice-over and video from the same script
 /restart: make the latest episode again from the start (fresh research, script and video, same topic)
 /thumb: set the latest Short's custom thumbnail on YouTube again
+/fix <n> or /fix <n-m> [episode]: re-render just those sentences of the latest video with today's fixes and stitch
+  them back in (everything else, the voice included, stays as it is). /fix alone lists the numbered sentences.
+/stats: how the Shorts are doing (views, how much people watch, where they leave); a report also comes every Monday
 /status: what's happening, and what's next
 /settings: every setting and its default; /set <name> <value> or /set <name> reset
 
@@ -121,6 +127,15 @@ def handle_update(update: dict, hooks: dict | None = None, now: float | None = N
     elif cmd == "thumb":
         from episodes import runner
         telegram.send(chat, runner.retry_thumbnail())
+    elif cmd == "fix":
+        telegram.send(chat, fix(rest, hooks.get("fix"), chat))
+    elif cmd == "stats":
+        if hooks.get("stats"):
+            hooks["stats"](chat)
+            telegram.send(chat, "📊 Fetching the latest numbers from YouTube…")
+        else:
+            from services import analytics
+            telegram.send(chat, analytics.report(analytics.stored(now), "OmniteK: the latest Shorts", now, days=7))
     elif cmd in ("script", "approve", "rewrite", "video", "redo"):
         from episodes import runner
         ep = runner.latest_open()
@@ -224,6 +239,40 @@ def video_message(ep: dict) -> tuple[str, dict | None]:
     return f"🎬 {title}{seconds}\nStatus: {ep['status'].replace('_', ' ')}.", None
 
 
+def fix(rest: str, start, chat: int) -> str:
+    """/fix [sentences] [episode]: re-render part of a finished video (video/redo.py). `start(key, first, last,
+    chat)` runs it in the cloud; the fixed video comes back here when it's done."""
+    import re
+
+    from episodes import runner
+    from video import redo
+    key = re.search(r"\d{4}-\d{2}-\d{2}(?:-\d+)?", rest)
+    if key:
+        ep = runner.episode(key.group(0))
+        rest = rest.replace(key.group(0), "")
+    else:
+        made = [e for e in runner.all_episodes() if e.get("video")]
+        ep = max(made, key=lambda e: e["date"]) if made else None
+    if not ep or not ep.get("video"):
+        return "No finished video to fix yet."
+    script = store.read(f"episodes/{ep['date']}/script.json") or {}
+    beats = script.get("beats") or []
+    if not rest.strip():
+        lines = [f"{i}. {b['say']}" for i, b in enumerate(beats, 1)]
+        return (f"🔧 {script.get('title', ep['date'])} ({ep['date']}). Send /fix <n> or /fix <n-m> to re-render "
+                "those sentences:\n\n" + "\n".join(lines))[:4000]
+    try:
+        first, last = redo.parse_sentences(rest, len(beats))
+    except ValueError as exc:
+        return f"/fix: {exc}"
+    if not start:
+        return "Fixing isn't available here."
+    start(ep["date"], first, last, chat)
+    what = f"sentence {first}" if first == last else f"sentences {first}-{last}"
+    return (f"🔧 Re-rendering {what} of {script.get('title', ep['date'])} with today's fixes; the rest stays as it "
+            "is. The fixed video comes here in about 5-10 minutes.")
+
+
 def send_video_review(ep: dict, preview: bytes | None, chat: int | None = None) -> None:
     """The finished video (a small preview copy, phones play it inline) with Publish / Redo / Skip."""
     chat = chat or telegram.owner_id()
@@ -321,6 +370,12 @@ def status_text(now: float) -> str:
             lines.append(f"Topic: {rec['suggestions'][rec['chosen']]['title']}")
     else:
         lines.append("Today: no suggestions.")
+    made = picker.slots(key)
+    if made:
+        lines.append(f"Today's Shorts ({len(made)}; daily: {settings.get('shorts_per_day')}, "
+                     f"cap: {settings.get('max_shorts_per_day')}):")
+        lines += [f"  {ep['date']}: {(ep.get('title') or ep['topic']['title'])[:60]} ({ep['status'].replace('_', ' ')})"
+                  for ep in made]
     day = datetime.fromtimestamp(now, picker.TZ)
     for ahead in range(1, 8):
         nxt = day + timedelta(days=ahead)

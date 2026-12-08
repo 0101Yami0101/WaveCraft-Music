@@ -33,6 +33,8 @@ export const hands = (pose: string, f: number, act = 999): Pose => {
   const s = Math.sin, c = Math.cos;
   switch (pose) {
     case 'point': return {r: [330, 250 + s(f / 9) * 6], l: [70, 420], tilt: 4};
+    case 'hold': return {r: [318, 330 + s(f / 11) * 4], l: [96, 360], tilt: 2};       // holding something out front
+    case 'pour': return {r: [340, 236 + s(f / 6) * 5], l: [110, 330], tilt: 6, lean: 4};  // arm raised, tipping it
     case 'wave': return {r: [300 + s(f / 3.5) * 30, 120], l: [70, 420], tilt: -4};
     case 'think': return {r: [200, 230], l: [250, 380], tilt: -7};
     case 'celebrate': return {r: [320, 90 + s(f / 4) * 14], l: [40, 90 + Math.cos(f / 4) * 14], hop: Math.abs(s(f / 6)) * 30};

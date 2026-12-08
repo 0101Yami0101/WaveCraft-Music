@@ -71,6 +71,44 @@ def _today_taken(key: str) -> dict | None:
     return ep if ep and ep.get("status") not in ("skipped",) else None
 
 
+def slots(date: str) -> list[dict]:
+    """Every Short started for a day (skipped ones don't count): the day's own episode (key = the date) and any
+    extra ones (date-2, date-3...), owner 2026-12-06: "manually run more than the default"."""
+    out = []
+    for k in [date] + [f"{date}-{i}" for i in range(2, 10)]:
+        ep = store.read(f"episodes/{k}.json")
+        if ep and ep.get("status") != "skipped":
+            out.append(ep)
+    return out
+
+
+def free_slot(date: str) -> str | None:
+    """The episode key the day's next Short goes to, or None once the day's safety cap is reached."""
+    if len(slots(date)) >= settings.get("max_shorts_per_day"):
+        return None
+    if not _today_taken(date):
+        return date
+    for i in range(2, 10):
+        ep = store.read(f"episodes/{date}-{i}.json")
+        if not ep or ep.get("status") == "skipped":
+            return f"{date}-{i}"
+    return None
+
+
+def _start(key: str, chosen: dict, now: float, by: str = "you") -> None:
+    """Make a Short about `chosen` under episode `key` (production starts at the next check, or at once from chat)."""
+    past = store.read(HISTORY, default=[]) or []
+    past.append({"title": chosen["title"], "date": key})
+    store.write(HISTORY, past[-500:])
+    store.write(f"episodes/{key}.json", {"date": key, "status": "topic_picked", "topic": chosen, "picked_by": by,
+                                         "picked_at": now})
+
+
+def _cap_text(date: str) -> str:
+    return (f"Today already has {len(slots(date))} Short(s), the daily cap. /set max_shorts_per_day <n> to allow more; "
+            "the topic stays queued.")
+
+
 def queued() -> list[str]:
     """The queued topics' titles, first in line first (/queue)."""
     return [q["title"] for q in store.read(REQUESTS, default=[]) or []]
@@ -104,8 +142,9 @@ def to_top(n: int) -> str:
 
 
 def run_queued(n: int = 1, now: float | None = None) -> str:
-    """/run [n]: make today's Short from queued topic n (default the top one) right now, with no topic search.
-    It's taken off the queue. Refused while today's Short is already being made or done (one Short a day)."""
+    """/run [n]: make a Short from queued topic n (default the top one) right now, with no topic search. It's taken
+    off the queue. If today already has its Short, this one is an extra Short today (date-2, date-3...), up to the
+    max_shorts_per_day cap."""
     now = time.time() if now is None else now
     key = day_key(now)
     queue = store.read(REQUESTS, default=[]) or []
@@ -113,14 +152,16 @@ def run_queued(n: int = 1, now: float | None = None) -> str:
         return "Nothing queued. Add a topic with /topic <idea>, then /run."
     if not 1 <= n <= len(queue):
         return f"Pick a number from 1 to {len(queue)} (see /queue)."
-    taken = _today_taken(key)
-    if taken:
-        title = taken.get("title") or taken["topic"]["title"]
-        return (f"Today's Short is already {taken['status'].replace('_', ' ')} ({title}). "
-                f"Yours stays queued (#{n}); it's suggested first on the next publishing day.")
+    slot = free_slot(key)
+    if slot is None:
+        return _cap_text(key)
     idea = queue[n - 1]["title"]
     chosen = queue[n - 1].get("topic") or _requested(idea)
     store.write(REQUESTS, queue[:n - 1] + queue[n:])
+    if slot != key:                                  # an extra Short today: the day's own record stays as it is
+        _start(slot, chosen, now)
+        return (f"▶️ Starting now (Short #{len(slots(key))} today): {idea}\nResearch and script take about 10 "
+                "minutes; the script comes here for your OK. /status shows where it's at.")
     rec = record(key) or {"date": key, "suggestions": [], "report": {}, "candidates": 0, "error": ""}
     rec.update(status="picked", chosen=0, picked_at=now, suggestions=[chosen] + [s for s in rec.get("suggestions", [])
                                                                               if not s.get("requested")])
@@ -256,15 +297,26 @@ def pick(key: str, idx: int, by: str = "you", now: float | None = None) -> str:
         store.write(_day(rec.get("key", key)), rec)
         return f"📥 Queued (#{place} in line): {chosen['title']}"
     rec.update(status="picked" if by == "you" else "auto_picked", chosen=idx, picked_at=now)
+    _start(key, chosen, now, by)
+    # shorts_per_day > 1: the day's other Shorts start too, queued topics first, then the next best suggestions
+    extra = []
+    wanted = settings.get("shorts_per_day") - 1
+    spare = [s for j, s in enumerate(rec["suggestions"]) if j != idx and not s.get("queued")]
+    spare.sort(key=lambda s: not s.get("requested"))           # your own idea first, then the best suggestions
+    while len(extra) < wanted:
+        slot = free_slot(key)
+        if slot is None:                                          # the day's safety cap
+            break
+        topic = _take_request() or (spare.pop(0) if spare else None)
+        if topic is None:
+            break
+        _start(slot, topic, now, "auto")
+        extra.append(topic["title"])
+    if extra:
+        rec["extras"] = extra
     store.write(_day(key), rec)
-
-    past = store.read(HISTORY, default=[]) or []
-    past.append({"title": chosen["title"], "date": key})
-    store.write(HISTORY, past[-500:])
-    store.write(f"episodes/{key}.json", {
-        "date": key, "status": "topic_picked", "topic": chosen, "picked_by": by, "picked_at": now,
-    })
-    return f"✅ {chosen['title']}"
+    more = f"\n➕ Also today: {'; '.join(extra)}" if extra else ""
+    return f"✅ {chosen['title']}{more}"
 
 
 def skip(key: str) -> str:

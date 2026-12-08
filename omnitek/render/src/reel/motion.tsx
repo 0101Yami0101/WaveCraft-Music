@@ -1,0 +1,406 @@
+import React from 'react';
+import {Theme} from '../theme';
+import {Icon} from '../motion/icons';
+import {Thing} from './heroes';
+
+// The action grammar's verbs, animated (video/motions.py writes them; owner, 2026-12-07: every sentence acted out,
+// "actual interactivity and animated actions"). Each motion plays inside its window of the sentence ("at" and
+// "dur", 0-1). Two parts:
+//   bodyMotion()  what a verb does to the thing itself (tilts, spins, jumps, recoils...), applied by ActorView;
+//   MotionLayer   what appears between things (streams, sprays, rain, impact stars, shards, poofs, bubbles).
+// Held things ride in their holder's hand (handPoint), placed by liveActors.
+
+export type Motion = {type: string; id: string; by?: string; to?: string; into?: string; stuff?: string; color?: string;
+                      text?: string; turns?: number; times?: number; around?: string; dir?: string; side?: string; level?: number;
+                      at: number; dur: number};
+type Box = {x: number; y: number; w: number; h: number; kind: string; icon: string; color: string; facing?: number};
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+export const windowOf = (m: Motion, frames: number) => {
+  const start = Math.round(m.at * frames), end = Math.max(start + 8, Math.round((m.at + m.dur) * frames));
+  return {start, end};
+};
+export const progress = (m: Motion, local: number, frames: number) => {
+  const {start, end} = windowOf(m, frames);
+  return clamp01((local - start) / (end - start));
+};
+const started = (m: Motion, local: number, frames: number) => local >= windowOf(m, frames).start;
+
+// Where a character's front hand is (the "hold"/"pour" poses put it forward at chest height), in stage units.
+export const handPoint = (c: Box) => {
+  const body = c.h - 70;
+  const facing = c.facing ?? 1;
+  return {x: c.x + (facing < 0 ? -1 : 1) * body * 0.215, y: c.y - c.h / 2 + body * 0.55};
+};
+
+// The visual middle of a thing (icons sit a little above their box's centre, over their name tag).
+const middle = (b: Box) => (b.kind === 'character' ? {x: b.x, y: b.y - b.h * 0.08} : {x: b.x, y: b.y - 34});
+const top = (b: Box) => {
+  const m = middle(b);
+  const d = b.kind === 'character' ? b.h * 0.4 : Math.min(b.w, b.h - 70) * 0.41;
+  return {x: m.x, y: m.y - d};
+};
+
+// ---------------------------------------------------------------- what a verb does to the thing itself
+// turn: how far a drawn thing's spinning parts (wheels, fans, rotors) have turned, in degrees. They only turn while
+// the thing is moving or working (rolling, flying, blowing), and stop where they are when it stops.
+export type BodyMotion = {dx: number; dy: number; rot: number; sx: number; sy: number; hidden: boolean; glow: string | null;
+                          pose?: string; open: number; turn: number};
+
+// Degrees per frame the spinning parts turn while a verb plays (sign: clockwise = rolling to the right).
+const TURNING: Record<string, number> = {fly: 16, run: 14, launch: 26, orbit: 8, emit: 20, absorb: 20, open: 12};
+
+export const bodyMotion = (motions: Motion[], id: string, local: number, frames: number, live: Record<string, Box>,
+                           wasOpen: boolean, isOpen: boolean): BodyMotion => {
+  const out: BodyMotion = {dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, hidden: false, glow: null, open: isOpen ? 1 : 0, turn: 0};
+  for (const m of motions) {
+    const p = progress(m, local, frames);
+    const on = started(m, local, frames);
+    const wave = Math.sin(Math.PI * p);
+    const me = live[id];
+    if (m.id === id && on && TURNING[m.type]) {           // frames it has been going (it stops turning when it ends)
+      const {start, end} = windowOf(m, frames);
+      const sign = m.dir === 'left' ? -1 : 1;
+      out.turn += sign * TURNING[m.type] * (Math.min(local, end) - start);
+    }
+    if (m.id === id && on) {
+      switch (m.type) {
+        case 'spin': out.rot += (m.turns || 1) * 360 * ease(p); break;
+        case 'jump': {
+          const k = (m.times || 1) * Math.PI * p;
+          out.dy -= Math.abs(Math.sin(k)) * 130 * (1 - p * 0.3);
+          const land = Math.abs(Math.cos(k)) > 0.92 && p > 0.05 && p < 1 ? 0.12 : 0;
+          out.sy *= 1 - land; out.sx *= 1 + land;
+          break;
+        }
+        case 'wobble': out.sx *= 1 + 0.14 * Math.sin(p * Math.PI * 7) * (1 - p); out.sy *= 1 - 0.14 * Math.sin(p * Math.PI * 7) * (1 - p); break;
+        case 'float': out.dy -= 150 * ease(Math.min(1, p * 2.5)) - Math.sin(local / 7) * 10 * Math.min(1, p * 3); break;
+        case 'fall': {
+          const b = p < 0.6 ? Math.pow(p / 0.6, 2) : 1 - Math.sin(((p - 0.6) / 0.4) * Math.PI) * 0.18;
+          out.dy -= (1 - b) * 320;
+          break;
+        }
+        case 'flip': out.sx *= Math.cos(p * Math.PI * 2); break;
+        case 'squash': out.sy *= 1 - 0.45 * wave; out.sx *= 1 + 0.35 * wave; break;
+        case 'grow': case 'shrink': { const pop = 0.16 * wave; out.sx *= 1 + pop; out.sy *= 1 + pop; break; }
+        case 'pour': {                                       // tip towards the target, hold it there, tip back at the end
+          const target = m.into && live[m.into];
+          const dir = target && me ? Math.sign(target.x - me.x) || 1 : 1;
+          const tilt = p < 0.2 ? ease(p / 0.2) : p > 0.9 ? 1 - ease((p - 0.9) / 0.1) : 1;
+          out.rot += dir * 78 * tilt;
+          out.dy -= 40 * tilt;
+          break;
+        }
+        case 'emit': out.sx *= 1 + 0.06 * Math.sin(local * 1.7) * (1 - p); out.sy *= 1 - 0.06 * Math.sin(local * 1.7) * (1 - p); break;
+        case 'glow': out.glow = m.color || '#ffd166'; break;
+        case 'open': out.open = ease(p); if (me && me.kind !== 'character') { out.rot -= 6 * wave; } break;
+        case 'close': out.open = 1 - ease(p); break;
+        case 'break':
+          if (p < 0.25) { out.dx += Math.sin(local * 3.3) * 10 * (p / 0.25); out.rot += Math.sin(local * 2.1) * 4; }
+          else out.hidden = true;
+          break;
+        case 'transform': { const s = 1 - 0.7 * wave; out.sx *= s; out.sy *= s; out.rot += 20 * wave; break; }
+        case 'hit': case 'push': {
+          const by = m.by && live[m.by];
+          const dir = by && me ? Math.sign(me.x - by.x) || 1 : 1;
+          if (m.type === 'hit') {
+            const k = p > 0.45 ? Math.exp(-(p - 0.45) * 8) * Math.cos((p - 0.45) * 30) : 0;
+            out.dx += dir * 70 * k; out.rot += dir * 14 * k;
+          } else {
+            const k = p > 0.4 ? ease((p - 0.4) / 0.6) : 0;
+            out.dx += dir * 260 * k; out.rot += dir * 10 * Math.sin(Math.PI * k);
+            out.turn += dir * 260 * k * 1.4;                 // pushed along: its wheels roll as far as it slides
+          }
+          break;
+        }
+        default: break;
+      }
+    }
+    if (m.by === id && on && (m.type === 'hit' || m.type === 'push')) {       // the one doing it lunges in
+      const target = live[m.id];
+      const dir = target && me ? Math.sign(target.x - me.x) || 1 : 1;
+      const k = m.type === 'hit' ? Math.sin(Math.PI * Math.min(1, p / 0.55)) : Math.sin(Math.PI * Math.min(1, p / 0.75));
+      out.dx += dir * 90 * k * (p < (m.type === 'hit' ? 0.55 : 0.75) ? 1 : 0);
+      out.pose = m.type === 'hit' ? 'throw' : 'point';
+    }
+    if (m.type === 'run' && m.id === id && on && p < 1) out.pose = 'walk';
+    if (m.id === id && on && me) {
+      if (m.type === 'fly') {                              // a cartoon flight: leans in, surges forward, bobs
+        const [ux, uy] = m.dir === 'left' ? [-1, 0] : m.dir === 'up' ? [0, -1] : m.dir === 'down' ? [0, 1] : [1, 0];
+        const k = ease(Math.min(1, p * 1.5));
+        out.dx += ux * 70 * k; out.dy += uy * 70 * k + Math.sin(local / 5) * 8;
+        out.rot += ux * 10 * k;
+      } else if (m.type === 'orbit' && m.around && live[m.around]) {
+        const c = middle(live[m.around]);
+        const rx = Math.max(live[m.around].w * 0.75, 240), ry = rx * 0.32;
+        const a = (m.turns || 1) * Math.PI * 2 * ease(p) - Math.PI / 2;
+        const here = middle(me);
+        const k = Math.min(1, p * 6) * (p > 0.92 ? (1 - p) / 0.08 : 1);         // eases onto the orbit and back off
+        out.dx += (c.x + Math.cos(a) * rx - here.x) * k;
+        out.dy += (c.y + Math.sin(a) * ry - here.y) * k;
+        out.sx *= 1 - 0.25 * Math.max(0, -Math.sin(a)) * k; out.sy *= 1 - 0.25 * Math.max(0, -Math.sin(a)) * k;   // farther = smaller
+      } else if (m.type === 'launch') {
+        const k = p < 0.15 ? 0 : Math.pow((p - 0.15) / 0.85, 2);
+        out.dy -= 1500 * k; out.dx += Math.sin(local * 2.3) * 6 * (p < 0.15 ? p / 0.15 : 1 - k);
+      }
+    }
+  }
+  if (wasOpen && !motions.some((m) => (m.type === 'open' || m.type === 'close') && m.id === id)) out.open = isOpen ? 1 : 0;
+  return out;
+};
+
+// ---------------------------------------------------------------- particles
+const DROP = (c: string, s: number) => <svg width={s} height={s * 1.3} viewBox="0 0 20 26"><path d="M10 0 Q20 14 10 26 Q0 14 10 0Z" fill={c} /></svg>;
+const Glyph: React.FC<{stuff: string; color?: string; size: number; seed: number; age: number}> = ({stuff, color, size, seed, age}) => {
+  const palette = ['#ff4d6d', '#ffd166', '#2ee6a6', '#5aa9ff', '#c792ff', '#ff9f43'];
+  switch (stuff) {
+    case 'drops': return DROP(color || '#5aa9ff', size);
+    case 'sparks': return <div style={{width: size * 1.2, height: size * 0.25, borderRadius: size, background: color || '#ffd166', boxShadow: `0 0 ${size}px ${color || '#ffd166'}`}} />;
+    case 'smoke': case 'dust': return <div style={{width: size * (1 + age * 0.06), height: size * (1 + age * 0.06), borderRadius: '50%',
+                                                   background: color || (stuff === 'dust' ? '#b08a5a' : '#c9d2e0'), opacity: 0.55, filter: 'blur(3px)'}} />;
+    case 'bubbles': return <div style={{width: size, height: size, borderRadius: '50%', border: `3px solid ${color || '#bfe9ff'}`, background: 'rgba(255,255,255,0.15)'}} />;
+    case 'bits': return <div style={{fontFamily: 'monospace', fontWeight: 900, fontSize: size, color: color || '#2ee6a6', textShadow: '0 0 8px #2ee6a6'}}>{seed % 2}</div>;
+    case 'coins': return <div style={{width: size, height: size, borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fff3b0, #ffbe3d 55%, #b8860b)', border: '3px solid #8a6200'}} />;
+    case 'cash': return <div style={{width: size * 1.6, height: size * 0.8, borderRadius: 4, background: '#5cc982', border: '3px solid #2d7a48'}} />;
+    case 'hearts': return <svg width={size} height={size} viewBox="0 0 24 22"><path d="M12 21 C-4 10 4 -3 12 5 C20 -3 28 10 12 21Z" fill={color || '#ff4d6d'} /></svg>;
+    case 'notes': return <div style={{fontSize: size * 1.3, color: color || '#ffffff', fontWeight: 900}}>{seed % 2 ? '♪' : '♫'}</div>;
+    case 'stars': return <svg width={size} height={size} viewBox="0 0 40 40"><path d="M20 0 L25 14 L40 15 L28 25 L32 40 L20 31 L8 40 L12 25 L0 15 L15 14Z" fill={color || '#ffd166'} /></svg>;
+    case 'confetti': return <div style={{width: size * 0.5, height: size, background: color || palette[seed % palette.length], borderRadius: 2, transform: `rotate(${seed * 37 + age * 12}deg)`}} />;
+    case 'fire': return <svg width={size} height={size * 1.3} viewBox="0 0 20 26"><path d="M10 0 Q22 12 16 20 Q12 26 10 26 Q2 26 3 17 Q4 10 10 0Z" fill={color || '#ff7a2b'} /><path d="M10 9 Q16 16 13 21 Q10 25 7 21 Q5 16 10 9Z" fill="#ffd166" /></svg>;
+    case 'snow': return <div style={{width: size * 0.6, height: size * 0.6, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 6px #fff'}} />;
+    case 'zaps': return <svg width={size} height={size * 1.4} viewBox="0 0 20 28"><path d="M12 0 L2 16 H9 L6 28 L18 10 H11Z" fill={color || '#ffd166'} /></svg>;
+    case 'leaves': return <svg width={size} height={size} viewBox="0 0 24 24"><path d="M2 22 Q2 4 22 2 Q20 22 2 22Z" fill={color || '#5cc982'} /></svg>;
+    case 'air': return <svg width={size * 2.6} height={size * 1.3} viewBox="0 0 48 24" style={{filter: 'drop-shadow(0 0 6px rgba(190,235,255,0.8))'}}>
+                                    <path d="M2 8 H28 Q38 8 38 2 Q38 -2 34 -1 M2 16 H40 Q47 16 46 22 Q45 25 41 23"
+                                    stroke={color || '#e6f7ff'} strokeWidth={5} fill="none" strokeLinecap="round" /></svg>;
+    case 'waves': return <div style={{width: size * (1 + age * 0.15), height: size * (1 + age * 0.15), borderRadius: '50%',
+                                      border: `4px solid ${color || '#7ff3ff'}`, opacity: 0.8}} />;
+    case 'light': return <div style={{width: size * 0.5, height: size * 0.5, borderRadius: '50%', background: color || '#fff6c8',
+                                      boxShadow: `0 0 ${size}px ${size * 0.3}px ${color || '#fff6c8'}`}} />;
+    case 'heat': return <svg width={size} height={size * 1.4} viewBox="0 0 20 28"><path d="M6 26 Q2 20 6 14 Q10 8 6 2 M14 26 Q10 20 14 14 Q18 8 14 2"
+                                     stroke={color || '#ff7a4a'} strokeWidth={3} fill="none" strokeLinecap="round" /></svg>;
+    case 'gas': return <div style={{width: size * (1.2 + age * 0.05), height: size * (1.2 + age * 0.05), borderRadius: '50%',
+                                    background: color || '#b8f34a', opacity: 0.45, filter: 'blur(4px)'}} />;
+    default: return stuff.startsWith('obj:') ? <Thing icon={stuff} color={color || '#5aa9ff'} size={size * 1.5} f={age * 3} />
+                                             : <Icon name={stuff} size={size} color={color || '#ffffff'} stroke={2.4} />;
+  }
+};
+
+const Particle: React.FC<{x: number; y: number; stuff: string; color?: string; size: number; seed: number; age: number; opacity: number; rot?: number}> =
+  ({x, y, stuff, color, size, seed, age, opacity, rot = 0}) => (
+    <div style={{position: 'absolute', left: x, top: y, transform: `translate(-50%, -50%) rotate(${rot}deg)`, opacity, pointerEvents: 'none'}}>
+      <Glyph stuff={stuff} color={color} size={size} seed={seed} age={age} />
+    </div>
+  );
+
+// A stream of particles along an arc from a to b (pouring, emitting towards something).
+const Stream: React.FC<{a: {x: number; y: number}; b: {x: number; y: number}; m: Motion; local: number; frames: number; from: number; to: number}> =
+  ({a, b, m, local, frames, from, to}) => {
+  const p = progress(m, local, frames);
+  if (p <= from || p >= to) return null;
+  const n = 18;
+  const flow = (p - from) / (to - from);
+  const lift = Math.max(60, Math.abs(b.x - a.x) * 0.25);
+  return <>{Array.from({length: n}).map((_, i) => {
+    const q = ((local / 18 + i / n) % 1);
+    if (q > flow * 1.4 + 0.05) return null;
+    const x = lerp(a.x, b.x, q), y = lerp(a.y, b.y, q) - Math.sin(Math.PI * q) * lift * (m.type === 'pour' ? 0.2 : 1);
+    return <Particle key={i} x={x + Math.sin(i * 7.1) * 6} y={y} stuff={m.stuff || 'drops'} color={m.color} size={34} seed={i} age={q * 20}
+                     opacity={Math.min(1, (1 - p) * 8) * (q < 0.08 ? q / 0.08 : 1)} rot={m.stuff === 'drops' ? 0 : local * 6 + i * 40} />;
+  })}</>;
+};
+
+// A burst outward and upward from a point.
+const Spray: React.FC<{at: {x: number; y: number}; m: Motion; local: number; frames: number}> = ({at, m, local, frames}) => {
+  const p = progress(m, local, frames);
+  if (p <= 0 || p >= 1) return null;
+  const seed = hash(m.id + m.type);
+  return <>{Array.from({length: 18}).map((_, i) => {
+    const born = (i / 18) * 0.6;
+    const age = (p - born) / 0.4;
+    if (age <= 0 || age >= 1) return null;
+    const ang = -Math.PI / 2 + (((seed >> (i % 16)) % 100) / 100 - 0.5) * 2.4;
+    const speed = 160 + ((seed * (i + 3)) % 140);
+    const fall = m.stuff === 'smoke' || m.stuff === 'bubbles' || m.stuff === 'hearts' || m.stuff === 'notes' ? -60 : 260;
+    const x = at.x + Math.cos(ang) * speed * age, y = at.y + Math.sin(ang) * speed * age + fall * age * age;
+    return <Particle key={i} x={x} y={y} stuff={m.stuff || 'sparks'} color={m.color} size={38} seed={i} age={age * 20} opacity={1 - age} rot={age * 200 + i * 30} />;
+  })}</>;
+};
+
+const Rain: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, m, local, frames}) => {
+  const p = progress(m, local, frames);
+  if (p <= 0 || p >= 1) return null;
+  const w = Math.max(b.w, 300);
+  return <>{Array.from({length: 22}).map((_, i) => {
+    const q = (local / 26 + i / 22) % 1;
+    return <Particle key={i} x={b.x - w / 2 + ((i * 97) % 100) / 100 * w} y={b.y - b.h / 2 - 380 + q * (b.h * 0.5 + 380)} stuff={m.stuff || 'drops'}
+                     color={m.color} size={36} seed={i} age={q * 10} opacity={Math.min(1, (1 - p) * 6, p * 6)} rot={i * 23 + local * 4} />;
+  })}</>;
+};
+
+const ImpactStars: React.FC<{at: {x: number; y: number}; age: number}> = ({at, age}) => (
+  age < 0 || age > 18 ? null : <>{[0, 1, 2, 3, 4].map((i) => {
+    const a = (i / 5) * Math.PI * 2 + age / 6;
+    const r = 50 + age * 6;
+    return <Particle key={i} x={at.x + Math.cos(a) * r} y={at.y + Math.sin(a) * r * 0.6} stuff="stars" size={34 - age} seed={i} age={age} opacity={1 - age / 18} rot={age * 20} />;
+  })}</>
+);
+
+const Poof: React.FC<{at: {x: number; y: number}; age: number}> = ({at, age}) => (
+  age < 0 || age > 20 ? null : <>{Array.from({length: 9}).map((_, i) => {
+    const a = (i / 9) * Math.PI * 2;
+    const r = 30 + age * 7;
+    return <Particle key={i} x={at.x + Math.cos(a) * r} y={at.y + Math.sin(a) * r} stuff="smoke" size={60 + age * 3} seed={i} age={age} opacity={1 - age / 20} />;
+  })}</>
+);
+
+// Pieces of a broken thing, flying apart and falling.
+const Shards: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, m, local, frames}) => {
+  const p = progress(m, local, frames);
+  if (p < 0.25) return null;
+  const age = (p - 0.25) / 0.75;
+  const d = Math.min(b.w, b.h - 70) * 0.82;
+  const c = middle(b);
+  const cuts = ['polygon(0 0, 55% 0, 40% 45%, 0 60%)', 'polygon(55% 0, 100% 0, 100% 50%, 40% 45%)',
+                'polygon(0 60%, 40% 45%, 50% 100%, 0 100%)', 'polygon(40% 45%, 100% 50%, 100% 100%, 50% 100%)'];
+  const dirs = [[-1, -1], [1, -1], [-1, 0.4], [1, 0.4]];
+  return <>{cuts.map((clip, i) => (
+    <div key={i} style={{position: 'absolute', left: c.x - d / 2 + dirs[i][0] * age * 160, top: c.y - d / 2 + dirs[i][1] * age * 120 + age * age * 380,
+                         width: d, height: d, clipPath: clip, opacity: 1 - Math.max(0, age - 0.6) / 0.4,
+                         transform: `rotate(${dirs[i][0] * age * 70}deg)`}}>
+      <Thing icon={b.icon} color={b.color} size={d} f={local} />
+    </div>))}
+    {age < 0.3 ? <Particle x={c.x} y={c.y} stuff="sparks" size={60} seed={1} age={0} opacity={1 - age / 0.3} /> : null}</>;
+};
+
+const Bubble: React.FC<{b: Box; m: Motion; local: number; frames: number; t: Theme}> = ({b, m, local, frames, t}) => {
+  const p = progress(m, local, frames);
+  if (p <= 0 || p >= 1 || !m.text) return null;
+  const pop = Math.min(1, p * 8) * (p > 0.9 ? (1 - p) * 10 : 1);
+  const tp = top(b);
+  return (
+    <div style={{position: 'absolute', left: tp.x + 30, top: tp.y - 150, transform: `translate(-20%, 0) scale(${pop})`, transformOrigin: '10% 100%',
+                 background: '#ffffff', color: '#141a2a', borderRadius: 34, padding: '18px 30px', fontFamily: t.display, fontSize: 52,
+                 fontWeight: 700, whiteSpace: 'nowrap', boxShadow: '0 14px 30px rgba(0,0,0,0.4)'}}>
+      {m.text}
+      <div style={{position: 'absolute', left: 30, bottom: -26, width: 0, height: 0, borderLeft: '18px solid transparent',
+                   borderRight: '18px solid transparent', borderTop: '30px solid #ffffff'}} />
+    </div>
+  );
+};
+
+// Light rays from something opening (things without a drawn lid).
+const Rays: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, m, local, frames}) => {
+  const p = progress(m, local, frames);
+  if (p <= 0.2 || p >= 1) return null;
+  const c = top(b);
+  const k = Math.sin(Math.PI * (p - 0.2) / 0.8);
+  return <div style={{position: 'absolute', left: c.x - 200, top: c.y - 260, width: 400, height: 300, opacity: k * 0.8,
+                      background: 'conic-gradient(from 150deg at 50% 100%, transparent 0deg, #fff3b0aa 10deg, transparent 20deg, #fff3b0aa 30deg, transparent 40deg, #fff3b0aa 50deg, transparent 60deg)',
+                      filter: 'blur(2px)'}} />;
+};
+
+export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>; local: number; frames: number; t: Theme}> =
+  ({motions, live, local, frames, t}) => (
+  <>{motions.map((m, i) => {
+    const b = live[m.id];
+    if (!b) return null;
+    const {start, end} = windowOf(m, frames);
+    switch (m.type) {
+      case 'pour': {
+        const target = m.into ? live[m.into] : null;
+        const spout = top(b);
+        const dir = target ? Math.sign(target.x - b.x) || 1 : 1;
+        const from = {x: spout.x + dir * Math.min(b.w, b.h) * 0.3, y: spout.y + 30};
+        const to = target ? top(target) : {x: from.x + dir * 120, y: from.y + 260};
+        return <Stream key={i} a={from} b={{x: to.x, y: to.y + 30}} m={m} local={local} frames={frames} from={0.2} to={0.92} />;
+      }
+      case 'emit': {
+        const target = m.to ? live[m.to] : null;
+        if (target) return <Stream key={i} a={middle(b)} b={middle(target)} m={m} local={local} frames={frames} from={0} to={1} />;
+        if (m.dir) {                                       // a jet out of one side (thrust out of an engine's back)
+          const [ux, uy] = m.dir === 'left' ? [-1, 0] : m.dir === 'up' ? [0, -1] : m.dir === 'down' ? [0, 1] : [1, 0];
+          const c = middle(b);
+          const r = Math.min(b.w, b.h) * 0.42;
+          const a = {x: c.x + ux * r, y: c.y + uy * r};
+          return <Stream key={i} a={a} b={{x: a.x + ux * 560, y: a.y + uy * 560}} m={{...m, type: 'pour'}} local={local}
+                         frames={frames} from={0} to={1} />;
+        }
+        return <Spray key={i} at={top(b)} m={m} local={local} frames={frames} />;
+      }
+      case 'rain': return <Rain key={i} b={b} m={m} local={local} frames={frames} />;
+      case 'absorb': {                                     // streams into the thing from one side (an intake)
+        const [ux, uy] = m.side === 'right' ? [1, 0] : m.side === 'top' ? [0, -1] : m.side === 'bottom' ? [0, 1] : [-1, 0];
+        const c = middle(b);
+        const r = Math.min(b.w, b.h) * 0.38;
+        const mouth = {x: c.x + ux * r, y: c.y + uy * r};
+        return <Stream key={i} a={{x: mouth.x + ux * 620, y: mouth.y + uy * 620}} b={mouth} m={{...m, type: 'pour'}} local={local}
+                       frames={frames} from={0} to={1} />;
+      }
+      case 'hit': return <ImpactStars key={i} at={middle(b)} age={local - (start + (end - start) * 0.45)} />;
+      case 'transform': return <Poof key={i} at={middle(b)} age={local - (start + (end - start) * 0.3)} />;
+      case 'break': return <Shards key={i} b={b} m={m} local={local} frames={frames} />;
+      case 'bubble': return <Bubble key={i} b={b} m={m} local={local} frames={frames} t={t} />;
+      case 'open': return b.icon.startsWith('obj:') ? null : <Rays key={i} b={b} m={m} local={local} frames={frames} />;
+      case 'fly': {
+        const p = progress(m, local, frames);
+        if (p <= 0 || p >= 1) return null;
+        const [ux, uy] = m.dir === 'left' ? [-1, 0] : m.dir === 'up' ? [0, -1] : m.dir === 'down' ? [0, 1] : [1, 0];
+        const c = middle(b);
+        return <React.Fragment key={i}>{Array.from({length: 7}).map((_, k) => {
+          const q = (local / 10 + k / 7) % 1;
+          const off = (k - 3) * 34;
+          const x = c.x - ux * (120 + q * 380) + uy * off, y = c.y - uy * (120 + q * 380) + ux * off;
+          return <div key={k} style={{position: 'absolute', left: x, top: y, width: ux ? 110 : 6, height: ux ? 6 : 110, borderRadius: 3,
+                                      background: '#ffffff', opacity: 0.5 * (1 - q), transform: 'translate(-50%, -50%)'}} />;
+        })}{m.stuff ? <Stream a={c} b={{x: c.x - ux * 520, y: c.y - uy * 520}} m={m} local={local} frames={frames} from={0} to={1} /> : null}
+        </React.Fragment>;
+      }
+      case 'launch': {
+        const p = progress(m, local, frames);
+        if (p <= 0 || p >= 1) return null;
+        const k = p < 0.15 ? 0 : Math.pow((p - 0.15) / 0.85, 2);
+        const base = {x: b.x, y: b.y + b.h * 0.3 - 1500 * k};
+        return <React.Fragment key={i}>{Array.from({length: 12}).map((_, j) => {
+          const q = (local / 6 + j / 12) % 1;
+          return <Particle key={j} x={base.x + Math.sin(j * 2.3) * 22 * q} y={base.y + q * 260} stuff={m.stuff || 'fire'} color={m.color}
+                           size={46 - q * 20} seed={j} age={q * 20} opacity={(1 - q) * Math.min(1, p * 8)} />;
+        })}{p < 0.3 ? <Particle x={b.x} y={b.y + b.h * 0.4} stuff="smoke" size={160} seed={1} age={p * 30} opacity={1 - p / 0.3} /> : null}
+        </React.Fragment>;
+      }
+      case 'scan': {
+        const p = progress(m, local, frames);
+        if (p <= 0 || p >= 1) return null;
+        const y = b.y - b.h / 2 + b.h * p;
+        const c = m.color || '#2ee6a6';
+        return <React.Fragment key={i}>
+          <div style={{position: 'absolute', left: b.x - b.w * 0.6, top: y - 4, width: b.w * 1.2, height: 8, borderRadius: 4,
+                       background: c, boxShadow: `0 0 30px 8px ${c}`, opacity: 0.9}} />
+          <div style={{position: 'absolute', left: b.x - b.w * 0.6, top: b.y - b.h / 2, width: b.w * 1.2, height: y - (b.y - b.h / 2),
+                       background: `linear-gradient(180deg, transparent, ${c}33)`}} />
+        </React.Fragment>;
+      }
+      case 'orbit': {
+        const c = m.around ? live[m.around] : null;
+        const p = progress(m, local, frames);
+        if (!c || p <= 0 || p >= 1) return null;
+        const mid = middle(c);
+        const rx = Math.max(c.w * 0.75, 240), ry = rx * 0.32;
+        return <svg key={i} style={{position: 'absolute', left: mid.x - rx - 10, top: mid.y - ry - 10, overflow: 'visible'}}
+                    width={rx * 2 + 20} height={ry * 2 + 20}>
+          <ellipse cx={rx + 10} cy={ry + 10} rx={rx} ry={ry} fill="none" stroke="#ffffff" strokeOpacity={0.25 * Math.min(1, p * 6)}
+                   strokeWidth={4} strokeDasharray="12 14" />
+        </svg>;
+      }
+      case 'run': {
+        const p = progress(m, local, frames);
+        return p > 0 && p < 1 ? <Spray key={i} at={{x: b.x, y: b.y + b.h / 2 - 20}} m={{...m, stuff: 'dust'}} local={local} frames={frames} /> : null;
+      }
+      default: return null;
+    }
+  })}</>
+);

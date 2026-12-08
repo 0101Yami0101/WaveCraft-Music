@@ -1,0 +1,65 @@
+How Speculative Decoding Makes LLMs Faster
+==========================================
+Structure: build_it_up | 560 words, ~3.7 min
+
+CHECK THESE:
+  ! Length 560 words (~3.7 min), target ~300.0
+
+
+## The One-by-One Bottleneck
+[N1 SHORT | character | facts F3, F4]
+Ever wonder why an AI takes just as long to spit out one word as it does a whole sentence? It’s stuck in a memory bottleneck.
+[N2 SHORT | flow | facts F2, F3]
+Think of a librarian who can only fetch one book at a time from a massive, distant warehouse. Even if you need a whole shelf, they have to walk back and forth for every single volume.
+[N3 SHORT | versus | facts F3]
+The model spends most of its time waiting for parameters to travel from the warehouse to the desk. It’s not the math that’s slow—it’s the commute.
+
+## The Hidden Efficiency of Batching
+[N4 SHORT | count | facts F3, F4]
+Think of your GPU like a chef who spends most of their time waiting for ingredients to arrive from the pantry. Because memory bandwidth is the real bottleneck, it takes about the same time to process one word as it does a whole batch.
+[N5 SHORT | flow | facts F3, F4, F6]
+Since the chef is already standing there waiting, you can hand them a draft sequence to check all at once. They verify the whole batch in that same waiting window.
+[N6 SHORT | meter | facts F3, F4]
+You aren't making the chef work harder. You are just filling their idle time while they wait for the next delivery from the pantry.
+
+## Enter the Draft Model
+[N7 SHORT | explain | facts F5]
+So, we bring in an eager assistant—a tiny, fast model that acts as a scout. It guesses the next few words before the main target model even steps in.
+[N8 SHORT | count | facts F5]
+This helper quickly writes out a rough draft of about 3 to 12 candidate words. Since it's just a quick sketch, it doesn't have to be perfect.
+[N9 SHORT | diagram | facts F6]
+We hand that batch of draft words straight to the main editor model. It reviews the entire list in one single pass, making the process much faster.
+
+## Verification and Rejection
+[N10 SHORT | flow | facts F6]
+Your target model reads the whole draft like a librarian scanning a shelf in one quick pass.
+[N11 SHORT | compare | facts F7]
+The model checks its own notes against the draft, comparing the probability of each word, just like the librarian verifies a book's spine against the catalog.
+[N12 SHORT | explain | facts F8]
+If a word doesn't fit, the model treats it like a misfiled book; it tosses out the mistake and everything after it, then pulls the right one from the shelf.
+
+## The Best of Both Worlds
+[N13 SHORT | compare | facts F10]
+The best part? You don't have to retrain a thing. Think of it like adding a fast-track lane to your existing highway; it works right alongside the models you already use.
+[N14 SHORT | versus | facts F9]
+The math ensures the output stays the same. It's like checking your work against an answer key; you get the exact same quality as the original model.
+[N15 SHORT | explain | facts F9, F10]
+You get the speed of a tiny model with the brain of a giant one. It is like having a quick messenger who carries the wisdom of a professor; it is a win-win.
+
+## Proven Performance
+[N16 SHORT | chart | facts F14]
+Does this work in the real world? Think of it like a fast-food kitchen where a helper preps the orders before the chef finishes them. Researchers at Google saw a 2X to 3X speedup on their 11 billion parameter model.
+[N17 SHORT | stat | facts F15]
+Even when the kitchen is handling massive 70 billion parameter orders, you still get a solid 2 to 2.5 times boost.
+[N18 SHORT | character | facts F20]
+It is already working behind the scenes, like the prep crew in that kitchen, to power features like AI Overviews in Google Search.
+[N19 SHORT | versus | facts F10]
+You get the speed of a tiny model with the wisdom of a giant. You do not have to retrain the main model or change its layout, just like you wouldn't need to rebuild the whole kitchen to add a faster prep station.
+
+--- Description ---
+Speculative decoding is an optimization technique for large language models that accelerates text generation by using a fast draft model to guess several tokens ahead, which the main model then verifies in a single parallel step. Because memory bandwidth bottlenecks make validating multiple tokens take about the same time as generating one token, this approach cuts latency by two to three times. Importantly, it achieves this speedup while producing outputs mathematically identical to standard decoding without needing to retrain the main model.
+
+Sources:
+- https://arxiv.org/abs/2211.17192: https://arxiv.org/abs/2211.17192
+- Wikipedia: Speculative decoding: https://en.wikipedia.org/wiki/Speculative_decoding
+- Wikipedia: Transformer (deep learning): https://en.wikipedia.org/wiki/Transformer_%28deep_learning%29

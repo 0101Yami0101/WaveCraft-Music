@@ -48,7 +48,7 @@ Areas without one get the next set in turn.
 import math
 
 from script.scenes import ICONS, POSES, guess_icon
-from video import cast
+from video import cast, motions
 
 SCREEN_W, SCREEN_H = 1920, 1080
 # The part of the screen the stage fills, per format. A Short (portrait 1080x1920) keeps its stage in the middle
@@ -56,7 +56,7 @@ SCREEN_W, SCREEN_H = 1920, 1080
 # cover the bottom of the screen. The renderer gets the same numbers (props "view").
 VIEWS = {
     "landscape": {"screen": (1920, 1080), "w": 1920, "h": 1080, "cx": 960, "cy": 540, "max_row": 2300},
-    "portrait": {"screen": (1080, 1920), "w": 1080, "h": 1100, "cx": 540, "cy": 790, "max_row": 1000},
+    "portrait": {"screen": (1080, 1920), "w": 1080, "h": 1100, "cx": 540, "cy": 790, "max_row": 1500},
 }
 GAP = 130
 AREA_STEP = 3200            # how far a pan moves along the world
@@ -95,6 +95,26 @@ def _thing(concept, icon=None) -> str:
     return f"obj:{objects.slug(concept)}|{_icon(icon, concept)}"
 
 
+_SET_WORDS = {"city": ("city", "street", "town", "road", "office", "shop", "store", "bank", "market"),
+              "lab": ("lab", "science", "hospital", "clinic", "factory", "workshop", "kitchen"),
+              "space": ("space", "planet", "orbit", "moon", "star", "galaxy", "rocket", "sky"),
+              "datacenter": ("server", "data", "cloud", "network", "computer", "room", "vault")}
+
+
+def _backdrop(place) -> str | None:
+    """A standard set by name, or any place the script describes: drawn for this story (video/objects.py, kind
+    "scene"), "scene:<library name>|<the standard set to fall back to>"."""
+    from video import objects
+    place = " ".join(str(place or "").split())[:80]
+    if not place:
+        return None
+    if place in SETS:
+        return place
+    low = place.lower()
+    fallback = next((k for k, words in _SET_WORDS.items() if any(w in low for w in words)), "circuit")
+    return f"scene:{objects.slug(place)}|{fallback}"
+
+
 def _short(text, words=4):
     return " ".join(str(text or "").split()[:words])
 
@@ -112,6 +132,7 @@ class Stage:
         self.counter = 0
         self.dropping: set[str] = set()      # left behind by a pan; removed next beat
         self.mood = "calm"
+        self.say = ""                        # the sentence being staged (a person's nationality can be in it)
         self.sets: dict[int, str] = {}
         self.seed = seed                     # makes each video's cast look different (video/cast.py)
         self.beat_no = 0
@@ -140,9 +161,15 @@ class Stage:
                                 "order": self.counter, "n": 1, "layout": "row", "tone": tone, "_id": aid}
             if kind == "character":
                 role = "creature" if cast.is_thing(aid, label) else "human"
-                self.actors[aid].update({"role": role, "mood": "calm", "pose": "talk",
-                                         "costume": cast.look_for(role, None, self.seed, aid)})
+                self.actors[aid].update({"role": role, "mood": "calm", "pose": "talk", "_look": {},
+                                         "costume": cast.look_for(role, None, self.seed, aid, self._hint(aid, label))})
         return self.actors[aid]
+
+    def _hint(self, aid: str, label: str) -> str:
+        """Where a person's nationality can be read from: their id and label first ("english_scientist"), else the
+        sentence they appear in, when it names one region only (video/cast.py region_of)."""
+        own = f"{aid.replace('_', ' ')} {label}"
+        return own if cast.region_of(own) else self.say
 
     def _set_fields(self, a, spec):
         if "label" in spec:
@@ -170,11 +197,13 @@ class Stage:
                 role = "creature"                  # "the browser" is a browser with a face, never a person
                 if "icon" not in spec and "thing" not in spec:
                     a["icon"] = _icon(None, f"{a['label']} {a['_id']}")
+            if isinstance(spec.get("look"), dict):  # what the script asked for this one, kept across sentences
+                a["_look"] = {**a.get("_look", {}), **spec["look"]}
             if role in cast.ROLES and role != a["role"]:
                 a["role"] = role
-                a["costume"] = cast.look_for(role, spec.get("look"), self.seed, a["_id"])
-            elif isinstance(spec.get("look"), dict):
-                a["costume"] = {**a.get("costume", {}), **cast.clean_look(a["role"], spec["look"])}
+            if (role in cast.ROLES and role != a.get("_cast_role")) or isinstance(spec.get("look"), dict) or "label" in spec:
+                a["_cast_role"] = a["role"]
+                a["costume"] = cast.look_for(a["role"], a.get("_look"), self.seed, a["_id"], self._hint(a["_id"], a["label"]))
             if spec.get("mood") in MOODS:
                 a["mood"] = spec["mood"]
             if spec.get("pose") in POSES:
@@ -234,7 +263,8 @@ class Stage:
         del self.actors[aid]
         self.links = {k: v for k, v in self.links.items() if aid not in k}
 
-    REFS = ("add", "set", "move", "link", "to", "from", "by", "check", "highlight", "focus", "remove") + FX
+    REFS = (("add", "set", "move", "link", "to", "from", "by", "check", "highlight", "focus", "remove", "into", "on", "around")
+            + FX + tuple(motions.VERBS))
 
     def _refs(self, action: dict) -> list[str]:
         return [str(action[k]) for k in self.REFS if k in action and isinstance(action[k], (str, int))]
@@ -260,7 +290,8 @@ class Stage:
         most LIMIT are on stage. What this sentence used always stays."""
         limit = LIMIT.get(self.aspect, 4)
         touched = set(beat.get("touched", []))
-        top = [k for k, v in self.actors.items() if v["parent"] is None and v["area"] == self.area and k not in self.dropping]
+        top = [k for k, v in self.actors.items() if v["parent"] is None and v["area"] == self.area and k not in self.dropping
+               and v.get("held_by") not in self.actors]
         stale = [k for k in top if k not in touched and self.used.get(k, -1) < self.beat_no - STALE]
         keep = [k for k in top if k not in stale]
         spare = sorted((k for k in keep if k not in touched), key=lambda k: self.used.get(k, -1))
@@ -268,6 +299,7 @@ class Stage:
             k = spare.pop(0)
             keep.remove(k)
             stale.append(k)
+        stale += [k for k, v in self.actors.items() if v.get("held_by") in stale and k not in stale]   # in their hands
         for k in stale:
             self.backstage[k] = self.actors[k]
             self._remove(k, backstage=True)
@@ -280,11 +312,16 @@ class Stage:
             if "add" not in action or aid != str(action["add"]):
                 self._revive(aid)
         try:
-            if "add" in action:
+            verb = motions.is_motion(action)
+            if verb and "add" not in action and "set" not in action:
+                self._motion(verb, action, beat)
+            elif "add" in action:
                 aid = str(action["add"])
                 a = self._ensure(aid, action)
                 self._set_fields(a, action)
                 self._place(aid, action)
+                if str(action.get("enter", "")).lower() in motions.ENTRANCES:   # arrives from a side, not a pop
+                    a["enter"], a["enter_beat"] = str(action["enter"]).lower(), self.beat_no
             elif "remove" in action:
                 self._remove(action["remove"])
             elif "move" in action:
@@ -332,8 +369,8 @@ class Stage:
                             root = self.actors[root["parent"]]
                         a["area"] = root["area"]
                 beat["pan"] = True
-                if action.get("backdrop") in SETS:
-                    self.sets[self.area] = action["backdrop"]
+                if _backdrop(action.get("backdrop")):
+                    self.sets[self.area] = _backdrop(action.get("backdrop"))
             elif "host" in action:
                 pose = action["host"]
                 self.host = None if pose == "off" else (pose if pose in POSES else "talk")
@@ -342,8 +379,8 @@ class Stage:
             elif "bigtext" in action:
                 beat["bigtext"] = _short(action["bigtext"], 3).upper()
             elif "backdrop" in action:
-                if action["backdrop"] in SETS:
-                    self.sets[self.area] = action["backdrop"]
+                if _backdrop(action["backdrop"]):
+                    self.sets[self.area] = _backdrop(action["backdrop"])
             elif "mood" in action:
                 if action["mood"] in ("danger", "success", "calm"):
                     self.mood = action["mood"]
@@ -359,6 +396,57 @@ class Stage:
             self.notes.append(f"ignored {action}: {exc}")
         if "remove" not in action:
             self._touch(beat, self._refs(action))
+
+    def _motion(self, verb: str, action: dict, beat: dict):
+        """A verb from the action grammar (video/motions.py): queued for the renderer, plus what it changes for
+        the sentences after it (who holds what, fill levels, sizes, lids, broken things)."""
+        m = motions.clean(action, verb)
+        aid = m["id"]
+        if aid not in self.actors:
+            self.notes.append(f"{verb} needs a thing on stage: {action}")
+            return
+        for key in ("by", "to", "into", "from", "on", "around"):
+            if key in m and m[key] not in self.actors and not (key == "by" and verb in ("grow", "shrink")) \
+                    and not (key == "into" and verb == "transform"):          # transform names an object, not an actor
+                m.pop(key)                                   # names nothing on stage: dropped, the rest still plays
+        a = self.actors[aid]
+        if m.get("stuff"):                                   # a built-in particle, or the real thing drawn for the story
+            m["stuff"] = motions.builtin_stuff(m["stuff"]) or _thing(m["stuff"])
+        if verb == "orbit" and not m.get("around"):
+            self.notes.append(f"orbit needs something to circle: {action}")
+            return
+        holder = m.get("by") if verb == "hold" else m.get("to") if verb == "give" else None
+        if verb in ("hold", "give"):
+            if a["kind"] != "icon":                          # word tiles, numbers, charts aren't things to carry
+                self.notes.append(f"{verb} is for objects, not {a['kind']}: {action}")
+                return
+            if not holder or self.actors[holder]["kind"] != "character" or holder == aid:
+                self.notes.append(f"{verb} needs a character: {action}")
+                return
+            a["held_by"] = holder
+            a["parent"] = None
+        elif verb == "drop":
+            a.pop("held_by", None)
+        elif verb == "pour" and m.get("into"):
+            t = self.actors[m["into"]]
+            t["fill"] = min(1.0, t.get("fill", 0) + 0.6)
+            t["fill_color"] = m.get("color") or t.get("fill_color") or "#5aa9ff"
+        elif verb == "fill":
+            a["fill"] = m.get("level", 0.8)
+            a["fill_color"] = m.get("color") or a.get("fill_color") or "#5aa9ff"
+        elif verb == "drain":
+            a["fill"] = 0.0
+        elif verb in ("grow", "shrink"):
+            a["grow"] = round(max(0.35, min(2.6, a.get("grow", 1.0) * m["by"])), 3)
+        elif verb in ("open", "close"):
+            a["open"] = verb == "open"
+        elif verb in ("break", "launch"):
+            self.dropping.add(aid)                           # gone from the next sentence on
+        elif verb == "transform" and m.get("into"):
+            a["icon"] = _thing(m["into"])
+        elif verb == "run" and m.get("to"):
+            self._place(aid, {"after": m["to"]})
+        beat.setdefault("motions", []).append(m)
 
     def _send(self, action, beat):
         src, dst = str(action.get("from", "")), str(action.get("to", ""))
@@ -412,7 +500,7 @@ class Stage:
             return 620, 440
         if kind == "meter":
             return 520, 380
-        k = SIZES.get(a.get("size"), 1.0)
+        k = SIZES.get(a.get("size"), 1.0) * a.get("grow", 1.0)
         if kind == "number":
             return 440 * k, 260 * k
         if kind == "character":
@@ -477,11 +565,41 @@ class Stage:
         horizontal = mode != "column"
         total = sum(sizes[i][0 if horizontal else 1] for i in ids) + gap * (n - 1)
         pos = -total / 2
+        floor = max(sizes[i][1] for i in ids) / 2          # a row stands on one floor: bottoms line up
         for i in ids:
             span = sizes[i][0 if horizontal else 1]
             centre = pos + span / 2
-            out[i] = (cx + centre, cy) if horizontal else (cx, cy + centre)
+            out[i] = (cx + centre, cy + floor - sizes[i][1] / 2) if horizontal else (cx, cy + centre)
             pos += span + gap
+        return out
+
+    PORTRAIT_GAP = 70
+
+    def _arrange_tall(self, ids, sizes, cx, cy):
+        """A tall phone screen (owner, 2026-12-07: "plan ahead for Shorts... multiple items in a single row look too
+        small"): tries one row, two then the rest, and one on top with the rest below, and keeps whichever lets the
+        camera show the things biggest. Each row stands on its own floor, centred."""
+        gap = self.PORTRAIT_GAP
+        n = len(ids)
+        splits = [[ids]]
+        if n >= 2:
+            splits.append([ids[:1], ids[1:]])
+        if n >= 3:
+            splits.append([ids[:2], ids[2:]])
+
+        def zoom(rows):
+            width = max(sum(sizes[i][0] for i in r) + gap * (len(r) - 1) for r in rows)
+            height = sum(max(sizes[i][1] for i in r) for r in rows) + gap * (len(rows) - 1)
+            return min(self.view_w / (width + FIT_PAD[0]), self.view_h / (height + FIT_PAD[1])), width, height
+
+        best = max(splits, key=lambda rows: zoom(rows)[0])
+        _, _, height = zoom(best)
+        out = {}
+        y = cy - height / 2
+        for r in best:
+            h = max(sizes[i][1] for i in r)
+            out.update(self._arrange(r, sizes, "row", cx, y + h / 2, gap))
+            y += h + gap
         return out
 
     def snapshot(self, beat: dict) -> dict:
@@ -489,11 +607,15 @@ class Stage:
         pos = {}
         areas = sorted({a["area"] for a in self.actors.values()})
         for area in areas:
-            top = sorted((k for k, v in self.actors.items() if v["parent"] is None and v["area"] == area),
-                         key=lambda k: self.actors[k]["order"])
+            top = sorted((k for k, v in self.actors.items() if v["parent"] is None and v["area"] == area
+                          and v.get("held_by") not in self.actors), key=lambda k: self.actors[k]["order"])
             if len(top) > MAX_ON_STAGE and area == self.area:
                 self.notes.append(f"{len(top)} things on stage (more than {MAX_ON_STAGE})")
-            pos.update(self._arrange(top, sizes, self.layout.get(area, "row"), area * AREA_STEP + self.view_w / 2, self.view_h / 2))
+            cx, cy = area * AREA_STEP + self.view_w / 2, self.view_h / 2
+            if self.aspect == "portrait" and self.layout.get(area, "row") == "row" and len(top) > 1:
+                pos.update(self._arrange_tall(top, sizes, cx, cy))
+            else:
+                pos.update(self._arrange(top, sizes, self.layout.get(area, "row"), cx, cy))
 
         def place_children(box):
             kids = self._children(box)
@@ -509,6 +631,12 @@ class Stage:
         for aid, a in self.actors.items():
             if a["parent"] is None:
                 place_children(aid)
+        for aid, a in self.actors.items():                   # held things go where their holder is (the hand is drawn)
+            holder = a.get("held_by")
+            if holder in pos:
+                pos[aid] = pos[holder]
+                hold = sizes[holder][1] * 0.34
+                sizes[aid] = (hold, hold + 40)
 
         actors = {}
         for aid, a in self.actors.items():
@@ -520,9 +648,11 @@ class Stage:
                     "icon": a["icon"], "label": a["label"], "n": a.get("n", 1), "z": self._depth(aid),
                     "hl": aid in beat["highlight"]}
             for key in ("count", "value", "values", "labels", "role", "mood", "pose", "words", "lanes", "size", "tone", "prop",
-                        "costume"):
+                        "costume", "held_by", "fill", "fill_color", "open"):
                 if key in a:
                     item[key] = a[key]
+            if a.get("enter") and a.get("enter_beat") == self.beat_no:
+                item["enter"] = a["enter"]
             actors[aid] = item
         links = [l for l in self.links.values() if l["from"] in actors and l["to"] in actors
                  and l["from"] not in self.dropping and l["to"] not in self.dropping]    # no arrows stretched across a pan
@@ -532,6 +662,9 @@ class Stage:
                 "host": self.host, "caption": beat.get("caption"), "bigtext": beat.get("bigtext"),
                 "fx": [f for f in beat["fx"] if f["id"] in actors], "mood": self.mood,
                 "acts": [a for a in beat["acts"] if all(a.get(k) in actors for k in ("from", "to", "id", "by") if k in a)],
+                "motions": motions.schedule([m for m in beat.get("motions", []) if m["id"] in actors]),
+                # what this sentence is about (the renderer dims the rest a little, so the eye goes there)
+                "touched": sorted({self._root(t) for t in beat.get("touched", []) if t in actors}),
                 "set": self.sets.setdefault(self.area, SETS[self.area % len(SETS)]), "area": self.area}
 
     def _mark_cut(self, actors, cam):
@@ -578,11 +711,6 @@ class Stage:
         focus = beat.get("focus")
         if not focus:                              # a spotlight also points the camera at its target
             focus = next((f["id"] for f in beat.get("fx", []) if f["type"] == "spotlight"), None)
-        if not focus and len(beat.get("touched", [])) in (1, 2):   # the camera follows what this sentence is about
-            roots = {self._root(t) for t in beat["touched"]} & set(actors)
-            busy = [a for aid, a in actors.items() if self.actors[aid]["area"] == self.area and a["z"] == 0]
-            if len(roots) == 1 and len(busy) > 1:
-                focus = roots.pop()
         if focus and focus != "all" and focus in actors:
             a = actors[focus]
             room_w = self.view_w - (2 * HOST_SHIFT if self.host else 0)
@@ -609,10 +737,11 @@ def compile_beats(beats: list[dict], aspect: str = "landscape", seed: str = "") 
     stage = Stage(aspect, seed)
     states = []
     for b in beats:
+        stage.say = b.get("say", "")
         for aid in list(stage.dropping):          # left behind by last beat's pan: gone now
             stage._remove(aid)
         stage.dropping.clear()
-        beat = {"highlight": [], "fx": [], "acts": []}
+        beat = {"highlight": [], "fx": [], "acts": [], "motions": []}
         for action in b.get("do") or []:
             stage.apply(action, beat)
         if not (b.get("do") or []):
@@ -640,8 +769,10 @@ def prompt_menu() -> str:
      "suit"}}); the rest is chosen randomly. A creature is the thing itself come alive: give it "icon" (e.g. a nervous
      toaster: {{"role": "creature", "thing": "toaster", "icon": "box"}}). Software, devices, companies and data are
      ALWAYS creatures or things, never people.
-- {{"add": id, "kind": "words", "words": ["The", "cat"], "label": "..."}}   word tiles you can read (tokens, guesses, outputs)
-- {{"add": id, "kind": "number", "value": "$30,000", "label": "..."}}       a big number
+- {{"add": id, "kind": "words", "words": ["The", "cat"], "label": "..."}}   word tiles: ONLY the literal example text being
+     processed (an example sentence's words/tokens, a password, a query), never labels or concepts
+- {{"add": id, "kind": "number", "value": "$30,000", "label": "..."}}       a big number: ONLY the one number the Short is
+     about, at most once per Short; show other amounts through the picture
 - {{"add": id, "kind": "bars", "label": "...", "values": [1, 2.5], "labels": ["before", "after"]}}   a bar chart
 - {{"add": id, "kind": "meter", "value": 80, "label": "..."}}              a gauge (0-100)
 - {{"add": id, "kind": "race", "label": "...", "lanes": [{{"label": "...", "icon": ICON, "speed": 1-10}}]}}   who is faster
@@ -656,8 +787,17 @@ def prompt_menu() -> str:
 - {{"focus": id | "all"}}   camera on one thing   {{"highlight": id}}   {{"caption": "2-5 words"}} (sparingly)
 - drama (this sentence only): {{"slam": id}} {{"burst": id}} {{"stamp": id, "mark": "yes"|"no"}} {{"shake": id}} {{"glitch": id}}
   {{"spotlight": id}} {{"bigtext": "1-3 WORDS"}}
-- {{"mood": "danger"|"success"|"calm"}} (screen tint, lasts)   {{"backdrop": SET}}   {{"pan": true, "keep": [ids], "backdrop": SET}} (move on to a fresh area)
+- {{"mood": "danger"|"success"|"calm"}} (screen tint, lasts)
+- {{"backdrop": "the PLACE this happens, a few words"}} e.g. "a cosy kitchen at night", "a bank vault", "a rocket launch
+  pad": drawn for this story; change it when the story moves somewhere else. {{"pan": true, "keep": [ids],
+  "backdrop": "..."}} moves on to a fresh area with a new place.
 Characters act by themselves around sends and checks (strain, inspect, look at the action).
+
+ACTIONS (the heart of every sentence: they combine freely, several per sentence, each optionally timed with "at"/"dur"):
+{motions.menu()}
+Example, "she pours coffee into her mug and spills it everywhere": {{"hold": "pot", "by": "her"}},
+{{"pour": "pot", "into": "mug", "stuff": "drops", "color": "#6b4423"}}, {{"emit": "mug", "stuff": "drops", "at": 0.7}},
+{{"set": "her", "mood": "shocked"}}
 ICON: {", ".join(ICONS)}
 ROLE: {", ".join(cast.ROLES)}
 LOOK parts by role:
@@ -665,7 +805,7 @@ LOOK parts by role:
 MOOD: {", ".join(sorted(MOODS))}
 POSE: {", ".join(POSES)}
 PROP: {", ".join(sorted(PROPS))}, none
-SET: {", ".join(SETS)}"""
+Standard backdrops (if no place fits): {", ".join(SETS)}"""
 
 
 def lead_character(beats: list[dict], seed: str = "") -> dict | None:

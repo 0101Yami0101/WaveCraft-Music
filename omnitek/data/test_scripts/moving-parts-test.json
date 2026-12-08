@@ -1,0 +1,28 @@
+{
+ "note": "Hand-made drawings laid out the way Gemini drew the broken train (every wheel in ONE group, plus an axle bar across them), a chest lid, a desk fan and double doors, to check every moving part turns round its own pivot. modal run modal_app.py::motion_demo --saved-short data/test_scripts/moving-parts-test.json",
+ "objects": {
+  "toy train": "<svg viewBox=\"0 0 200 200\"><rect x=\"20\" y=\"70\" width=\"110\" height=\"60\" rx=\"6\" fill=\"#ef5b5b\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><rect x=\"120\" y=\"50\" width=\"60\" height=\"80\" rx=\"6\" fill=\"#ffbe3d\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><rect x=\"135\" y=\"62\" width=\"30\" height=\"24\" fill=\"#5ad8ff\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><rect x=\"40\" y=\"40\" width=\"16\" height=\"32\" fill=\"#1b2a4a\"/><g id=\"wheels\"><rect x=\"40\" y=\"146\" width=\"125\" height=\"6\" fill=\"#1b2a4a\"/><circle cx=\"50\" cy=\"150\" r=\"18\" fill=\"#d8dde8\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><line x1=\"50\" y1=\"134\" x2=\"50\" y2=\"166\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><circle cx=\"50\" cy=\"138\" r=\"4\" fill=\"#ef5b5b\"/><circle cx=\"100\" cy=\"150\" r=\"18\" fill=\"#d8dde8\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><line x1=\"100\" y1=\"134\" x2=\"100\" y2=\"166\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><circle cx=\"100\" cy=\"138\" r=\"4\" fill=\"#ef5b5b\"/><circle cx=\"155\" cy=\"150\" r=\"18\" fill=\"#d8dde8\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><line x1=\"155\" y1=\"134\" x2=\"155\" y2=\"166\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><circle cx=\"155\" cy=\"138\" r=\"4\" fill=\"#ef5b5b\"/></g></svg>",
+  "treasure chest": "<svg viewBox=\"0 0 200 200\"><rect x=\"35\" y=\"95\" width=\"130\" height=\"80\" rx=\"6\" fill=\"#a0662f\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><rect x=\"35\" y=\"95\" width=\"130\" height=\"10\" fill=\"#ffd166\"/><g id=\"lid\"><path d=\"M30 95 L30 75 Q100 40 170 75 L170 95 Z\" fill=\"#b8763a\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><rect x=\"90\" y=\"80\" width=\"20\" height=\"16\" fill=\"#ffd166\" stroke=\"#1b2a4a\" stroke-width=\"3\"/></g></svg>",
+  "desk fan": "<svg viewBox=\"0 0 200 200\"><rect x=\"92\" y=\"110\" width=\"16\" height=\"60\" fill=\"#8892a6\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><rect x=\"60\" y=\"165\" width=\"80\" height=\"16\" rx=\"6\" fill=\"#8892a6\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><circle cx=\"100\" cy=\"80\" r=\"52\" fill=\"none\" stroke=\"#c7cfdd\" stroke-width=\"5\"/><g id=\"fan-blades\"><path d=\"M100 80 Q85 45 100 32 Q118 45 100 80 Z\" fill=\"#5ad8ff\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><path d=\"M100 80 Q135 72 145 88 Q128 103 100 80 Z\" fill=\"#5ad8ff\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><path d=\"M100 80 Q80 112 62 104 Q66 84 100 80 Z\" fill=\"#5ad8ff\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><circle cx=\"100\" cy=\"80\" r=\"9\" fill=\"#ffbe3d\" stroke=\"#1b2a4a\" stroke-width=\"4\"/></g></svg>",
+  "cupboard": "<svg viewBox=\"0 0 200 200\"><rect x=\"25\" y=\"20\" width=\"150\" height=\"165\" rx=\"6\" fill=\"#5b3a1e\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><rect x=\"40\" y=\"40\" width=\"120\" height=\"10\" fill=\"#ffd166\"/><g id=\"doors\"><rect x=\"30\" y=\"25\" width=\"68\" height=\"155\" fill=\"#b8763a\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><circle cx=\"88\" cy=\"102\" r=\"5\" fill=\"#ffd166\"/><rect x=\"102\" y=\"25\" width=\"68\" height=\"155\" fill=\"#b8763a\" stroke=\"#1b2a4a\" stroke-width=\"4\"/><circle cx=\"112\" cy=\"102\" r=\"5\" fill=\"#ffd166\"/></g></svg>"
+ },
+ "short": {"beats": [
+  {"say": "The train rolls along.", "do": [
+   {"add": "train", "thing": "toy train", "icon": "train-front", "label": "Train", "size": "big"},
+   {"fly": "train", "dir": "right", "stuff": "smoke"}]},
+  {"say": "It spins round on the spot.", "do": [
+   {"spin": "train", "turns": 1}]},
+  {"say": "The chest creaks open.", "do": [
+   {"remove": "train"},
+   {"add": "chest", "thing": "treasure chest", "icon": "box", "label": "Chest", "size": "big"},
+   {"open": "chest"}]},
+  {"say": "A fan blows air across the room.", "do": [
+   {"remove": "chest"},
+   {"add": "fan", "thing": "desk fan", "icon": "fan", "label": "Fan", "size": "big"},
+   {"emit": "fan", "stuff": "air", "dir": "right"}]},
+  {"say": "The cupboard doors swing open.", "do": [
+   {"remove": "fan"},
+   {"add": "cupboard", "thing": "cupboard", "icon": "box", "label": "Cupboard", "size": "big"},
+   {"open": "cupboard"}]}
+ ]}
+}

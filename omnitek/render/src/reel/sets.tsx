@@ -9,6 +9,25 @@ import {Theme} from '../theme';
 
 type Cam = {x: number; y: number; zoom: number};
 
+// Places drawn for this story (video/objects.py, kind "scene"): {library name: svg}, from the composition's props.
+export const ScenesContext = React.createContext<Record<string, string>>({});
+
+// A drawn place behind the stage: slow parallax drift and a gentle push-in, dimmed and softened a touch so the
+// characters in front stay the subject.
+const DrawnScene: React.FC<{svg: string; cam: Cam; frame: number; opacity: number}> = ({svg, cam, frame, opacity}) => {
+  const html = svg.replace('<svg ', '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid slice" ');
+  const zoom = 1.08 + Math.sin(frame / 260) * 0.02;
+  const dx = Math.sin(frame / 300) * 30 - ((cam.x * 0.03 * cam.zoom) % 1920) * 0;
+  const dy = -cam.y * 0.02;
+  return (
+    <AbsoluteFill style={{opacity}}>
+      <div style={{position: 'absolute', inset: 0, transform: `translate(${dx}px, ${dy}px) scale(${zoom})`, filter: 'blur(0.6px) saturate(0.92)'}}
+           dangerouslySetInnerHTML={{__html: html}} />
+      <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(5,10,20,0.08), rgba(5,10,20,0.3))'}} />
+    </AbsoluteFill>
+  );
+};
+
 // Deterministic randomness, so every frame draws the same set.
 const rng = (seed: number) => () => {
   seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
@@ -160,8 +179,15 @@ const Floor: React.FC<{cam: Cam; color: string; glow: string; frame: number}> = 
   );
 };
 
-const SetLayer: React.FC<{name: string; cam: Cam; frame: number; t: Theme; opacity: number}> = ({name, cam, frame, t, opacity}) => {
+const SetLayer: React.FC<{name: string; cam: Cam; frame: number; t: Theme; opacity: number}> = ({name: asked, cam, frame, t, opacity}) => {
+  const scenes = React.useContext(ScenesContext);
   if (opacity <= 0) return null;
+  let name = asked;
+  if (name.startsWith('scene:')) {                     // "scene:<name>|<standard set to fall back to>"
+    const [place, fallback] = name.slice(6).split('|');
+    if (scenes[place]) return <DrawnScene svg={scenes[place]} cam={cam} frame={frame} opacity={opacity} />;
+    name = fallback || 'circuit';
+  }
   // Steel-blue silhouettes with soft lights: they fill the frame but stay quieter than the subjects.
   const tint = `${t.haze}66`;
   const glow = t.glow;

@@ -15,6 +15,7 @@ from array import array
 RATE = 24000
 MAX_POPS_PER_BEAT = 4
 NEW_ACTOR_DELAY, NEW_ACTOR_STEP = 4, 7       # must match render/src/reel/Reel.tsx (when things pop in)
+OPENING_HEADSTART = 6                         # the opening's things are already popping at frame 0 (Reel.tsx)
 FX_AT = 6                                     # effects land this many frames into their beat (render/src/reel/fx.tsx)
 CHECK_START, CHECK_STEP = 14, 12              # red-pen marks: first at, then every (render/src/reel/acts.tsx)
 
@@ -96,12 +97,13 @@ def cues(beats: list[dict], fps: int, outro_at: float | None = None) -> list[tup
     if outro_at is not None:                     # the logo card sweeps in, then lands
         out += [(outro_at, "whoosh"), (outro_at + 0.45, "ding")]
     prev = None
-    for b in beats:
+    for n, b in enumerate(beats):
         st, f0 = b["state"], b["start_frame"]
         before = prev["actors"] if prev else {}
         fresh = [a for a in st["actors"] if a not in before]
         for k, _ in enumerate(fresh[:MAX_POPS_PER_BEAT]):
-            out.append(((f0 + NEW_ACTOR_DELAY + k * NEW_ACTOR_STEP) / fps, "pop"))
+            delay = k * NEW_ACTOR_STEP - OPENING_HEADSTART if n == 0 else NEW_ACTOR_DELAY + k * NEW_ACTOR_STEP
+            out.append((max(0.0, f0 + delay) / fps, "pop"))
         if prev:
             c0, c1 = prev["camera"], st["camera"]
             moved = abs(c1["x"] - c0["x"]) * c1["zoom"] > 900

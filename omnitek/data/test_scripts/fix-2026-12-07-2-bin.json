@@ -1,0 +1,9 @@
+{
+ "note": "Hand-made stand-in for the trash bin of sentence 3 of 2026-12-07-2 (its drawing wasn't kept), measured from the original frame; wheels in one group, as Gemini drew them. Fitted to the original by measuring ridges, outline and bottom band in a rendered frame (transform on the group). Plain backdrop in the original's colour (after the renderer's darkening), only seen inside the replaced box.",
+ "objects": {
+  "trash bin": "<svg viewBox=\"0 0 200 200\"><g transform=\"matrix(0.855 0 0 1.1 15.88 -21.2)\"><rect x=\"72\" y=\"25\" width=\"52\" height=\"7\" rx=\"3.5\" fill=\"#4a5568\"/><path d=\"M37 57 L45 36 H151 L157 57 Z\" fill=\"#3be8ab\" stroke=\"#1b2a4a\" stroke-width=\"5\" stroke-linejoin=\"round\"/><rect x=\"31\" y=\"55\" width=\"132\" height=\"11\" rx=\"5\" fill=\"#22c98a\" stroke=\"#1b2a4a\" stroke-width=\"5\"/><path d=\"M46 67 H153 L138 185 H59 Z\" fill=\"#2de4a4\" stroke=\"#1b2a4a\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M55 153 H142 L138 185 H59 Z\" fill=\"#1ab981\"/><rect x=\"61\" y=\"79\" width=\"10\" height=\"61\" rx=\"5\" fill=\"#ffffff\" opacity=\"0.3\"/><line x1=\"84\" y1=\"79\" x2=\"84\" y2=\"152\" stroke=\"#1b2a4a\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"112\" y1=\"79\" x2=\"112\" y2=\"152\" stroke=\"#1b2a4a\" stroke-width=\"4\" stroke-linecap=\"round\"/><g id=\"wheels\"><circle cx=\"56\" cy=\"186\" r=\"8\" fill=\"#3a4256\" stroke=\"#1b2a4a\" stroke-width=\"3\"/><circle cx=\"56\" cy=\"186\" r=\"3.5\" fill=\"#c9cfdc\"/><circle cx=\"141\" cy=\"186\" r=\"8\" fill=\"#3a4256\" stroke=\"#1b2a4a\" stroke-width=\"3\"/><circle cx=\"141\" cy=\"186\" r=\"3.5\" fill=\"#c9cfdc\"/></g></g></svg>"
+ },
+ "scenes": {
+  "low earth orbit": "<svg viewBox=\"0 0 1920 1080\"><rect width=\"1920\" height=\"1080\" fill=\"#192437\"/><rect x=\"1\" y=\"1\" width=\"2\" height=\"2\" fill=\"#192437\"/><rect x=\"3\" y=\"3\" width=\"2\" height=\"2\" fill=\"#192437\"/></svg>"
+ }
+}

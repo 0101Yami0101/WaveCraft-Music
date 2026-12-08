@@ -1,0 +1,51 @@
+{
+ "note": "Scene check without Gemini: an open place (orbit) must have no floor band; the review sheet shows each scene with its phone view; a spinning thing keeps its name tag upright. modal run modal_app.py::motion_demo --saved-short data/test_scripts/scene-test.json",
+ "scenes": {
+  "orbit above the earth": "example:orbit above the earth (an OPEN place: no floor)",
+  "a simple office": "example:a simple office (its telling features INSIDE the phone band x 640-1280)"
+ },
+ "short": {
+  "beats": [
+   {
+    "say": "A satellite circles high above the Earth.",
+    "do": [
+     {
+      "backdrop": "orbit above the earth"
+     },
+     {
+      "add": "sat",
+      "thing": "satellite",
+      "icon": "satellite",
+      "label": "Satellite",
+      "size": "big"
+     },
+     {
+      "spin": "sat",
+      "turns": 1
+     }
+    ]
+   },
+   {
+    "say": "Back at the office, the team cheers.",
+    "do": [
+     {
+      "backdrop": "a simple office"
+     },
+     {
+      "remove": "sat"
+     },
+     {
+      "add": "boss",
+      "kind": "character",
+      "role": "human",
+      "label": "Team"
+     },
+     {
+      "jump": "boss",
+      "times": 2
+     }
+    ]
+   }
+  ]
+ }
+}

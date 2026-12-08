@@ -1,0 +1,54 @@
+{
+ "note": "Hook text check: the opening's big words over a big subject (growth plan step 2).",
+ "scenes": {
+  "orbit above the earth": "example:orbit above the earth (an OPEN place: no floor)",
+  "a simple office": "example:a simple office (its telling features INSIDE the phone band x 640-1280)"
+ },
+ "short": {
+  "beats": [
+   {
+    "say": "This satellite never needs fuel, and nobody refills it.",
+    "do": [
+     {
+      "backdrop": "orbit above the earth"
+     },
+     {
+      "add": "sat",
+      "thing": "satellite",
+      "icon": "satellite",
+      "label": "Satellite",
+      "size": "big"
+     },
+     {
+      "spin": "sat",
+      "turns": 1
+     },
+     {
+      "bigtext": "BURNS ZERO PROPELLANT"
+     }
+    ]
+   },
+   {
+    "say": "Back at the office, the team cheers.",
+    "do": [
+     {
+      "backdrop": "a simple office"
+     },
+     {
+      "remove": "sat"
+     },
+     {
+      "add": "boss",
+      "kind": "character",
+      "role": "human",
+      "label": "Team"
+     },
+     {
+      "jump": "boss",
+      "times": 2
+     }
+    ]
+   }
+  ]
+ }
+}

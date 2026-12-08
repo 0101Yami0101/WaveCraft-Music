@@ -10,8 +10,9 @@ import {Conveyor, Race, Words} from './machines';
 import {BigText, Burst, Grade, MoodLight, SpeedLines, Spotlight, Stamp, actorFx, screenShake} from './fx';
 import {ZoomContext, useLabelScale} from './zoom';
 import {CHECK_START, CHECK_STEP, Sends, actingFor, lookTarget} from './acts';
+import {BodyMotion, Motion, MotionLayer, bodyMotion, handPoint, progress} from './motion';
 import {WordCaptions} from './captions';
-import {Backdrop, ForegroundBokeh} from './sets';
+import {Backdrop, ForegroundBokeh, ScenesContext} from './sets';
 
 // One continuous stage for the whole video. video/stage.py gives one full
 // state per beat (sentence); this blends from each beat's state to the next:
@@ -22,11 +23,11 @@ import {Backdrop, ForegroundBokeh} from './sets';
 type Actor = {x: number; y: number; w: number; h: number; kind: string; icon: string; label: string; n: number; z: number;
               hl: boolean; count?: number; value?: any; values?: number[]; labels?: string[]; role?: string; mood?: string;
               pose?: string; words?: string[]; lanes?: any[]; size?: string; tone?: number; cut?: boolean; prop?: string;
-              costume?: any};
+              costume?: any; held_by?: string; fill?: number; fill_color?: string; open?: boolean; enter?: string};
 type Link = {from: string; to: string; label: string; flow: string | null; speed?: string};
 type Cam = {x: number; y: number; zoom: number};
 type Fx = {type: string; id: string; mark?: string};
-type State = {actors: Record<string, Actor>; links: Link[]; camera: Cam; host: string | null; caption: string | null;
+type State = {motions?: Motion[]; touched?: string[]; actors: Record<string, Actor>; links: Link[]; camera: Cam; host: string | null; caption: string | null;
               bigtext?: string | null; fx?: Fx[]; mood?: string; set?: string; area?: number; acts?: any[]};
 type Beat = {id: string; say: string; start_frame: number; frames: number; state: State};
 
@@ -35,6 +36,9 @@ const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ICON_Y = -34;
 const NEW_DELAY = 4, NEW_STEP = 7;          // must match voice/sfx.py
+// The very first frame of a Short is when people decide to swipe (owner, 2026-12-08, growth plan step 2): the
+// opening's things are already part-way through their pop at frame 0 instead of appearing on an empty stage.
+const OPENING_HEADSTART = 6;                 // frames of pop already done at frame 0 (must match voice/sfx.py)
 
 const beatAt = (beats: Beat[], f: number) => {
   let b = 0;
@@ -74,7 +78,8 @@ type Live = Actor & {id: string; scale: number; opacity: number; flip: number; p
                      moodChanged: boolean;
                      // acting (characters): pose/mood/prop for this moment, where they look, which way they face
                      poseNow?: string; moodNow?: string; propNow?: string; look?: [number, number]; facing?: number;
-                     jitter?: number; recoil?: number; marks?: string[]; markAt?: number};
+                     jitter?: number; recoil?: number; marks?: string[]; markAt?: number;
+                     motion?: BodyMotion; fillNow?: number};
 
 // Which way a character faces and where its eyes point, in a given beat's state.
 const gaze = (state: State, before: State, id: string, frames: number) => {
@@ -87,25 +92,35 @@ const gaze = (state: State, before: State, id: string, frames: number) => {
   return {facing: dx < 0 ? -1 : 1, look: [Math.min(1, Math.abs(dx) / 500), Math.max(-1, Math.min(1, dy / 400))] as [number, number]};
 };
 
-const liveActors = (prev: State, cur: State, t: number, fps: number, theme: Theme, prev2: State, frames: number): Live[] => {
+const liveActors = (prev: State, cur: State, t: number, fps: number, theme: Theme, prev2: State, frames: number,
+                    opening = false): Live[] => {
   const out: Live[] = [];
   const fresh = Object.keys(cur.actors).filter((id) => !prev.actors[id]);
   const anyHl = (s: State) => Object.values(s.actors).some((a) => a.hl) || (s.fx || []).some((f) => f.type === 'spotlight');
   const focusIds = (s: State) => new Set([...Object.entries(s.actors).filter(([, a]) => a.hl).map(([k]) => k),
                                           ...(s.fx || []).filter((f) => f.type === 'spotlight').map((f) => f.id)]);
   // Things the camera would slice at the frame edge are faded out (stage.py marks them "cut").
-  const dimOf = (s: State, id: string) => (s.actors[id]?.cut ? 0 : anyHl(s) && !focusIds(s).has(id) ? 0.45 : 1);
+  // What the sentence is about stays bright; the rest steps back a little (things held by it count as part of it).
+  const aside = (s: State, id: string) => {
+    const t = s.touched || [];
+    const holder = s.actors[id]?.held_by;
+    return t.length > 0 && Object.keys(s.actors).length > t.length && !t.includes(id) && !(holder && t.includes(holder));
+  };
+  const dimOf = (s: State, id: string) => (s.actors[id]?.cut ? 0 : anyHl(s) && !focusIds(s).has(id) ? 0.45 : aside(s, id) ? 0.6 : 1);
   const dimMix = interpolate(t, [0, 12], [0, 1], clamp);
   const move = spring({frame: t, fps, config: {damping: 14, stiffness: 85}});
   for (const [id, a] of Object.entries(cur.actors)) {
     const was = prev.actors[id];
     const k = fresh.indexOf(id);
-    const delay = k < 0 ? 0 : NEW_DELAY + k * NEW_STEP;
-    const pop = k < 0 ? 1 : spring({frame: t - delay, fps, config: {damping: 10, stiffness: 130}});
+    const delay = k < 0 ? 0 : opening ? k * NEW_STEP - OPENING_HEADSTART : NEW_DELAY + k * NEW_STEP;
+    const arriving = !was && a.enter;                       // flies in from a side (an "add" with "enter")
+    const pop = k < 0 || arriving ? 1 : spring({frame: t - delay, fps, config: {damping: 10, stiffness: 130}});
     const p = was ? move : 1;
+    const slide = arriving ? 1 - spring({frame: t - delay, fps, config: {damping: 15, stiffness: 70}}) : 0;
+    const [ex, ey] = a.enter === 'left' ? [-1300, 0] : a.enter === 'right' ? [1300, 0] : a.enter === 'top' ? [0, -1300] : a.enter === 'bottom' ? [0, 1300] : [0, 0];
     out.push({
       ...a, id,
-      x: was ? lerp(was.x, a.x, p) : a.x, y: was ? lerp(was.y, a.y, p) : a.y,
+      x: (was ? lerp(was.x, a.x, p) : a.x) + ex * slide, y: (was ? lerp(was.y, a.y, p) : a.y) + ey * slide,
       w: was ? lerp(was.w, a.w, p) : a.w, h: was ? lerp(was.h, a.h, p) : a.h,
       scale: pop, opacity: Math.min(1, Math.max(0, pop * 1.6)),
       flip: was && was.icon !== a.icon ? interpolate(t, [0, 18], [0, 180], clamp) : 180,
@@ -132,6 +147,41 @@ const liveActors = (prev: State, cur: State, t: number, fps: number, theme: Them
       live.look = [lerp(then.look[0], now.look[0], turn), lerp(then.look[1], now.look[1], turn)];
     }
   }
+  // the action grammar (video/motions.py): what each verb does to each thing, things riding in hands, poses
+  const motions: Motion[] = cur.motions || [];
+  const box = Object.fromEntries(out.map((l) => [l.id, l]));
+  for (const live of out) {
+    const was = prev.actors[live.id];
+    live.motion = bodyMotion(motions, live.id, t, frames, box as any, Boolean(was?.open), Boolean(live.open));
+    // the level inside it, played through this sentence's pours, fills and drains in order (it can fill, then drain)
+    const levelling = motions.filter((m) => (m.type === 'pour' && m.into === live.id) || ((m.type === 'fill' || m.type === 'drain') && m.id === live.id));
+    let level = was?.fill ?? 0;
+    for (const m of levelling) {
+      const target = m.type === 'drain' ? 0 : m.type === 'fill' ? (m.level ?? 0.8) : Math.min(1, level + 0.6);
+      level = lerp(level, target, progress(m, t, frames));
+    }
+    live.fillNow = levelling.length ? level : lerp(was?.fill ?? 0, live.fill ?? 0, Math.min(1, t / 12));
+    if (live.kind === 'character') {
+      const holding = out.some((o) => o.held_by === live.id);
+      const pouring = motions.some((m) => m.type === 'pour' && box[m.id]?.held_by === live.id && progress(m, t, frames) > 0
+                                          && progress(m, t, frames) < 1);
+      const verbPose = live.motion.pose;
+      live.poseNow = verbPose || (pouring ? 'pour' : holding && (!live.poseNow || live.poseNow === 'talk') ? 'hold' : live.poseNow);
+    }
+  }
+  for (const live of out) {
+    const holder = live.held_by ? box[live.held_by] : null;
+    if (!holder) continue;
+    const hand = handPoint(holder as any);
+    const grab = motions.find((m) => (m.type === 'hold' || m.type === 'give') && m.id === live.id);
+    const was = prev.actors[live.id];
+    const p = grab ? progress(grab, t, frames) : 1;
+    const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    const fromX = was ? was.x : live.x, fromY = was ? was.y : live.y;
+    live.x = lerp(fromX, hand.x, e);
+    const d = Math.min(live.w, live.h - 70) * 0.82;      // held from below: the thing sits just above the hand
+    live.y = lerp(fromY, hand.y - d * 0.32, e) - Math.sin(Math.PI * p) * 120;
+  }
   for (const [id, a] of Object.entries(prev.actors)) {
     if (cur.actors[id]) continue;
     const gone = interpolate(t, [0, 12], [1, 0], clamp);
@@ -153,30 +203,50 @@ const NameTag: React.FC<{text: string; t: Theme; color: string; size?: number}> 
                       textShadow: '0 2px 6px rgba(0,0,0,0.35)', boxShadow: '0 10px 24px rgba(0,0,0,0.45), inset 0 2px 0 rgba(255,255,255,0.3)'}}>{text}</div> : null;
 };
 
-const ThingActor: React.FC<{a: Live; t: Theme; frame: number}> = ({a, t, frame}) => {
+// A liquid (or any level) inside a thing, rising or falling over its pour/fill/drain, with a moving surface.
+const FillLevel: React.FC<{a: Live; d: number; frame: number}> = ({a, d, frame}) => {
+  const level = a.fillNow ?? a.fill ?? 0;
+  if (level <= 0.01) return null;
+  const h = d * 0.6 * level;
+  const c = a.fill_color || '#5aa9ff';
+  return (
+    <div style={{position: 'absolute', left: d * 0.2, right: d * 0.2, bottom: d * 0.16, height: h, borderRadius: `0 0 ${d * 0.12}px ${d * 0.12}px`,
+                 overflow: 'hidden', opacity: 0.9, background: `linear-gradient(180deg, ${c}, ${shade(c, 0.6)})`, boxShadow: `inset 0 6px 0 ${shade(c, 1.3)}`}}>
+      <svg width={d} height={20} viewBox={`0 0 ${d} 20`} style={{position: 'absolute', left: -d * 0.2 + Math.sin(frame / 9) * 12, top: -8}}>
+        <path d={`M0 10 ${Array.from({length: 12}).map((_, i) => `Q${(i + 0.5) * d / 6} ${i % 2 ? 2 : 18} ${(i + 1) * d / 6} 10`).join(' ')} V20 H0Z`}
+              fill={shade(c, 1.25)} opacity={0.8} />
+      </svg>
+    </div>
+  );
+};
+
+const turned = (rot: number) => (rot ? {transform: `rotate(${rot}deg)`, transformOrigin: '50% 50%'} : {});
+
+const ThingActor: React.FC<{a: Live; t: Theme; frame: number; rot?: number}> = ({a, t, frame, rot = 0}) => {
   const d = Math.min(a.w, a.h - 70) * 0.82;
   const showNew = a.flip >= 90;
   const angle = showNew ? a.flip - 180 : a.flip;
   const pulse = a.hl ? (Math.sin(frame / 5) + 1) / 2 : 0;
   return (
     <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-      <div style={{position: 'relative', width: d, height: d}}>
+      <div style={{position: 'relative', width: d, height: d, ...turned(rot)}}>
         {a.hl ? <div style={{position: 'absolute', inset: -30 - pulse * 18, borderRadius: '50%',
                              background: `radial-gradient(circle, ${a.color}55, transparent 70%)`}} /> : null}
         <div style={{transform: `rotateY(${angle}deg)`}}>
-          <Thing icon={showNew ? a.icon : a.prevIcon} color={a.color} size={d} f={frame} />
+          <Thing icon={showNew ? a.icon : a.prevIcon} color={a.color} size={d} f={frame} open={a.motion?.open ?? (a.open ? 1 : 0)} turn={a.motion?.turn || 0} />
         </div>
+        <FillLevel a={a} d={d} frame={frame} />
       </div>
-      <NameTag text={a.label} t={t} color={a.color} />
+      {a.held_by ? null : <NameTag text={a.label} t={t} color={a.color} />}
     </div>
   );
 };
 
-const Cluster: React.FC<{a: Live; t: Theme; fps: number; frame: number}> = ({a, t, fps, frame}) => {
+const Cluster: React.FC<{a: Live; t: Theme; fps: number; frame: number; rot?: number}> = ({a, t, fps, frame, rot = 0}) => {
   const cols = Math.ceil(Math.sqrt(a.n));
   return (
     <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-      <div style={{display: 'grid', gridTemplateColumns: `repeat(${cols}, 112px)`, gap: 8}}>
+      <div style={{display: 'grid', gridTemplateColumns: `repeat(${cols}, 112px)`, gap: 8, ...turned(rot)}}>
         {Array.from({length: a.n}).map((_, i) => {
           const isNew = i >= a.prevN;
           const s = isNew ? spring({frame: a.local - a.appearAt - (i - a.prevN) * 4, fps, config: {damping: 9, stiffness: 150}}) : 1;
@@ -189,7 +259,7 @@ const Cluster: React.FC<{a: Live; t: Theme; fps: number; frame: number}> = ({a, 
   );
 };
 
-const CharacterActor: React.FC<{a: Live; t: Theme; frame: number; fps: number; seed: string}> = ({a, t, frame, fps, seed}) => {
+const CharacterActor: React.FC<{a: Live; t: Theme; frame: number; fps: number; seed: string; rot?: number}> = ({a, t, frame, fps, seed, rot = 0}) => {
   const mood = a.moodNow || a.mood || 'calm';
   const pose = a.poseNow || a.pose || 'talk';
   const hop = a.moodChanged ? Math.max(0, Math.sin(Math.min(1, a.local / 14) * Math.PI)) * 50 : 0;
@@ -202,7 +272,7 @@ const CharacterActor: React.FC<{a: Live; t: Theme; frame: number; fps: number; s
       <div style={{position: 'absolute', left: '50%', top: bodyH - bodyH * 0.05, width: bodyH * 0.62, height: bodyH * 0.1,
                    marginLeft: -bodyH * 0.31, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(0,0,0,0.6), transparent 70%)',
                    transform: `scale(${1 - (hop + shocked) / 260})`}} />
-      <div style={{position: 'relative', transform: `translateY(${-hop - shocked}px)`}}>
+      <div style={{position: 'relative', transform: `translateY(${-hop - shocked}px) rotate(${rot}deg)`, transformOrigin: '50% 50%'}}>
         <div style={{transform: `scaleX(${side})`}}>
           <CastMember role={a.role} look={a.costume} icon={a.icon} color={a.color} height={bodyH} f={frame} pose={pose} mood={mood}
                       lookAt={a.look} prop={a.propNow} act={a.local} />
@@ -265,7 +335,7 @@ const Meter: React.FC<{a: Live; t: Theme; fps: number}> = ({a, t, fps}) => {
 
 const BoxActor: React.FC<{a: Live; t: Theme}> = ({a, t}) => (
   <div style={{width: '100%', height: '100%', borderRadius: 40, border: `5px solid ${a.color}`,
-               background: `linear-gradient(160deg, ${shade(a.color, 0.35)}ee, rgba(8,10,18,0.85))`,
+               background: `linear-gradient(160deg, ${shade(a.color, 0.35)}, rgba(8,10,18,0.85))`,
                boxShadow: `0 30px 80px rgba(0,0,0,0.5), 0 0 ${a.hl ? 80 : 30}px ${a.color}55`}}>
     <div style={{display: 'flex', alignItems: 'center', gap: 14, padding: '20px 30px', fontSize: 42, fontWeight: 900, color: a.color}}>
       <Icon name={a.icon.startsWith('obj:') ? a.icon.split('|')[1] || 'box' : a.icon} size={46} color={a.color} />{a.label}
@@ -291,31 +361,43 @@ const ActorView: React.FC<{a: Live; t: Theme; fps: number; frame: number; seed: 
   const fx = actorFx(a.fx, a.local);
   const shiver = a.jitter ? Math.sin(a.local * 3.1) * 7 : 0;                      // being emptied (a haul's source)
   const recoil = a.recoil !== undefined ? 1 + 0.16 * Math.exp(-a.recoil / 6) * Math.cos(a.recoil / 1.8) : 1;   // hit by an arrival
+  const mo = a.motion || {dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, hidden: false, glow: null, open: 0, turn: 0};
+  const glow = mo.glow ? `drop-shadow(0 0 ${30 + Math.sin(frame / 4) * 14}px ${mo.glow})` : '';
   let body: React.ReactNode;
   if (a.kind === 'box') body = <BoxActor a={a} t={t} />;
   else if (a.kind === 'bars') body = <Bars a={a} t={t} fps={fps} />;
   else if (a.kind === 'meter') body = <Meter a={a} t={t} fps={fps} />;
-  else if (a.kind === 'character') body = <CharacterActor a={a} t={t} frame={frame} fps={fps} seed={seed} />;
+  else if (a.kind === 'character') body = <CharacterActor a={a} t={t} frame={frame} fps={fps} seed={seed} rot={mo.rot} />;
   else if (a.kind === 'words') body = <Words words={a.words || [a.label]} prev={a.prevWords} label={a.label} color={a.color} t={t}
                                              local={a.local} fps={fps} delay={a.appearAt} marks={a.marks} markAt={a.markAt} step={CHECK_STEP} />;
   else if (a.kind === 'race') body = <Race lanes={a.lanes || []} label={a.label} t={t} local={a.local} fps={fps} frame={frame} w={a.w} />;
   else if (a.kind === 'conveyor') body = <Conveyor words={a.words || []} label={a.label} t={t} frame={frame} w={a.w} color={a.color} />;
   else if (a.kind === 'number') body = (
     <div style={{textAlign: 'center'}}>
-      <div style={{fontFamily: t.display, fontSize: 170, fontWeight: 700, color: a.color, lineHeight: 1, textShadow: `0 0 40px ${a.color}66`}}>{String(a.value ?? '')}</div>
+      <div style={{fontFamily: t.display, fontSize: 170, fontWeight: 700, color: a.color, lineHeight: 1, textShadow: `0 0 40px ${a.color}66`,
+                   ...turned(mo.rot)}}>{String(a.value ?? '')}</div>
       <NameTag text={a.label} t={t} color={a.color} />
     </div>);
-  else if (a.n > 1) body = <Cluster a={a} t={t} fps={fps} frame={frame} />;
-  else body = <ThingActor a={a} t={t} frame={frame} />;
+  else if (a.n > 1) body = <Cluster a={a} t={t} fps={fps} frame={frame} rot={mo.rot} />;
+  else body = <ThingActor a={a} t={t} frame={frame} rot={mo.rot} />;
   const stretch = a.kind === 'box' || a.kind === 'bars' || a.kind === 'meter' || a.kind === 'race' || a.kind === 'conveyor';
   const rgb = fx.glitching ? 'drop-shadow(10px 0 0 rgba(255,0,80,0.85)) drop-shadow(-10px 0 0 rgba(0,220,255,0.85))' : '';
+  // Turning (spin, tilt, pour) happens round the picture's own middle, so it turns in place instead of swinging round
+  // a point below it, and name tags stay upright under it (owner, 2026-12-08). Things, characters and numbers turn
+  // their own picture; panels without a separate tag (boxes, charts, word tiles) turn whole, round their middle.
+  // Moving and squashing stay anchored low, near the floor.
+  const ownTurn = !stretch && a.kind !== 'words';
   return (
     <div style={{position: 'absolute', left: a.x - a.w / 2, top: a.y - a.h / 2, width: a.w, height: a.h,
-                 display: 'flex', alignItems: stretch ? 'stretch' : 'center', justifyContent: 'center',
-                 opacity: a.opacity * a.dim * fx.opacity, filter: [fx.filter, rgb].filter(Boolean).join(' ') || undefined,
-                 transform: `translate(${fx.dx + shiver}px, ${bob}px) scale(${a.scale * hlScale * fx.scale * recoil})`, perspective: 800}}>
-      {body}
-      {a.kind !== 'box' ? <CountBubble a={a} t={t} /> : null}
+                 opacity: mo.hidden ? 0 : a.opacity * a.dim * fx.opacity, filter: [fx.filter, rgb, glow].filter(Boolean).join(' ') || undefined,
+                 transform: `translate(${fx.dx + shiver + mo.dx}px, ${bob + mo.dy}px) `
+                   + `scale(${a.scale * hlScale * fx.scale * recoil * mo.sx}, ${a.scale * hlScale * fx.scale * recoil * mo.sy})`,
+                 transformOrigin: '50% 70%', perspective: 800}}>
+      <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: stretch ? 'stretch' : 'center', justifyContent: 'center',
+                   transform: mo.rot && !ownTurn ? `rotate(${mo.rot}deg)` : undefined, transformOrigin: '50% 50%'}}>
+        {body}
+        {a.kind !== 'box' ? <CountBubble a={a} t={t} /> : null}
+      </div>
     </div>
   );
 };
@@ -524,16 +606,17 @@ export const Reel: React.FC<any> = (props) => {
   const drift = {x: cam.x + Math.sin(frame / 110) * 14 / cam.zoom, y: cam.y + Math.cos(frame / 130) * 10 / cam.zoom,
                  zoom: cam.zoom * (1 + Math.sin(frame / 150) * 0.012)};
   const prev2 = b > 1 ? beats[b - 2].state : EMPTY;
-  const live = liveActors(prev, cur, local, fps, t, prev2, beats[b].frames);
+  const live = liveActors(prev, cur, local, fps, t, prev2, beats[b].frames, b === 0);
   const byId = Object.fromEntries(live.map((a) => [a.id, a]));
   const boxes = live.filter((a) => a.kind === 'box').sort((p, q) => p.z - q.z);
-  const things = live.filter((a) => a.kind !== 'box').sort((p, q) => p.z - q.z);
+  const things = live.filter((a) => a.kind !== 'box').sort((p, q) => (p.z - q.z) || (p.held_by ? 1 : 0) - (q.held_by ? 1 : 0));
   const toScreen = (a: Live) => ({x: view.cx + (a.x - drift.x) * drift.zoom + shake.x, y: view.cy + (a.y - drift.y) * drift.zoom + shake.y,
                                   r: Math.max(a.w, a.h) * drift.zoom * 0.72});
   const spot = (cur.fx || []).find((f) => f.type === 'spotlight' && byId[f.id]);
   const spotPrev = !spot ? (prev.fx || []).find((f) => f.type === 'spotlight' && byId[f.id]) : null;
   return (
     <ObjectsContext.Provider value={props.objects || {}}>
+    <ScenesContext.Provider value={props.scenes || {}}>
     <AbsoluteFill style={{fontFamily: t.font, fontWeight: 800, color: t.text, overflow: 'hidden'}}>
       {portrait ? (
         // the widescreen backdrop, scaled to cover the tall frame (it's blurred scenery, so the crop is fine)
@@ -549,6 +632,7 @@ export const Reel: React.FC<any> = (props) => {
         <Links prev={prev} cur={cur} live={byId} t={t} local={local} frame={frame} />
         {things.map((a) => <ActorView key={a.id} a={a} t={t} fps={fps} frame={frame} seed={seed} />)}
         <Sends state={cur} live={byId} local={local} frames={beats[b].frames} t={t} />
+        <MotionLayer motions={cur.motions || []} live={byId as any} local={local} frames={beats[b].frames} t={t} />
         {(cur.fx || []).filter((f) => f.type === 'burst' && byId[f.id]).map((f) => (
           <Burst key={`b-${f.id}`} x={byId[f.id].x} y={byId[f.id].y} local={local} colors={[t.gold, t.good, t.accent, t.accent2, '#ffffff']} />
         ))}
@@ -572,6 +656,7 @@ export const Reel: React.FC<any> = (props) => {
               outro={Number(props.timeline?.outro_frames) || 0} portrait={portrait} w={W} h={H} />
       {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
     </AbsoluteFill>
+    </ScenesContext.Provider>
     </ObjectsContext.Provider>
   );
 };

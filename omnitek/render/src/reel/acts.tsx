@@ -149,7 +149,7 @@ const ArrivalRing: React.FC<{x: number; y: number; age: number; color: string}> 
 };
 
 const Stream: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme}> = ({act, A, B, local, frames, t}) => {
-  const words: string[] = act.words?.length ? act.words : ['0.12', '-3.4', '7.1', '0.9', '2.2', '-1.6', '5.0', '-0.7'];
+  const words: string[] = act.words?.length ? act.words : [];      // no words given: the thing itself streams across
   const a = port(A, B), b = port(B, A);
   const every = 6, travel = 30;
   const count = Math.max(1, Math.floor((frames - FX_AT - travel - 6) / every));
@@ -162,7 +162,8 @@ const Stream: React.FC<{act: any; A: Box; B: Box; local: number; frames: number;
     const fade = Math.min(1, q * 6, (1 - q) * 6);
     items.push(<div key={k} style={{position: 'absolute', left: x, top: y, opacity: fade,
                                     transform: `translate(-50%, -50%) rotate(${(q - 0.5) * (k % 2 ? 30 : -30)}deg) scale(${0.85 + 0.35 * Math.sin(Math.PI * q)})`}}>
-      <WordTile word={words[k % words.length]} color={A.color} font={t.display} /></div>);
+      {words.length ? <WordTile word={words[k % words.length]} color={A.color} font={t.display} />
+                    : <Thing icon={act.icon} color={A.color} size={74} f={local + k * 7} />}</div>);
   }
   const lastArrival = FX_AT + (count - 1) * every + travel;
   return <>{items}{local > FX_AT + travel && local < lastArrival + 4 ? <Glow x={b.x} y={b.y} color={A.color} f={local} /> : null}</>;

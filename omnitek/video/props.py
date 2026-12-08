@@ -23,7 +23,8 @@ def build(script: dict, timeline: dict, theme: dict, audio_name: str | None = "v
 
 
 def build_reel(script: dict, timeline: dict, theme: dict, audio_name: str | None = "voice.wav",
-               aspect: str = "landscape", words: dict | None = None, objects: dict | None = None) -> dict:
+               aspect: str = "landscape", words: dict | None = None, objects: dict | None = None,
+               scenes: dict | None = None) -> dict:
     """Props for the continuous Reel composition: one stage state per beat (sentence), placed on the timeline.
     aspect "portrait" = a 1080x1920 Short; words = {line id: [[word, start, end], ...]} (seconds into that line's
     audio) for burned-in captions, placed on the timeline here."""
@@ -51,4 +52,7 @@ def build_reel(script: dict, timeline: dict, theme: dict, audio_name: str | None
         # objects drawn for this story (video/objects.py), only the ones it uses: {library name: svg}
         "objects": {k: v for k, v in (objects or {}).items()
                     if any(f"obj:{k}|" in str(b["state"]) for b in beats)},
+        # places drawn for this story (video/objects.py, kind "scene"): {library name: svg}
+        "scenes": {k: v for k, v in (scenes or {}).items()
+                   if any(str(b["state"].get("set", "")).startswith(f"scene:{k}|") for b in beats)},
     }

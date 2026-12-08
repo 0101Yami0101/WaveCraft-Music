@@ -1,0 +1,88 @@
+Speculative Decoding vs Standard LLM Generation Explained
+=========================================================
+Structure: x_vs_y | 1269 words, ~8.5 min
+
+
+## How Standard Decoding Works
+[N1 | title | facts F3, F5, F9]
+Large language models spend most of their time waiting for memory transfers instead of doing math. What if a smaller helper model guessed several tokens ahead, without changing output quality?
+[N2 | ai_image | facts -]
+Imagine asking a library clerk for a long recipe. For every single word, they walk to a distant vault to fetch a massive, heavy master ledger. It is slow and inefficient.
+[N3 SHORT | diagram | facts F2]
+That's how standard autoregressive decoding works. The model generates text one word at a time, just like our clerk fetching one word per trip.
+[N4 SHORT | bullets | facts F2]
+At each step, it calculates the odds for every possible word, picks one, and adds it to the sequence. It is a rigid, repetitive cycle.
+[N5 SHORT | compare | facts F3]
+You might think complex math slows things down. But standard decoding is actually bottlenecked by memory bandwidth, not how fast the chip can calculate.
+[N6 SHORT | broll | facts F3]
+Loading billions of model parameters from memory into the processor takes up most of the time at every single step.
+[N7 SHORT | stat | facts F3]
+Because loading those parameters takes so long, the chip finishes its math fast and spends the rest of the time waiting. It is like the clerk rushing to the vault only to realize they forgot their pen, wasting time.
+[N8 | ai_clip | facts F3, F4]
+Like our clerk spending most of their shift walking back and forth to fetch one word, the hardware sits idle during generation. Since loading one token or several in a batch takes roughly the same time, we need a better way to fill that idle time.
+
+## The Speculative Decoding Alternative
+[N9 SHORT | ai_image | facts F1, F5]
+Instead of waiting for a big model to think, we use a tiny 'draft' model. Think of it like having an intern quickly sketch out a draft for you to review. You don't have to do the heavy lifting yourself, you just check their work.
+[N10 | bullets (repaired from animation) | facts F5]
+This draft model is super fast. It guesses a sequence of three to twelve tokens in one go. Sometimes, the intern gets impatient and rushes, sketching out a long string of ideas before you have even sat down at your desk.
+[N11 | compare | facts F3, F4]
+Remember how loading data is the real bottleneck? It takes about the same time for the hardware to process one token as it does for a small batch. Like a library clerk, the time spent walking to the shelf is the same whether they grab one book or a small stack.
+[N12 | diagram | facts F6, F7, F8, F9]
+The big model then checks all those guesses at once. It's a single, efficient pass that verifies the entire sequence. If the intern rushed and made a mistake, the big model corrects it, ensuring the output is perfectly accurate.
+[N13 | stat | facts F1, F4, F9, F10, F14]
+By filling that idle time with useful work, we generate multiple tokens per step. It makes the whole process much smoother, achieving 2-3x speedups on models like T5-XXL. Researchers at Google showed this works without retraining, keeping the original quality intact.
+
+## Verification: Rejection Sampling and Quality
+[N14 | ai_image | facts F7, F9]
+You might wonder how the main model keeps its high standards while letting a faster model guess ahead. It uses a strict verification step to ensure the final output remains exactly what the main model would have produced on its own.
+[N15 | diagram | facts F7]
+It relies on a math trick called rejection sampling. The target model compares the draft probabilities against its own for every single token. It is like an editor checking an intern's draft line by line.
+[N16 | broll | facts F7]
+Think of the target model as a head editor. The intern submits a whole page of text at once. The editor reviews each word. If the word matches the editor's own style, it gets approved.
+[N17 SHORT | compare | facts F8]
+Sometimes, the intern rushes and picks a word that doesn't fit. If a word fails the editor's standard, it gets rejected immediately.
+[N18 SHORT | diagram | facts F8]
+When that happens, the editor doesn't just guess. They force a new choice from a corrected list of options to ensure the output remains perfect.
+[N19 SHORT | bullets | facts F8]
+Because the intern rushed, the subsequent words likely don't make sense anymore. The editor tosses out the rest of the draft, as those later words relied on the mistake.
+[N20 SHORT | stat | facts F9]
+Because of this strict editorial process, speculative decoding keeps the original output exactly as the main model intended. You get the same results as standard decoding every time.
+[N21 | compare | facts F9]
+You get the same results as standard decoding every time, with no loss in quality. It is a win for speed without any trade-off in accuracy.
+[N22 | bullets | facts F10]
+Best of all, you can speed up existing models without needing to retrain them or change how they are built. It just works with what you already have.
+
+## Comparing Real-World Performance and Adoption
+[N23 | bullets (repaired from animation) | facts F3, F4]
+Imagine you are a chef in a busy kitchen. Normally, you have to stop and walk to the pantry for every single ingredient, one by one. This is how large language models work; they are bottlenecked by memory bandwidth, meaning loading parameters takes most of the time. Because of this, generating one token takes about as long as generating several. If you try to rush and grab ingredients without a plan, you just end up tripping over your own feet.
+[N24 | bullets (repaired from animation) | facts F5]
+Speculative decoding fixes this by using a fast draft model. Think of it as a sous-chef who guesses what you need and puts a small pile of ingredients on your counter ahead of time. This draft model generates a short run of about 3 to 12 candidate tokens. It is fast, but it might guess wrong if it tries to rush too far ahead without checking the recipe.
+[N25 | bullets (repaired from chart) | facts F6, F10, F14]
+Now, you as the head chef verify those ingredients in one go. The target model scores the entire draft sequence in a single batched pass. If the sous-chef guessed right, you save massive amounts of time. Researchers at Google demonstrated this can lead to a 2x to 3x acceleration on models like the 11 billion parameter T5-XXL. It is a smart way to work without needing to retrain your models.
+[N26 | ai_image | facts F9, F20]
+Google uses this same prep-work logic in their AI Overviews feature. It helps them serve your search results much faster, keeping that kitchen running smoothly. Because the system uses rejection sampling to check the draft, the final output is mathematically identical to standard decoding. You get the speed without losing any quality.
+[N27 | bullets | facts F21]
+You don't have to build this from scratch. Popular tools like vLLM have this tech built right in, so you can use it like a pre-stocked pantry. It is an efficient way to handle your workload, provided you have the right tools to manage the verification flow.
+
+## How to Tell Advanced Variants Apart
+[N28 | timeline | facts F11]
+We started with blockwise parallel decoding back in 2018, but it was limited. Think of it like a single-lane road where you can only move one car at a time. It only worked for greedy generation, not the full sampling distribution we use now.
+[N29 SHORT | broll | facts F12, F16]
+By November 2022, researchers at Google formalized speculative decoding. It became the standard way to speed things up, like adding a carpool lane to that road, while keeping the exact output quality we expect.
+[N30 SHORT | diagram | facts F18]
+Newer techniques like Medusa skip the separate draft model. They add lightweight decoding heads directly to the target model to predict future tokens, much like adding extra signposts along our road to help drivers anticipate the next turn.
+[N31 SHORT | ai_image | facts F19]
+EAGLE takes this further by performing autoregression on the target model's second-to-top layer internal feature representations. It uses the model's own internal state to guess the path ahead, like a driver using a GPS to see traffic patterns before they reach the intersection.
+[N32 SHORT | diagram | facts F17]
+Then you have SpecInfer, which uses multiple small language models to jointly build a tree of candidate continuations. It’s like having several assistants brainstorming paths simultaneously at a junction to find the best one.
+[N33 | stat | facts F14, F19]
+Whether you use a separate draft or internal guessing, the result is the same. You accelerate generation by two to three times, clearing the traffic by replacing slow, single-step movement with fast, batched verification.
+
+--- Description ---
+Speculative decoding is an optimization technique for large language models that accelerates text generation by using a fast draft model to guess several tokens ahead, which the main model then verifies in a single parallel step. Because memory bandwidth bottlenecks make validating multiple tokens take about the same time as generating one token, this approach cuts latency by two to three times. Importantly, it achieves this speedup while producing outputs mathematically identical to standard decoding without needing to retrain the main model.
+
+Sources:
+- https://arxiv.org/abs/2211.17192: https://arxiv.org/abs/2211.17192
+- Wikipedia: Speculative decoding: https://en.wikipedia.org/wiki/Speculative_decoding
+- Wikipedia: Transformer (deep learning): https://en.wikipedia.org/wiki/Transformer_%28deep_learning%29

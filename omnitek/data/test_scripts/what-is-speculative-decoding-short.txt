@@ -1,0 +1,39 @@
+What Is Speculative Decoding?
+~47 s, 113 words, 12 beats
+
+ 1. [joke] Your expensive chip writes text like a hungover sloth.
+    feel: intrigued
+    show: [{"backdrop": "datacenter"}, {"add": "giant", "kind": "character", "role": "robot", "size": "big", "label": "Big AI", "mood": "tired", "pose": "write", "prop": "pen"}, {"add": "word", "kind": "words", "words": ["The"], "label": "Output"}, {"slam": "word"}]
+ 2. There is a trick to make AI three times faster.
+    feel: smug
+    show: [{"add": "speed", "kind": "number", "value": "3x", "label": "Speedup", "at": "left"}, {"slam": "speed"}]
+ 3. Normally, giant AI generates one word per memory drag.
+    feel: dry
+    show: [{"remove": "speed"}, {"add": "mem", "kind": "icon", "icon": "memory-stick", "label": "Memory", "at": "left"}, {"send": "brain", "from": "mem", "to": "giant", "style": "haul"}]
+ 4. [joke] This memory bandwidth is so starved, yo mama's flip phone feels faster.
+    feel: amused
+    show: [{"remove": "word"}, {"add": "router", "kind": "icon", "icon": "smartphone", "label": "Flip phone", "at": "right"}, {"slam": "router"}]
+ 5. Checking five guessed words takes the exact same time.
+    feel: matter-of-fact
+    show: [{"remove": "router"}, {"remove": "mem"}, {"add": "draft_words", "kind": "words", "words": ["The", "cat", "sat", "on", "mat"], "label": "5 Words"}]
+ 6. [joke] Enter speculative decoding. Why'd the draft model break up? Zero commitment.
+    feel: mock-serious
+    show: [{"add": "intern", "kind": "character", "role": "robot", "size": "small", "label": "Draft bot", "mood": "proud", "pose": "talk", "prop": "none", "at": "left"}]
+ 7. A small draft bot quickly predicts several words ahead.
+    feel: deadpan
+    show: [{"send": "brain", "from": "intern", "to": "draft_words", "style": "fly", "words": ["The", "cat"]}]
+ 8. The giant model verifies all guesses in one pass.
+    feel: dry
+    show: [{"check": "draft_words", "marks": ["yes", "yes", "yes", "yes", "no"], "by": "giant"}]
+ 9. [joke] One bad guess fails? Nuke it. Flush that garbage.
+    feel: mildly unimpressed
+    show: [{"remove": "intern"}, {"add": "bin", "kind": "icon", "icon": "flame", "label": "Vaporized", "at": "right"}, {"send": "brain", "from": "draft_words", "to": "bin", "style": "throw"}]
+10. Outputs stay mathematically identical, zero extra model training required.
+    feel: smug
+    show: [{"remove": "bin"}, {"set": "giant", "mood": "smug", "pose": "flex"}]
+11. Google even crammed this into search overviews.
+    feel: mildly surprised
+    show: [{"add": "search", "kind": "icon", "icon": "search", "label": "Google Search", "at": "left"}, {"slam": "search"}]
+12. [joke] Now your overpriced chip stops napping while the intern works.
+    feel: amused
+    show: [{"remove": "search"}, {"add": "intern", "kind": "character", "role": "robot", "size": "small", "label": "Draft bot", "mood": "smug", "pose": "point", "at": "left"}, {"set": "giant", "mood": "tired", "pose": "shrug"}]
