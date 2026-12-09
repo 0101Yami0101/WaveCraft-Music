@@ -10,7 +10,7 @@ import {Conveyor, Race, Words} from './machines';
 import {BigText, Burst, Grade, MoodLight, SpeedLines, Spotlight, Stamp, actorFx, screenShake} from './fx';
 import {ZoomContext, useLabelScale} from './zoom';
 import {CHECK_START, CHECK_STEP, Sends, actingFor, lookTarget} from './acts';
-import {BodyMotion, Motion, MotionLayer, bodyMotion, handPoint, progress} from './motion';
+import {BodyMotion, Motion, MotionLayer, bodyMotion, handPoint, progress, sinkOf} from './motion';
 import {WordCaptions} from './captions';
 import {Backdrop, ForegroundBokeh, ScenesContext} from './sets';
 
@@ -23,7 +23,8 @@ import {Backdrop, ForegroundBokeh, ScenesContext} from './sets';
 type Actor = {x: number; y: number; w: number; h: number; kind: string; icon: string; label: string; n: number; z: number;
               hl: boolean; count?: number; value?: any; values?: number[]; labels?: string[]; role?: string; mood?: string;
               pose?: string; words?: string[]; lanes?: any[]; size?: string; tone?: number; cut?: boolean; prop?: string;
-              costume?: any; held_by?: string; fill?: number; fill_color?: string; open?: boolean; enter?: string};
+              costume?: any; held_by?: string; fill?: number; fill_color?: string; open?: boolean; enter?: string;
+              sunk?: boolean};
 type Link = {from: string; to: string; label: string; flow: string | null; speed?: string};
 type Cam = {x: number; y: number; zoom: number};
 type Fx = {type: string; id: string; mark?: string};
@@ -118,9 +119,14 @@ const liveActors = (prev: State, cur: State, t: number, fps: number, theme: Them
     const p = was ? move : 1;
     const slide = arriving ? 1 - spring({frame: t - delay, fps, config: {damping: 15, stiffness: 70}}) : 0;
     const [ex, ey] = a.enter === 'left' ? [-1300, 0] : a.enter === 'right' ? [1300, 0] : a.enter === 'top' ? [0, -1300] : a.enter === 'bottom' ? [0, 1300] : [0, 0];
+    // A fallen thing stays low (video/stage.py "sunk"). In the sentence it falls, its fall motion takes it down
+    // (motion.tsx bodyMotion), so it's placed low already; otherwise it eases down or back up between sentences.
+    const sinkNow = a.sunk ? sinkOf(a.h) : 0;
+    const fallsNow = (cur.motions || []).some((m: any) => m.type === 'fall' && m.id === id && !m.again);
+    const sink = fallsNow || !was ? sinkNow : lerp(was.sunk ? sinkOf(was.h) : 0, sinkNow, p);
     out.push({
       ...a, id,
-      x: (was ? lerp(was.x, a.x, p) : a.x) + ex * slide, y: (was ? lerp(was.y, a.y, p) : a.y) + ey * slide,
+      x: (was ? lerp(was.x, a.x, p) : a.x) + ex * slide, y: (was ? lerp(was.y, a.y, p) : a.y) + ey * slide + sink,
       w: was ? lerp(was.w, a.w, p) : a.w, h: was ? lerp(was.h, a.h, p) : a.h,
       scale: pop, opacity: Math.min(1, Math.max(0, pop * 1.6)),
       flip: was && was.icon !== a.icon ? interpolate(t, [0, 18], [0, 180], clamp) : 180,
@@ -631,8 +637,8 @@ export const Reel: React.FC<any> = (props) => {
         {boxes.map((a) => <ActorView key={a.id} a={a} t={t} fps={fps} frame={frame} seed={seed} />)}
         <Links prev={prev} cur={cur} live={byId} t={t} local={local} frame={frame} />
         {things.map((a) => <ActorView key={a.id} a={a} t={t} fps={fps} frame={frame} seed={seed} />)}
-        <Sends state={cur} live={byId} local={local} frames={beats[b].frames} t={t} />
-        <MotionLayer motions={cur.motions || []} live={byId as any} local={local} frames={beats[b].frames} t={t} />
+        <Sends state={cur} live={byId} local={local} frames={beats[b].frames} t={t} seed={`${seed}|${b}`} />
+        <MotionLayer motions={cur.motions || []} live={byId as any} local={local} frames={beats[b].frames} t={t} seed={`${seed}|${b}`} />
         {(cur.fx || []).filter((f) => f.type === 'burst' && byId[f.id]).map((f) => (
           <Burst key={`b-${f.id}`} x={byId[f.id].x} y={byId[f.id].y} local={local} colors={[t.gold, t.good, t.accent, t.accent2, '#ffffff']} />
         ))}

@@ -1221,8 +1221,9 @@ def render_thumb(thumb: dict, comp: str = "ShortThumb") -> bytes:
 def render_episode(script: dict, wavs: dict, durations: dict, theme: dict, save_as: str = "",
                    assets: dict | None = None, thumbnail: dict | None = None, scale: float = 1.0,
                    aspect: str = "landscape", words: dict | None = None, preview: bool = False,
-                   objects: dict | None = None, scenes: dict | None = None) -> dict:
-    """Timeline -> narration track -> Remotion render (+ thumbnail still). Saves to the Volume if save_as."""
+                   objects: dict | None = None, scenes: dict | None = None, music: dict | None = None) -> dict:
+    """Timeline -> narration track -> Remotion render (+ thumbnail still). Saves to the Volume if save_as.
+    music: {"slug", "volume"} of a track in the library (voice/music.py), laid under the voice."""
     import json
     import subprocess
     from pathlib import Path
@@ -1234,7 +1235,7 @@ def render_episode(script: dict, wavs: dict, durations: dict, theme: dict, save_
     tl = timeline.build(script, durations, lead_in=timeline.REEL_LEAD_IN if reel else timeline.LEAD_IN,
                         gap=timeline.REEL_GAP if reel else timeline.SCENE_GAP,
                         outro=(timeline.SHORT_OUTRO if aspect == "portrait" else timeline.OUTRO) if reel else 0.0,
-                        tail=timeline.REEL_TAIL if reel else timeline.TAIL)
+                        tail=(timeline.SHORT_TAIL if aspect == "portrait" else timeline.REEL_TAIL) if reel else timeline.TAIL)
     public = Path("/root/render/public")
     public.mkdir(exist_ok=True)
     for name in ("full", "mark"):                              # brand/ logo files (made from the owner's logo)
@@ -1246,9 +1247,12 @@ def render_episode(script: dict, wavs: dict, durations: dict, theme: dict, save_
     effects = None
     if reel:
         from voice import sfx
-        outro_at = (tl["total_frames"] - tl["outro_frames"]) / tl["fps"]
+        outro_at = (tl["total_frames"] - tl["outro_frames"]) / tl["fps"] if tl["outro_frames"] else None   # no end card: no sting
         effects = sfx.track(sfx.cues(built["beats"], tl["fps"], outro_at=outro_at), tl["seconds"])
-    mix.narration_track(wavs, tl, public / "voice.wav", sfx=effects)
+    bed = Path("/data/music") / f"{music['slug']}.m4a" if music else None
+    mix.narration_track(wavs, tl, public / "voice.wav", sfx=effects,
+                        music=bed.read_bytes() if bed and bed.is_file() else None,
+                        music_volume=(music or {}).get("volume"))
     if save_as:                                       # the narration alone too, so a moment you like can be reused as-is
         mix.narration_track(wavs, tl, Path("/tmp/voice_only.wav"))
     Path("/tmp/props.json").write_text(json.dumps(built), encoding="utf-8")
@@ -1313,12 +1317,27 @@ def _make_video(key: str, script: dict) -> dict:
     spoken = narrate(reel, voice=settings.get("voice"), tone=settings.get("tone"), speed=settings.get("voice_speed"),
                      lock=settings.get("voice_lock"), captions=short)
     drawn, places, object_notes = _objects_for(reel) if short else ({}, {}, [])
+    track = None
+    if short and settings.get("music") == "on":       # background music for the Short's mood (voice/music.py)
+        from voice import music
+        played = store.read("music/recent.json", default=[]) or []
+        track = music.pick(store.read("music/library.json", default=[]) or [], script.get("music"), played)
+        if track:
+            store.write("music/recent.json", (played + [track["slug"]])[-12:])
     recent = store.read("themes/recent.json", default=[]) or []
     theme = themes.roll(recent)
     store.write("themes/recent.json", (recent + [{"name": theme["name"], "motif": theme["motif"]}])[-6:])
     out = render_episode.remote(reel, spoken["wavs"], spoken["durations"], theme, save_as=f"episodes/{key}/video.mp4",
                                 aspect="portrait" if short else "landscape", words=spoken.get("words"), preview=True,
-                                objects=drawn, scenes=places)
+                                objects=drawn, scenes=places,
+                                music={"slug": track["slug"], "volume": settings.get("music_volume") / 100} if track else None)
+    checked = ""
+    if short and settings.get("visual_check") == "on":   # look at it like a viewer; fix what's visibly wrong
+        try:
+            out, checked = _visual_check(key, script, out, drawn)
+        except Exception as exc:
+            checked = f"visual check skipped ({type(exc).__name__})"
+        print(checked)
     thumb, note = None, ""
     if short:                                         # a missing thumbnail never holds the video back
         from script import thumbs
@@ -1333,10 +1352,13 @@ def _make_video(key: str, script: dict) -> dict:
             thumb = render_thumb.remote({**pick, "lead": lead, "objects": drawn})
         except Exception as exc:
             note = f"thumbnail failed ({type(exc).__name__}: {exc}); YouTube will pick a frame"[:300]
-    if object_notes:
-        note = "; ".join(object_notes + ([note] if note else []))[:600]
+    if object_notes or checked:
+        note = "; ".join(([checked] if checked else []) + object_notes + ([note] if note else []))[:900]
+    from voice import music as music_lib
     return {"path": out["path"], "seconds": out["timeline"]["seconds"], "preview": out.get("preview"),
-            "voice": spoken.get("model"), "thumb": thumb, "note": note}
+            "voice": spoken.get("model"), "thumb": thumb, "note": note,
+            "music": {"slug": track["slug"], "title": track["title"], "mood": track["mood"], "isrc": track.get("isrc", ""),
+                      "credit": music_lib.credit(track)} if track else None}
 
 
 def _story_objects(script: dict) -> list:
@@ -1382,7 +1404,7 @@ def _upload(key: str, script: dict, ep: dict) -> dict:
     from pathlib import Path
 
     from services import settings, youtube
-    meta = youtube.short_metadata(script)
+    meta = youtube.short_metadata(script, music=ep.get("music"))
     video = (Path("/data") / ep["video"]).read_bytes()
     return youtube.upload(video, meta["title"], meta["description"], meta["tags"], privacy=settings.get("upload_privacy"))
 
@@ -2054,8 +2076,12 @@ def _motion_demo(scale: float = 0.5, beats: list | None = None, given: dict | No
     for name, svg in (given_scenes or {}).items():        # test places ("example:<name>" = one of SCENE_EXAMPLES)
         svg = objects.SCENE_EXAMPLES[svg[8:]] if svg.startswith("example:") else svg
         places[objects.slug(name)] = objects.sanitize(svg, objects.slug(name), "scene")
+    # captions too (no narration to time them from): each sentence's words spread evenly over its seconds
+    words = {s["id"]: [[w, round(i * (demo_motion.SECONDS - 0.4) / max(1, len(s["narration"].split())), 2),
+                        round((i + 0.9) * (demo_motion.SECONDS - 0.4) / max(1, len(s["narration"].split())), 2)]
+                       for i, w in enumerate(s["narration"].split())] for s in scenes}
     out = render_episode.remote(script, wavs, durations, {}, save_as="test/motion-demo.mp4", scale=scale,
-                                aspect="portrait", objects=drawn, scenes=places)
+                                aspect="portrait", objects=drawn, scenes=places, words=words)
     sheet = None
     if given:                                             # and the review sheet, with the parts-moved insets
         names = [objects.slug(n) for n in given]
@@ -2088,10 +2114,11 @@ def motion_demo(scale: float = 0.5, saved_short: str = ""):
 
 @app.function(image=render_image, cpu=16.0, memory=24576, timeout=3600, volumes={"/data": volume})
 def _fix_render(key: str, first: int, last: int, overrides: dict | None = None, theme: dict | None = None,
-                region: list | None = None) -> dict:
+                region: list | None = None, video: str | None = None) -> dict:
     """Sentences first..last of episode `key`'s video re-rendered with today's renderer and stitched back in, the
     rest of the video and the voice untouched (video/redo.py). Exact for videos whose render inputs were saved;
-    rebuilt from the script and the voice track for older ones. No secrets, no Gemini.
+    rebuilt from the script and the voice track for older ones. No secrets, no Gemini. `video`: patch this render
+    (the visual check, before the episode records it) and leave the episode record alone.
     -> {"path" (the fixed video on the Volume), "preview", "mode", "notes", "frames"}"""
     import json
     import re
@@ -2104,11 +2131,15 @@ def _fix_render(key: str, first: int, last: int, overrides: dict | None = None, 
 
     volume.reload()
     ep_file = Path(f"/data/episodes/{key}.json")
-    ep = json.loads(ep_file.read_text(encoding="utf-8"))
-    if not ep.get("video"):
-        raise RuntimeError(f"episode {key} has no video yet")
-    base = ep.get("render_base") or ep["video"]               # the first render: its voice track and inputs
-    current = Path("/data") / (ep["fixes"][-1]["path"] if ep.get("fixes") else ep["video"])   # earlier fixes included
+    ep = json.loads(ep_file.read_text(encoding="utf-8")) if ep_file.is_file() else {}
+    if video:                                                 # a render the episode doesn't record yet
+        base = re.sub(r"\.checked[\d-]+(?=\.mp4$)", "", video)
+        current = Path("/data") / video
+    else:
+        if not ep.get("video"):
+            raise RuntimeError(f"episode {key} has no video yet")
+        base = ep.get("render_base") or ep["video"]           # the first render: its voice track and inputs
+        current = Path("/data") / (ep["fixes"][-1]["path"] if ep.get("fixes") else ep["video"])   # earlier fixes included
     inputs_path = (Path("/data") / base).with_suffix(".inputs.json")
     overrides = overrides or {}
     notes: list = []
@@ -2174,6 +2205,12 @@ def _fix_render(key: str, first: int, last: int, overrides: dict | None = None, 
                     "/tmp/fixed_preview.mp4"], check=True, timeout=600)
 
     fixes = ep.get("fixes", [])
+    if video:                                                 # the visual check's own patch: the record is left alone
+        target = Path("/data") / Path(base).parent / f"{Path(base).stem}.checked{first}-{last}.mp4"
+        target.write_bytes(Path("/tmp/fixed.mp4").read_bytes())
+        volume.commit()
+        return {"path": target.relative_to("/data").as_posix(), "preview": Path("/tmp/fixed_preview.mp4").read_bytes(),
+                "mode": mode, "notes": notes, "frames": [p["start"], p["end"]], "published": False, "title": reel["title"]}
     target = Path("/data") / Path(base).parent / f"{Path(base).stem}.fix{len(fixes) + 1}.mp4"
     target.write_bytes(Path("/tmp/fixed.mp4").read_bytes())
     path = target.relative_to("/data").as_posix()
@@ -2214,7 +2251,7 @@ def _rebuild_timing(reel: dict, wav_path, first: int, last: int, probe, seconds_
     gap = timeline.REEL_GAP
     durations = {s["id"]: starts[i + 1] - gap - starts[i] for i, s in enumerate(scenes[:-1])}
     durations[scenes[-1]["id"]] = max(0.5, (timed[-1][2] if timed else seconds) - starts[-1] + 0.1)
-    tl = timeline.build(reel, durations, lead_in=starts[0], gap=gap, outro=timeline.SHORT_OUTRO, tail=timeline.REEL_TAIL)
+    tl = timeline.build(reel, durations, lead_in=starts[0], gap=gap, outro=timeline.OLD_SHORT_OUTRO, tail=timeline.REEL_TAIL)
     words = {}
     for i in range(first - 1, min(len(scenes), last + 1)):
         end = starts[i + 1] - gap / 2 if i + 1 < len(scenes) else seconds
@@ -2280,6 +2317,200 @@ def fix(episode: str, sentences: str, drawings: str = "", theme: str = "", motif
     for n in out["notes"]:
         print("  " + n)
     print(target)
+
+
+@app.function(image=render_image, volumes={"/data": volume}, timeout=300)          # no secrets
+def _qa_sheet(video: str, times: list) -> bytes:
+    """The visual check's contact sheet (video/qa.py): one frame at each time from a rendered video, in a grid with
+    white borders, as one JPEG."""
+    import subprocess
+    from pathlib import Path
+
+    from video import qa
+    volume.reload()
+    src = Path("/data") / video
+    for k, t in enumerate(times):
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{float(t):.2f}", "-i", str(src), "-frames:v", "1",
+                        "-vf", "scale=360:640", f"/tmp/qa{k:02d}.png"], check=True, timeout=60)
+    rows = -(-len(times) // qa.COLS)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-framerate", "1", "-i", "/tmp/qa%02d.png", "-vf",
+                    f"tile={qa.COLS}x{rows}:padding=10:margin=10:color=white", "-frames:v", "1", "-q:v", "3", "/tmp/qa.jpg"],
+                   check=True, timeout=60)
+    return Path("/tmp/qa.jpg").read_bytes()
+
+
+def _visual_check(key: str, script: dict, out: dict, drawn: dict) -> tuple[dict, str]:
+    """Look at the finished Short and fix what's visibly wrong (video/qa.py): one vision call; when something
+    noticeable is flagged, one restaging call and a re-render of just those sentences. Returns the (maybe patched)
+    render result and a note for the review message. Never stops the video."""
+    import json
+    from pathlib import Path
+
+    from script import director
+    from services import llm, settings, store
+    from video import qa
+    tl = out["timeline"]
+    beats = script["beats"]
+    picks = qa.cells(tl["scenes"], tl["fps"])
+    sheet = _qa_sheet.remote(out["path"], [t for _, t in picks])
+    found = qa.check(sheet, [(n, beats[n - 1]["say"]) for n, _ in picks], llm.see_json)
+    if not found:
+        return out, "visual check: nothing wrong seen"
+    seen = "; ".join(f"sentence {f['n']}: {f['problem']}" for f in found)
+    worth = {f["n"]: f["problem"] for f in found if f["severity"] >= qa.FIX_AT}
+    if not worth or settings.get("visual_fix") != "on":
+        return out, f"visual check saw: {seen}"
+    new_beats, changed, note = director.restage(beats, script.get("title", ""), llm.tiered("write"), worth, set(drawn))
+    if not changed:
+        return out, f"visual check saw: {seen} ({note})"
+    inputs_path = Path("/data") / Path(out["path"]).with_suffix(".inputs.json")
+    saved = json.loads(inputs_path.read_text(encoding="utf-8"))
+    for n in changed:
+        saved["script"]["scenes"][n - 1]["do"] = new_beats[n - 1]["do"]
+    inputs_path.write_text(json.dumps(saved), encoding="utf-8")
+    volume.commit()
+    runs = qa.fix_ranges(beats, new_beats, changed, "portrait", script.get("title", ""))
+    current, preview = out["path"], out.get("preview")
+    for first, last in runs:
+        fixed = _fix_render.remote(key, first, last, video=current)
+        current, preview = fixed["path"], fixed["preview"]
+    script["beats"] = new_beats
+    store.write(f"episodes/{key}/script.json", script)            # later fixes start from what's in the video now
+    done = ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in runs)
+    return {**out, "path": current, "preview": preview}, f"visual check saw: {seen}. Restaged and re-rendered sentence(s) {done}."
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=600)
+def _visual_check_test(key: str, original: bool = False) -> dict:
+    """The visual check's look-and-report half on an existing video (one vision call); nothing is changed.
+    original: the first render, before any /fix (older videos without saved inputs: times estimated from the words)."""
+    import json
+    from pathlib import Path
+
+    from services import analytics, llm
+    from video import qa
+    volume.reload()
+    ep = json.loads(Path(f"/data/episodes/{key}.json").read_text(encoding="utf-8"))
+    base = ep.get("render_base") or ep["video"]
+    beats = json.loads(Path(f"/data/episodes/{key}/script.json").read_text(encoding="utf-8"))["beats"]
+    inputs = (Path("/data") / base).with_suffix(".inputs.json")
+    if inputs.is_file():
+        tl = json.loads(inputs.read_text(encoding="utf-8"))["timeline"]
+        picks = qa.cells(tl["scenes"], tl["fps"])
+    else:                                              # spread by word count over the video's length
+        starts = [t for t, _ in analytics.sentence_times(ep, float(ep.get("video_seconds") or 55))] + [float(ep.get("video_seconds") or 55)]
+        scenes = [{"start_frame": round(starts[i] * 30), "frames": round((starts[i + 1] - starts[i]) * 30)} for i in range(len(beats))]
+        picks = qa.cells(scenes, 30)
+    video = base if original else (ep["fixes"][-1]["path"] if ep.get("fixes") else ep["video"])
+    sheet = _qa_sheet.remote(video, [t for _, t in picks])
+    return {"sheet": sheet, "found": qa.check(sheet, [(n, beats[n - 1]["say"]) for n, _ in picks], llm.see_json),
+            "sentences": [(n, beats[n - 1]["say"]) for n, _ in picks]}
+
+
+@app.local_entrypoint()
+def visual_check_test(episode: str, original: bool = False):
+    import json
+    out = _visual_check_test.remote(episode, original)
+    target = os.path.join(_HERE, "data", "test_videos", f"qa-{episode}.jpg")
+    with open(target, "wb") as fh:
+        fh.write(out["sheet"])
+    for n, say in out["sentences"]:
+        print(f"  {n}. {say}")
+    print("found:", json.dumps(out["found"], indent=1) if out["found"] else "nothing")
+    print(target)
+
+
+MUSIC_HOST = "https://incompetech.com/"
+MUSIC_MAX_BYTES = 25_000_000                    # the longest track we take (6 min) is ~10 MB as an MP3
+MUSIC_KEEP_SECONDS = 100                        # kept per track: ~1.2 MB, under Modal's 2 MB inline return limit
+
+
+@app.function(image=render_image, timeout=300)          # downloads only: no secrets, no Volume
+def _music_download(url: str) -> bytes:
+    """One file from Incompetech, over HTTPS, refused if it (or a redirect) leaves incompetech.com, if it's bigger
+    than MUSIC_MAX_BYTES or if it isn't what it should be. Nothing here decodes it."""
+    import urllib.request
+    if not url.startswith(MUSIC_HOST):
+        raise ValueError(f"not an incompetech.com address: {url[:80]}")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; omnitek-music-library)"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        if not resp.geturl().startswith(MUSIC_HOST):
+            raise ValueError(f"redirected away from incompetech.com: {resp.geturl()[:80]}")
+        raw = resp.read(MUSIC_MAX_BYTES + 1)
+    if len(raw) > MUSIC_MAX_BYTES:
+        raise ValueError(f"over {MUSIC_MAX_BYTES:,} bytes: refused")
+    return raw
+
+
+@app.function(image=render_image, timeout=300, block_network=True)   # no network, no secrets, no Volume
+def _music_clean(raw: bytes) -> bytes:
+    """An MP3 decoded and re-encoded to plain AAC audio (mono, 48 kHz), every tag and any other stream dropped.
+    Runs sealed off: if a hostile file tried anything while being decoded, there's nothing here to reach."""
+    import subprocess
+    from pathlib import Path
+    if not (raw[:3] == b"ID3" or (len(raw) > 1 and raw[0] == 0xFF and raw[1] & 0xE0 == 0xE0)):
+        raise ValueError("not an MP3")
+    src, out = Path("/tmp/in.mp3"), Path("/tmp/out.m4a")
+    src.write_bytes(raw)
+    # Only the first MUSIC_KEEP_SECONDS: a Short is under a minute (the mix loops it if ever needed), and it keeps the
+    # result small enough to come back from a container that has no network at all.
+    done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file", "-f", "mp3",
+                           "-i", str(src), "-t", str(MUSIC_KEEP_SECONDS), "-vn", "-sn", "-dn", "-map", "0:a:0",
+                           "-map_metadata", "-1", "-map_chapters", "-1", "-ac", "1", "-ar", "48000", "-c:a", "aac",
+                           "-b:a", "96k", str(out)],
+                          capture_output=True, text=True, timeout=240)
+    if done.returncode != 0 or not out.is_file() or out.stat().st_size < 50_000:
+        raise ValueError((done.stderr or "re-encode came out empty")[-200:])
+    return out.read_bytes()
+
+
+@app.function(image=render_image, volumes={"/data": volume}, timeout=1800)       # no secrets; no downloading here
+def _music_setup(force: bool = False) -> dict:
+    """The music library (voice/music.py): Incompetech's catalogue read, PER_MOOD tracks per mood chosen; each MP3
+    fetched by _music_download, cleaned by _music_clean (sealed off), and only the clean audio kept, with checksums
+    of both, in music/<slug>.m4a and music/library.json. Nothing is downloaded to the PC."""
+    import hashlib
+    import json
+    import urllib.parse
+    from pathlib import Path
+
+    from voice import music
+    volume.reload()
+    catalog = json.loads(_music_download.remote(music.CATALOG_URL))      # plain JSON: parsed, never run
+    if not isinstance(catalog, list):
+        raise ValueError("the catalogue isn't a list of pieces")
+    folder = Path("/data/music")
+    folder.mkdir(parents=True, exist_ok=True)
+    old = {t["slug"]: t for t in json.loads((folder / "library.json").read_text())} if (folder / "library.json").is_file() else {}
+    library, notes = [], []
+    for t in music.select(catalog):
+        target = folder / f"{t['slug']}.m4a"
+        url = music.MP3_URL + urllib.parse.quote(t["filename"])
+        if target.is_file() and not force and old.get(t["slug"], {}).get("clean_sha256"):
+            library.append(old[t["slug"]])
+            continue
+        try:
+            raw = _music_download.remote(url)
+            clean = _music_clean.remote(raw)
+            target.write_bytes(clean)
+            library.append({**t, "source": url, "download_sha256": hashlib.sha256(raw).hexdigest(),
+                            "clean_sha256": hashlib.sha256(clean).hexdigest()})
+        except Exception as exc:
+            target.unlink(missing_ok=True)
+            notes.append(f"{t['title']}: {type(exc).__name__}: {str(exc)[:120]}")
+    (folder / "library.json").write_text(json.dumps(library, indent=1), encoding="utf-8")
+    volume.commit()
+    return {"library": [(t["mood"], t["title"], t["seconds"]) for t in library], "notes": notes}
+
+
+@app.local_entrypoint()
+def music_setup(force: bool = False):
+    """Build (or top up) the background music library in the cloud; nothing is downloaded to this PC."""
+    out = _music_setup.remote(force)
+    for mood, title, secs in out["library"]:
+        print(f"  {mood:8s} {title}  ({secs // 60}:{secs % 60:02d})")
+    for n in out["notes"]:
+        print("  ! " + n)
 
 
 @app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=300)

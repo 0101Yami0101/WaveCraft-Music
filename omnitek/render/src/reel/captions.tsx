@@ -6,7 +6,7 @@ import {Theme} from '../theme';
 // recogniser's word times, matched to the script's own spelling (voice/qwen.py word_times), placed on the
 // timeline in video/props.py. Shows a few words at a time; the word being said pops and lights up.
 
-type Word = {w: string; s: number; e: number};
+type Word = {w: string; s: number; e: number; k?: number};   // k: the sentence's key word (video/props.py)
 const MAX_WORDS = 3;
 const BREAK_GAP = 0.35;            // a pause this long starts a new group
 const HOLD = 0.45;                 // a group stays this long after its last word
@@ -42,12 +42,19 @@ export const WordCaptions: React.FC<{words: Word[]; frame: number; fps: number; 
         const on = now >= w.s && now < (g[i + 1]?.s ?? w.e + HOLD);
         const said = now >= w.s;
         const wp = spring({frame: frame - Math.round(w.s * fps), fps, config: {damping: 10, stiffness: 220}});
+        // the sentence's key word (or number) punches: gold, bigger, and a harder pop with a little tilt
+        const key = Boolean(w.k);
+        const grow = key ? 0.3 : 0.12;
         return (
-          <span key={i} style={{fontFamily: t.display, fontSize: size, fontWeight: 700, lineHeight: 1.15, letterSpacing: 0.5,
-                                color: on ? t.accent : '#ffffff', opacity: said ? 1 : 0.55,
-                                // each word keeps its own room, so the popped (bigger) word never runs into the next
-                                margin: `0 ${size * 0.2}px`, transformOrigin: 'center',
-                                transform: `scale(${on ? 1 + 0.12 * Math.min(1, wp) : 1})`, display: 'inline-block',
+          <span key={i} style={{fontFamily: t.display, fontSize: size * (key ? 1.18 : 1), fontWeight: 700, lineHeight: 1.15,
+                                letterSpacing: 0.5, color: key && said ? (t.gold || '#ffd166') : on ? t.accent : '#ffffff',
+                                opacity: said ? 1 : 0.55,
+                                // each word keeps its own room, so the popped (bigger) word never runs into the next:
+                                // a key word pops further, so it gets the extra half-width its pop adds on each side
+                                margin: `0 ${size * 0.2 + (key ? tidy(w.w).length * size * 1.18 * 0.58 * grow / 2 : 0)}px`,
+                                transformOrigin: 'center',
+                                transform: `scale(${on ? 1 + grow * Math.min(1, wp) : 1}) rotate(${key && on ? -3 * Math.min(1, wp) : 0}deg)`,
+                                display: 'inline-block',
                                 WebkitTextStroke: `${size * 0.1}px #05070d`, paintOrder: 'stroke fill',
                                 textShadow: '0 8px 18px rgba(0,0,0,0.7)'}}>{tidy(w.w)}</span>
         );

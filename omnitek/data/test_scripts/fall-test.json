@@ -1,0 +1,73 @@
+{
+ "note": "Fall without a snap, force arrows, easing (owner 2026-12-08). modal run modal_app.py::motion_demo --saved-short data/test_scripts/fall-test.json",
+ "scenes": {
+  "orbit above the earth": "example:orbit above the earth (an OPEN place: no floor)"
+ },
+ "short": {
+  "beats": [
+   {
+    "say": "A satellite glides quietly through space.",
+    "do": [
+     {
+      "backdrop": "orbit above the earth"
+     },
+     {
+      "add": "sat",
+      "thing": "satellite",
+      "icon": "satellite",
+      "label": "Satellite",
+      "size": "big"
+     },
+     {
+      "glow": "sat",
+      "at": 0.4
+     }
+    ]
+   },
+   {
+    "say": "Then atmospheric drag pulls it down.",
+    "do": [
+     {
+      "force": "sat",
+      "dir": "down",
+      "label": "drag",
+      "at": 0.1,
+      "dur": 0.85
+     },
+     {
+      "fall": "sat",
+      "at": 0.3,
+      "dur": 0.6
+     }
+    ]
+   },
+   {
+    "say": "It keeps losing height, lower and lower.",
+    "do": [
+     {
+      "glow": "sat",
+      "color": "#ff4d6d",
+      "at": 0.2
+     }
+    ]
+   },
+   {
+    "say": "Air-breathing engines lift it back up.",
+    "do": [
+     {
+      "force": "sat",
+      "dir": "up",
+      "label": "thrust",
+      "at": 0.05,
+      "dur": 0.9
+     },
+     {
+      "float": "sat",
+      "ease": "slow",
+      "at": 0.15
+     }
+    ]
+   }
+  ]
+ }
+}

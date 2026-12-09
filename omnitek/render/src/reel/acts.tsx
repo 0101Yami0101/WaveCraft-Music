@@ -4,6 +4,7 @@ import {Theme} from '../theme';
 import {Thing} from './heroes';
 import {WordTile} from './machines';
 import {FX_AT} from './fx';
+import {Flow, seedOf} from './flow';
 
 // Things happening BETWEEN actors (video/stage.py "send" and "check"): something is dragged out of
 // one thing and hauled to another, a stream of items pours across, something is thrown into a bin,
@@ -148,25 +149,16 @@ const ArrivalRing: React.FC<{x: number; y: number; age: number; color: string}> 
                       border: `${Math.max(1, 10 - age / 2)}px solid ${color}`, opacity: Math.max(0, 1 - age / 22)}} />;
 };
 
-const Stream: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme}> = ({act, A, B, local, frames, t}) => {
-  const words: string[] = act.words?.length ? act.words : [];      // no words given: the thing itself streams across
-  const a = port(A, B), b = port(B, A);
-  const every = 6, travel = 30;
-  const count = Math.max(1, Math.floor((frames - FX_AT - travel - 6) / every));
-  const items: React.ReactNode[] = [];
-  for (let k = 0; k < count; k++) {
-    const q = (local - FX_AT - k * every) / travel;
-    if (q <= 0 || q >= 1) continue;
-    const lane = ((k * 37) % 5 - 2) * 40;                              // spread out, so it reads as a flood
-    const x = lerp(a.x, b.x, q), y = lerp(a.y, b.y, q) - Math.sin(Math.PI * q) * (150 + lane) + lane;
-    const fade = Math.min(1, q * 6, (1 - q) * 6);
-    items.push(<div key={k} style={{position: 'absolute', left: x, top: y, opacity: fade,
-                                    transform: `translate(-50%, -50%) rotate(${(q - 0.5) * (k % 2 ? 30 : -30)}deg) scale(${0.85 + 0.35 * Math.sin(Math.PI * q)})`}}>
-      {words.length ? <WordTile word={words[k % words.length]} color={A.color} font={t.display} />
-                    : <Thing icon={act.icon} color={A.color} size={74} f={local + k * 7} />}</div>);
-  }
-  const lastArrival = FX_AT + (count - 1) * every + travel;
-  return <>{items}{local > FX_AT + travel && local < lastArrival + 4 ? <Glow x={b.x} y={b.y} color={A.color} f={local} /> : null}</>;
+// A few of something going from one thing to another (owner, 2026-12-09: it used to be a flood of items in one
+// string, with no clear start or end): a handful hop across one after another along a guide line from A to B
+// (render/src/reel/flow.tsx), each flow shaped its own way; word tiles go in their order.
+const Stream: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme; seed?: string}> =
+  ({act, A, B, local, frames, t, seed = ''}) => {
+  const words: string[] = act.words?.length ? act.words : [];      // no words given: the thing itself goes across
+  return <Flow a={port(A, B)} b={port(B, A)} stuff={String(act.icon || 'box')} kind="hop" color={A.color} local={local}
+               start={FX_AT} end={Math.max(FX_AT + 40, frames - 12)} seed={seedOf(`${seed}|send|${act.from}|${act.to}|${act.icon}`)}
+               item={(k, size) => (words.length ? <WordTile word={words[k % words.length]} color={A.color} font={t.display} scale={0.75} />
+                                                : <Thing icon={act.icon} color={A.color} size={size * 1.4} f={local + k * 7} />)} />;
 };
 
 const Glow: React.FC<{x: number; y: number; color: string; f: number}> = ({x, y, color, f}) => (
@@ -213,11 +205,13 @@ const Fly: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t:
   );
 };
 
-export const Sends: React.FC<{state: any; live: Record<string, any>; local: number; frames: number; t: Theme}> = ({state, live, local, frames, t}) => (
+export const Sends: React.FC<{state: any; live: Record<string, any>; local: number; frames: number; t: Theme; seed?: string}> =
+  ({state, live, local, frames, t, seed = ''}) => (
   <>
     {(state.acts || []).filter((a: any) => a.type === 'send' && live[a.from] && live[a.to]).map((act: any, i: number) => {
       const P = act.style === 'haul' ? Haul : act.style === 'stream' ? Stream : act.style === 'throw' ? Throw : Fly;
-      return <P key={`${act.from}-${act.to}-${i}`} act={act} A={live[act.from]} B={live[act.to]} local={local} frames={frames} t={t} />;
+      return <P key={`${act.from}-${act.to}-${i}`} act={act} A={live[act.from]} B={live[act.to]} local={local} frames={frames} t={t}
+                seed={`${seed}|${i}`} />;
     })}
   </>
 );

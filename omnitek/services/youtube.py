@@ -52,14 +52,17 @@ def _clean(text: str, limit: int) -> str:
     return text[:limit].rstrip()
 
 
-def short_metadata(script: dict) -> dict:
-    """Title, description and tags for a Short from its script (sources credited, #Shorts so it's filed as one)."""
+def short_metadata(script: dict, music: dict | None = None) -> dict:
+    """Title, description and tags for a Short from its script (sources credited, the music credited as its
+    licence requires (voice/music.py), #Shorts so it's filed as one)."""
     title = _clean(script.get("title") or "OmniteK", TITLE_MAX - 8)
     if "#shorts" not in title.lower():
         title = f"{title} #Shorts"
     beats = script.get("beats") or []
     hook = " ".join(b["say"] for b in beats[:2]) if beats else ""
     lines = [hook, "", "Sources:"] + [f"- {s.get('title') or s['url']}: {s['url']}" for s in script.get("sources", [])[:12]]
+    if music and music.get("credit"):
+        lines += ["", "Music:", music["credit"]]
     lines += ["", "#Shorts #tech #AI #explained"]
     description = "\n".join(lines)
     description = re.sub(r"[<>]", "", description)[:DESCRIPTION_MAX]

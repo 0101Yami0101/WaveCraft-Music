@@ -164,6 +164,60 @@ class OneMachine(unittest.TestCase):
         self.assertFalse(any("big numbers" in f for f in reel_writer._story_problems(beats[:1])))
 
 
+class FallsForcesAndEasing(unittest.TestCase):
+    """Owner, 2026-12-08: a satellite "pulled down" snapped up first; forces need arrows; motions need fitting easing."""
+
+    def test_a_fall_leaves_it_down_and_a_float_lifts_it_back(self):
+        states, _ = run([{"add": "sat"}], [{"fall": "sat"}], [{"set": "sat", "label": "x"}], [{"fall": "sat"}],
+                        [{"float": "sat"}])
+        self.assertNotIn("sunk", states[0]["actors"]["sat"])
+        self.assertTrue(states[1]["actors"]["sat"]["sunk"])
+        self.assertTrue(states[2]["actors"]["sat"]["sunk"])                  # stays down in later sentences
+        self.assertTrue(states[3]["motions"][0].get("again"))                # already down: only a bump
+        self.assertFalse(states[4]["actors"]["sat"]["sunk"])                  # floated back up
+
+    def test_a_force_is_an_arrow_with_a_direction_and_a_short_label(self):
+        m = motions.clean({"force": "sat", "label": "atmospheric drag force", "dir": "DOWN"}, "force")
+        self.assertEqual((m["dir"], m["label"]), ("down", "atmospheric drag"))
+        self.assertEqual(motions.clean({"force": "sat"}, "force")["dir"], "down")
+        self.assertIn("FORCES", motions.menu())
+
+    def test_easing_is_kept_only_when_it_is_a_known_one(self):
+        self.assertEqual(motions.clean({"grow": "x", "ease": "Elastic"}, "grow")["ease"], "elastic")
+        self.assertNotIn("ease", motions.clean({"grow": "x", "ease": "wobbly"}, "grow"))
+        self.assertIn('"ease"', motions.menu())
+
+
+class NoPointlessSpins(unittest.TestCase):
+    """Owner, 2026-12-09: explaining a thing got a 360 spin; a highlight is enough."""
+
+    def test_only_sentences_about_turning_count(self):
+        for s in ("The wheel spins faster.", "It rotates once a day.", "Flip it over.", "The drone turns around.",
+                  "It goes round and round."):
+            self.assertTrue(motions.says_turning(s), s)
+        for s in ("This is the cloud server.", "It turns out the drag pulls it down.", "The engine turns air into thrust."):
+            self.assertFalse(motions.says_turning(s), s)
+
+    def test_a_spin_the_sentence_does_not_call_for_becomes_a_highlight(self):
+        states, notes = stage.compile_beats([{"say": "This is the cloud server.", "do": [{"add": "srv"}, {"spin": "srv"}]},
+                                             {"say": "The fan spins up.", "do": [{"spin": "srv"}]}], "portrait")
+        self.assertEqual(states[0]["motions"], [])
+        self.assertTrue(states[0]["actors"]["srv"]["hl"])
+        self.assertEqual([m["type"] for m in states[1]["motions"]], ["spin"])
+        self.assertTrue(any("became a highlight" in n for n in notes))
+
+
+class LoopingShorts(unittest.TestCase):
+    def test_a_short_has_no_end_card_and_no_end_sting(self):
+        from voice import sfx, timeline
+        script = {"scenes": [{"id": "B1"}, {"id": "B2"}]}
+        tl = timeline.build(script, {"B1": 2.0, "B2": 2.0}, lead_in=timeline.REEL_LEAD_IN, gap=timeline.REEL_GAP,
+                            outro=timeline.SHORT_OUTRO, tail=timeline.SHORT_TAIL)
+        self.assertEqual(tl["outro_frames"], 0)
+        self.assertLess(tl["seconds"], 0.3 + 2 + 0.18 + 2 + 0.5)
+        self.assertNotIn("ding", [k for _, k in sfx.cues([], 30, outro_at=None)])
+
+
 class TallScreen(unittest.TestCase):
     def test_three_things_on_a_phone_screen_are_arranged_to_stay_big(self):
         beats = [MAN, {"add": "pot"}, {"add": "cup"}]

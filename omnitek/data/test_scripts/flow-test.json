@@ -1,0 +1,122 @@
+{
+ "note": "Flows (owner 2026-12-09): a few items, from where to where, each kind its own way, each flow its own shape; a spin in a sentence that doesn't turn becomes a highlight; slimmer force arrows. modal run modal_app.py::motion_demo --saved-short data/test_scripts/flow-test.json",
+ "short": {
+  "beats": [
+   {
+    "say": "The cloud server charges you token fees.",
+    "do": [
+     {
+      "add": "srv",
+      "icon": "cloud",
+      "label": "Cloud Server"
+     },
+     {
+      "add": "fees",
+      "icon": "wallet",
+      "label": "Token Fees"
+     },
+     {
+      "send": "dollar-sign",
+      "from": "fees",
+      "to": "srv",
+      "style": "stream"
+     }
+    ]
+   },
+   {
+    "say": "Electricity runs from the battery into the phone.",
+    "do": [
+     {
+      "remove": "srv"
+     },
+     {
+      "remove": "fees"
+     },
+     {
+      "add": "bat",
+      "icon": "battery",
+      "label": "Battery"
+     },
+     {
+      "add": "phone",
+      "icon": "smartphone",
+      "label": "Phone"
+     },
+     {
+      "emit": "bat",
+      "stuff": "zaps",
+      "to": "phone"
+     }
+    ]
+   },
+   {
+    "say": "Your data travels to the server in packets.",
+    "do": [
+     {
+      "add": "db",
+      "icon": "database",
+      "label": "Server"
+     },
+     {
+      "emit": "phone",
+      "stuff": "bits",
+      "to": "db"
+     }
+    ]
+   },
+   {
+    "say": "The router beams a signal to the laptop.",
+    "do": [
+     {
+      "remove": "bat"
+     },
+     {
+      "remove": "db"
+     },
+     {
+      "add": "router",
+      "icon": "router",
+      "label": "Router"
+     },
+     {
+      "emit": "router",
+      "stuff": "waves",
+      "to": "phone"
+     }
+    ]
+   },
+   {
+    "say": "A fan pushes air at the chip to cool it.",
+    "do": [
+     {
+      "remove": "router"
+     },
+     {
+      "add": "fan",
+      "icon": "fan",
+      "label": "Fan"
+     },
+     {
+      "emit": "fan",
+      "stuff": "air",
+      "to": "phone"
+     },
+     {
+      "force": "phone",
+      "dir": "right",
+      "label": "airflow",
+      "at": 0.3
+     }
+    ]
+   },
+   {
+    "say": "This is the phone everyone carries.",
+    "do": [
+     {
+      "spin": "phone"
+     }
+    ]
+   }
+  ]
+ }
+}

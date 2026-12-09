@@ -1,8 +1,12 @@
 """
 Sound effects, synthesized in code (nothing downloaded): pop, whoosh, impact,
-ding, buzz. `cues` reads the reel's beats and times a sound to each visible
-event (something appearing, a big camera move, a slam or stamp...);
-`track` renders them into one quiet WAV that mix.py lays under the voice.
+ding, buzz, and for the action verbs (owner, 2026-12-08, growth plan step 3:
+"sound that sells the motion") swish, boing, thud, shatter, hiss, trickle,
+rumble, zap, shimmer, click, rise, fall. `cues` reads the reel's beats and
+times a sound to each visible event (something appearing, a big camera move,
+a slam or stamp, and each action at the moment it lands: a fall's thud on the
+floor, a break's shatter at the crack); `track` renders them into one quiet
+WAV that mix.py lays under the voice.
 
 Pure Python (the render container has no numpy), at 24 kHz mono.
 """
@@ -56,7 +60,7 @@ def _whoosh():
         t = i / n
         cutoff = 0.02 + 0.25 * math.sin(math.pi * t)          # opens then closes
         lp += cutoff * (rnd.uniform(-1, 1) - lp)
-        out.append(lp * math.sin(math.pi * t) ** 1.5 * 1.6)
+        out.append(lp * math.sin(math.pi * t) ** 1.5 * 1.45)        # peaks just under full scale
     return out
 
 
@@ -69,7 +73,7 @@ def _impact():
         phase += 2 * math.pi * f / RATE
         body = math.sin(phase) * (1 - i / n) ** 3
         crack = rnd.uniform(-1, 1) * max(0.0, 1 - i / (RATE * 0.035))
-        out.append(body * 0.9 + crack * 0.35)
+        out.append(body * 0.72 + crack * 0.28)                     # peaks just under full scale
     return out
 
 
@@ -88,7 +92,130 @@ def _buzz():
     return out
 
 
-SOUNDS = {"pop": _pop, "whoosh": _whoosh, "impact": _impact, "ding": _ding, "buzz": _buzz}
+def _sweep(f0: float, f1: float, seconds: float, level: float, shape: str = "sine", attack: float = 0.04):
+    n = int(RATE * seconds)
+    out, phase = [], 0.0
+    for i in range(n):
+        f = f0 + (f1 - f0) * (i / n)
+        phase += 2 * math.pi * f / RATE
+        v = math.sin(phase) if shape == "sine" else (2 * ((phase / (2 * math.pi)) % 1) - 1)
+        out.append(v * _env(i, n, attack) * level)
+    return out
+
+
+def _noise(seconds: float, level: float, seed: int, cutoff=lambda t: 0.2, shape=lambda t: math.sin(math.pi * t)):
+    rnd = random.Random(seed)
+    n = int(RATE * seconds)
+    out, lp = [], 0.0
+    for i in range(n):
+        t = i / n
+        lp += cutoff(t) * (rnd.uniform(-1, 1) - lp)
+        out.append(lp * shape(t) * level)
+    return out
+
+
+def _swish():                                   # a quick swipe: spins, flips, grabs
+    return _noise(0.22, 1.4, 11, cutoff=lambda t: 0.08 + 0.4 * t, shape=lambda t: math.sin(math.pi * t) ** 2)
+
+
+def _boing():                                   # a spring: jumps, squashes, wobbles
+    n = int(RATE * 0.38)
+    out, phase = [], 0.0
+    for i in range(n):
+        t = i / n
+        f = 220 + 160 * math.sin(2 * math.pi * 7 * t) * (1 - t) + 120 * t
+        phase += 2 * math.pi * f / RATE
+        out.append(math.sin(phase) * (1 - t) ** 1.5 * 0.34)
+    return out
+
+
+def _thud():                                    # something landing on the floor
+    rnd = random.Random(5)
+    n = int(RATE * 0.25)
+    out, phase = [], 0.0
+    for i in range(n):
+        f = 120 - 70 * (i / n)
+        phase += 2 * math.pi * f / RATE
+        out.append(math.sin(phase) * (1 - i / n) ** 4 * 0.75 + rnd.uniform(-1, 1) * max(0.0, 1 - i / (RATE * 0.02)) * 0.2)
+    return out
+
+
+def _shatter():                                 # glass-y pieces: a crack, then bright bits falling
+    rnd = random.Random(9)
+    n = int(RATE * 0.6)
+    out = [0.0] * n
+    for i in range(int(RATE * 0.03)):
+        out[i] += rnd.uniform(-1, 1) * (1 - i / (RATE * 0.03)) * 0.55
+    for k in range(14):
+        start, f = int(rnd.uniform(0.01, 0.45) * RATE), rnd.uniform(2400, 5200)
+        for i in range(int(RATE * 0.07)):
+            if start + i < n:
+                out[start + i] += math.sin(2 * math.pi * f * i / RATE) * math.exp(-i / (RATE * 0.012)) * 0.16
+    return out
+
+
+def _hiss():                                    # air or gas streaming (emit, absorb, rain)
+    return _noise(0.8, 0.55, 13, cutoff=lambda t: 0.35, shape=lambda t: math.sin(math.pi * t) ** 0.7)
+
+
+def _trickle():                                 # a liquid pouring
+    rnd = random.Random(17)
+    n = int(RATE * 0.7)
+    out, phase = [], 0.0
+    for i in range(n):
+        t = i / n
+        f = 500 + 260 * math.sin(2 * math.pi * 23 * t) + rnd.uniform(-60, 60)
+        phase += 2 * math.pi * f / RATE
+        out.append(math.sin(phase) * math.sin(math.pi * t) * (0.55 + 0.45 * math.sin(2 * math.pi * 31 * t)) * 0.16)
+    return out
+
+
+def _rumble():                                  # a launch: a low roar that builds
+    return _noise(1.1, 2.2, 19, cutoff=lambda t: 0.015 + 0.02 * t, shape=lambda t: min(1.0, t * 3) * (1 - t) ** 0.5)
+
+
+def _zap():                                     # electricity, a scan beam
+    return _sweep(1800, 260, 0.22, 0.2, "saw", 0.02)
+
+
+def _shimmer():                                 # something lighting up
+    n = int(RATE * 0.7)
+    return [sum(math.sin(2 * math.pi * f * i / RATE) * math.exp(-4 * max(0, i - d) / n) * (i >= d)
+                for f, d in ((1568, 0), (2093, int(RATE * 0.06)), (2637, int(RATE * 0.12)))) * 0.11 for i in range(n)]
+
+
+def _click():                                   # a lid or door
+    return _noise(0.05, 0.9, 23, cutoff=lambda t: 0.7, shape=lambda t: (1 - t) ** 3)
+
+
+def _rise():                                    # growing, filling up, floating
+    return _sweep(330, 720, 0.35, 0.22)
+
+
+def _fall():                                    # shrinking, draining
+    return _sweep(720, 300, 0.35, 0.22)
+
+
+SOUNDS = {"pop": _pop, "whoosh": _whoosh, "impact": _impact, "ding": _ding, "buzz": _buzz, "swish": _swish,
+          "boing": _boing, "thud": _thud, "shatter": _shatter, "hiss": _hiss, "trickle": _trickle, "rumble": _rumble,
+          "zap": _zap, "shimmer": _shimmer, "click": _click, "rise": _rise, "fall": _fall}
+
+# Each action verb's sound, and when in the motion it plays (0 = as it starts, 0.6 = 60% in: e.g. a fall lands).
+# The landing moments match render/src/reel/motion.tsx bodyMotion.
+VERB_SOUNDS = {
+    "hold": ("swish", 0.0), "give": ("swish", 0.2), "drop": ("thud", 0.6), "pour": ("trickle", 0.15),
+    "fill": ("rise", 0.0), "drain": ("fall", 0.0), "emit": ("hiss", 0.0), "absorb": ("hiss", 0.0), "rain": ("hiss", 0.0),
+    "grow": ("rise", 0.0), "shrink": ("fall", 0.0), "spin": ("swish", 0.0), "jump": ("boing", 0.0),
+    "wobble": ("boing", 0.0), "float": ("rise", 0.0), "fall": ("thud", 0.6), "flip": ("swish", 0.0),
+    "squash": ("boing", 0.0), "open": ("click", 0.0), "close": ("click", 0.8), "break": ("shatter", 0.25),
+    "glow": ("shimmer", 0.0), "hit": ("impact", 0.45), "push": ("whoosh", 0.4), "run": ("swish", 0.0),
+    "transform": ("whoosh", 0.25), "bubble": ("pop", 0.0), "fly": ("whoosh", 0.0), "orbit": ("whoosh", 0.0),
+    "launch": ("rumble", 0.1), "scan": ("zap", 0.0), "force": ("whoosh", 0.0),
+}
+# What streams out decides how an emit sounds.
+STUFF_SOUNDS = {"sparks": "zap", "zaps": "zap", "fire": "rumble", "bubbles": "pop", "drops": "trickle", "coins": "ding",
+                "cash": "swish", "notes": "shimmer", "stars": "shimmer", "hearts": "shimmer", "confetti": "pop"}
+MAX_ACTION_SOUNDS = 4          # per sentence: enough to sell the action, not a sound effects reel
 
 
 def cues(beats: list[dict], fps: int, outro_at: float | None = None) -> list[tuple[float, str]]:
@@ -130,6 +257,7 @@ def cues(beats: list[dict], fps: int, outro_at: float | None = None) -> list[tup
                     out.append(((f0 + CHECK_START + i * CHECK_STEP) / fps, "pop" if mark == "yes" else "buzz"))
         if st.get("bigtext"):
             out.append(((f0 + 4) / fps, "impact"))
+        out += _action_cues(st.get("motions", []), f0, b.get("frames", 90), fps)
         prev = st
     out.sort()
     kept, last = [], {}
@@ -138,6 +266,21 @@ def cues(beats: list[dict], fps: int, outro_at: float | None = None) -> list[tup
             kept.append((round(t, 3), kind))
             last[kind] = t
     return kept
+
+
+def _action_cues(motions: list[dict], f0: int, frames: int, fps: int) -> list[tuple[float, str]]:
+    """A sound for each action, at the moment it visibly happens (windowOf in render/src/reel/motion.tsx)."""
+    out = []
+    for m in motions[:MAX_ACTION_SOUNDS]:
+        sound, when = VERB_SOUNDS.get(m.get("type"), (None, 0.0))
+        if not sound:
+            continue
+        if m.get("type") in ("emit", "rain") and m.get("stuff") in STUFF_SOUNDS:
+            sound = STUFF_SOUNDS[m["stuff"]]
+        start = round(float(m.get("at", 0)) * frames)
+        end = max(start + 8, round((float(m.get("at", 0)) + float(m.get("dur", 0.5))) * frames))
+        out.append(((f0 + start + when * (end - start)) / fps, sound))
+    return out
 
 
 def track(events: list[tuple[float, str]], seconds: float) -> bytes:

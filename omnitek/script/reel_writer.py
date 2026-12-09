@@ -82,7 +82,7 @@ _BEATS_SCHEMA = {"type": "OBJECT", "properties": {
     "title": {"type": "STRING"},
     "beats": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
         "say": {"type": "STRING"}, "note": {"type": "STRING"}, "do_json": {"type": "STRING"},
-        "facts": {"type": "ARRAY", "items": {"type": "STRING"}}, "joke": {"type": "BOOLEAN"}},
+        "facts": {"type": "ARRAY", "items": {"type": "STRING"}}, "joke": {"type": "BOOLEAN"}, "key": {"type": "STRING"}},
         "required": ["say", "note", "do_json", "facts", "joke"]}},
     "notes": {"type": "ARRAY", "items": {"type": "STRING"}},
     "hooks": {"type": "ARRAY", "items": {"type": "STRING"}},
@@ -110,13 +110,14 @@ def _parse(reply: dict) -> list[dict]:
         if isinstance(do, dict):
             do = [do]
         out.append({"say": say, "note": str(b.get("note", "")).strip(), "do": [a for a in do if isinstance(a, dict)],
-                    "facts": [str(f) for f in b.get("facts", []) or []], "joke": bool(b.get("joke"))})
+                    "facts": [str(f) for f in b.get("facts", []) or []], "joke": bool(b.get("joke")),
+                    "key": " ".join(str(b.get("key") or "").split()[:1])})
     return out
 
 
 def _as_json(beats: list[dict]) -> str:
     return json.dumps([{"say": b["say"], "note": b["note"], "do_json": json.dumps(b["do"]), "facts": b["facts"],
-                        "joke": b.get("joke", False)} for b in beats], ensure_ascii=False, indent=1)
+                        "joke": b.get("joke", False), "key": b.get("key", "")} for b in beats], ensure_ascii=False, indent=1)
 
 
 def _plain_words(text: str) -> list[str]:
@@ -391,8 +392,9 @@ _JUDGE_SCHEMA = {"type": "OBJECT", "properties": {
     "hook": {"type": "OBJECT", "properties": {"pick": {"type": "INTEGER"}, "words": {"type": "STRING"},
                                               "why": {"type": "STRING"}}, "required": ["pick", "words", "why"]},
     "loop": {"type": "OBJECT", "properties": {"ok": {"type": "BOOLEAN"}, "last": {"type": "STRING"},
-                                              "last_is_joke": {"type": "BOOLEAN"}}, "required": ["ok", "last", "last_is_joke"]}},
-    "required": ["items", "thumb", "hook", "loop"]}
+                                              "last_is_joke": {"type": "BOOLEAN"}}, "required": ["ok", "last", "last_is_joke"]},
+    "music": {"type": "STRING"}},
+    "required": ["items", "thumb", "hook", "loop", "music"]}
 
 
 class Judged(list):
@@ -401,6 +403,7 @@ class Judged(list):
     ok = False
     thumb = None
     hook_words = ""
+    music = ""
 
 
 def judge_jokes(beats: list[dict], chat_json, history: list | None = None, title: str = "",
@@ -446,6 +449,8 @@ continuous thought (e.g. last "...and that's exactly why" -> first "this satelli
 it already? If not, "last": the last line rewritten to lead straight back into line 1, same meaning and facts, no
 new numbers, at most {BEAT_WORDS} words; "last_is_joke" if it's still a joke. If it does, "last" "".
 
+MUSIC ("music"): the background music's mood for this Short, one of: curious, playful, upbeat, tense, calm.
+
 ALREADY USED: {"; ".join(used) or "(nothing yet)"}
 
 LINES:
@@ -456,7 +461,8 @@ OPTIONS for line 1:
 
 Return ONLY JSON: {{"items": [{{"n": 1, "trying": true, "score": 6, "why": "...", "better": "...",
 "better_is_joke": false}}], "thumb": {{"text": "...", "highlight": "...", "icon": "...", "mood": "..."}},
-"hook": {{"pick": 0, "words": "...", "why": "..."}}, "loop": {{"ok": true, "last": "", "last_is_joke": false}}}}""",
+"hook": {{"pick": 0, "words": "...", "why": "..."}}, "loop": {{"ok": true, "last": "", "last_is_joke": false}},
+"music": "curious"}}""",
                           temperature=0.4, schema=_JUDGE_SCHEMA)
     except Exception:
         return out
@@ -465,6 +471,7 @@ Return ONLY JSON: {{"items": [{{"n": 1, "trying": true, "score": 6, "why": "..."
         return out
     out.ok = True
     out.thumb = (reply or {}).get("thumb")
+    out.music = str((reply or {}).get("music") or "").strip().lower()
     for item in items:
         try:
             i = int(item["n"]) - 1
@@ -570,6 +577,8 @@ SHORT RULES:
   stake for the viewer; a surprising contrast or image), each under {HOOK_WORDS} words, none naming the solution.
   Beat 1 uses your best one, and its "do_json" includes a "bigtext" of the 1-3 most striking words.
 - PACE: something new on screen at least every 2 seconds. A long sentence spreads 2-4 actions through it with "at".
+- "key": the ONE word of each sentence that carries its meaning (a number, the surprising word, the subject), as
+  it's spelled in "say": the captions show it bigger and in gold.
 - "joke": true only on beats a viewer would actually smile at (a punchline, roast or pun), not on plain explaining.
 - Facts ONLY from the fact sheet, numbers exactly as written there, in the words AND on screen (labels, values,
   bars, big words); list each beat's fact ids in "facts". No made-up prices or stats for jokes either.
@@ -616,7 +625,7 @@ EXAMPLE BEATS (from another Short, for format and level of staging):
 {facts}
 
 Return ONLY JSON: {{"title": "...", "hooks": ["...", "...", "..."], "beats": [{{"say", "note", "do_json", "facts",
-"joke"}}], "notes": []}}"""
+"joke", "key"}}], "notes": []}}"""
 
     first = chat_json(write_prompt, temperature=0.85, schema=_BEATS_SCHEMA)
     beats = _parse(first)
@@ -725,6 +734,7 @@ Return ONLY JSON: {{"title": "{title}", "beats": [...], "notes": []}}""", temper
                   else thumbs.pick({"title": title, "beats": beats}, own)),
         "comedy": list(judged),
         "directed": directed,
+        "music": judged.music,
         "est_seconds": round(words / WORDS_PER_SECOND),
         "description": description(sheet), "sources": sheet["sources"],
     }
@@ -734,7 +744,7 @@ def as_reel_script(short: dict) -> dict:
     """The Short in the shape render_episode plays (reel=True), like the demo in modal_app.reel_demo."""
     return {"title": short["title"], "reel": True,
             "scenes": [{"id": f"B{i + 1}", "narration": b["say"], "note": b["note"], "do": b["do"], "beat": "",
-                        "joke": bool(b.get("joke"))} for i, b in enumerate(short["beats"])]}
+                        "joke": bool(b.get("joke")), "key": b.get("key", "")} for i, b in enumerate(short["beats"])]}
 
 
 def as_readable(short: dict) -> str:

@@ -405,6 +405,12 @@ class Stage:
         if aid not in self.actors:
             self.notes.append(f"{verb} needs a thing on stage: {action}")
             return
+        if verb in ("spin", "flip") and not motions.says_turning(self.say):
+            # Pointing something out isn't a 360 (owner, 2026-12-09: "simply highlighting it would be enough"):
+            # a spin or flip the sentence doesn't talk about becomes a highlight.
+            beat.setdefault("highlight", []).append(aid)
+            self.notes.append(f"{verb} on {aid} became a highlight (the sentence doesn't say it turns)")
+            return
         for key in ("by", "to", "into", "from", "on", "around"):
             if key in m and m[key] not in self.actors and not (key == "by" and verb in ("grow", "shrink")) \
                     and not (key == "into" and verb == "transform"):          # transform names an object, not an actor
@@ -442,6 +448,12 @@ class Stage:
             a["open"] = verb == "open"
         elif verb in ("break", "launch"):
             self.dropping.add(aid)                           # gone from the next sentence on
+        if verb == "fall":                                   # it drops from where it is and stays down (no snap up)
+            if a.get("sunk"):
+                m["again"] = True                            # already down: a small bump where it lies
+            a["sunk"] = True
+        elif verb in ("float", "fly", "launch", "jump") and a.get("sunk"):
+            a["sunk"] = False                                # lifted back up (smoothly, between the sentences)
         elif verb == "transform" and m.get("into"):
             a["icon"] = _thing(m["into"])
         elif verb == "run" and m.get("to"):
@@ -648,7 +660,7 @@ class Stage:
                     "icon": a["icon"], "label": a["label"], "n": a.get("n", 1), "z": self._depth(aid),
                     "hl": aid in beat["highlight"]}
             for key in ("count", "value", "values", "labels", "role", "mood", "pose", "words", "lanes", "size", "tone", "prop",
-                        "costume", "held_by", "fill", "fill_color", "open"):
+                        "costume", "held_by", "fill", "fill_color", "open", "sunk"):
                 if key in a:
                     item[key] = a[key]
             if a.get("enter") and a.get("enter_beat") == self.beat_no:

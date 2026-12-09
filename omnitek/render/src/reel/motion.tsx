@@ -2,6 +2,7 @@ import React from 'react';
 import {Theme} from '../theme';
 import {Icon} from '../motion/icons';
 import {Thing} from './heroes';
+import {Flow, kindOf, seedOf} from './flow';
 
 // The action grammar's verbs, animated (video/motions.py writes them; owner, 2026-12-07: every sentence acted out,
 // "actual interactivity and animated actions"). Each motion plays inside its window of the sentence ("at" and
@@ -12,12 +13,40 @@ import {Thing} from './heroes';
 
 export type Motion = {type: string; id: string; by?: string; to?: string; into?: string; stuff?: string; color?: string;
                       text?: string; turns?: number; times?: number; around?: string; dir?: string; side?: string; level?: number;
-                      at: number; dur: number};
+                      label?: string; ease?: string; again?: boolean; at: number; dur: number};
 type Box = {x: number; y: number; w: number; h: number; kind: string; icon: string; color: string; facing?: number};
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+// How each motion moves (owner, 2026-12-08: "interpolations should match what it's saying: bouncy where needed,
+// other kinds where needed, not the same everywhere"). A motion's "ease" (video/motions.py EASES) picks one; unset,
+// its verb's natural one (VERB_EASE).
+const bounceOut = (p: number) => {
+  const n = 7.5625, d = 2.75;
+  if (p < 1 / d) return n * p * p;
+  if (p < 2 / d) { const q = p - 1.5 / d; return n * q * q + 0.75; }
+  if (p < 2.5 / d) { const q = p - 2.25 / d; return n * q * q + 0.9375; }
+  const q = p - 2.625 / d; return n * q * q + 0.984375;
+};
+export const EASES: Record<string, (p: number) => number> = {
+  smooth: ease,
+  slow: (p) => 0.5 - 0.5 * Math.cos(Math.PI * clamp01(p)),
+  snap: (p) => 1 - Math.pow(1 - clamp01(p), 5),
+  accelerate: (p) => clamp01(p) * clamp01(p),
+  decelerate: (p) => 1 - Math.pow(1 - clamp01(p), 3),
+  linear: (p) => clamp01(p),
+  bounce: (p) => bounceOut(clamp01(p)),
+  elastic: (p) => { const q = clamp01(p); return q === 0 || q === 1 ? q : Math.pow(2, -10 * q) * Math.sin((q * 10 - 0.75) * (2 * Math.PI) / 3) + 1; },
+};
+const VERB_EASE: Record<string, string> = {spin: 'smooth', float: 'slow', fly: 'decelerate', orbit: 'linear', open: 'decelerate',
+  close: 'snap', push: 'decelerate', launch: 'accelerate', force: 'decelerate', scan: 'linear'};
+const easeOf = (m: Motion) => EASES[m.ease || ''] || EASES[VERB_EASE[m.type] || 'smooth'];
+const unit = (dir?: string): [number, number] => (dir === 'left' ? [-1, 0] : dir === 'up' ? [0, -1] : dir === 'down' ? [0, 1] : [1, 0]);
+
+// How far a fallen thing sits below its place (Reel.tsx liveActors keeps it there in later sentences).
+export const sinkOf = (h: number) => Math.min(140, h * 0.25);
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 export const windowOf = (m: Motion, frames: number) => {
@@ -69,7 +98,7 @@ export const bodyMotion = (motions: Motion[], id: string, local: number, frames:
     }
     if (m.id === id && on) {
       switch (m.type) {
-        case 'spin': out.rot += (m.turns || 1) * 360 * ease(p); break;
+        case 'spin': out.rot += (m.turns || 1) * 360 * easeOf(m)(p); break;
         case 'jump': {
           const k = (m.times || 1) * Math.PI * p;
           out.dy -= Math.abs(Math.sin(k)) * 130 * (1 - p * 0.3);
@@ -78,12 +107,7 @@ export const bodyMotion = (motions: Motion[], id: string, local: number, frames:
           break;
         }
         case 'wobble': out.sx *= 1 + 0.14 * Math.sin(p * Math.PI * 7) * (1 - p); out.sy *= 1 - 0.14 * Math.sin(p * Math.PI * 7) * (1 - p); break;
-        case 'float': out.dy -= 150 * ease(Math.min(1, p * 2.5)) - Math.sin(local / 7) * 10 * Math.min(1, p * 3); break;
-        case 'fall': {
-          const b = p < 0.6 ? Math.pow(p / 0.6, 2) : 1 - Math.sin(((p - 0.6) / 0.4) * Math.PI) * 0.18;
-          out.dy -= (1 - b) * 320;
-          break;
-        }
+        case 'float': out.dy -= 150 * easeOf(m)(Math.min(1, p * 2.5)) - Math.sin(local / 7) * 10 * Math.min(1, p * 3); break;
         case 'flip': out.sx *= Math.cos(p * Math.PI * 2); break;
         case 'squash': out.sy *= 1 - 0.45 * wave; out.sx *= 1 + 0.35 * wave; break;
         case 'grow': case 'shrink': { const pop = 0.16 * wave; out.sx *= 1 + pop; out.sy *= 1 + pop; break; }
@@ -97,8 +121,8 @@ export const bodyMotion = (motions: Motion[], id: string, local: number, frames:
         }
         case 'emit': out.sx *= 1 + 0.06 * Math.sin(local * 1.7) * (1 - p); out.sy *= 1 - 0.06 * Math.sin(local * 1.7) * (1 - p); break;
         case 'glow': out.glow = m.color || '#ffd166'; break;
-        case 'open': out.open = ease(p); if (me && me.kind !== 'character') { out.rot -= 6 * wave; } break;
-        case 'close': out.open = 1 - ease(p); break;
+        case 'open': out.open = easeOf(m)(p); if (me && me.kind !== 'character') { out.rot -= 6 * wave; } break;
+        case 'close': out.open = 1 - easeOf(m)(p); break;
         case 'break':
           if (p < 0.25) { out.dx += Math.sin(local * 3.3) * 10 * (p / 0.25); out.rot += Math.sin(local * 2.1) * 4; }
           else out.hidden = true;
@@ -111,13 +135,43 @@ export const bodyMotion = (motions: Motion[], id: string, local: number, frames:
             const k = p > 0.45 ? Math.exp(-(p - 0.45) * 8) * Math.cos((p - 0.45) * 30) : 0;
             out.dx += dir * 70 * k; out.rot += dir * 14 * k;
           } else {
-            const k = p > 0.4 ? ease((p - 0.4) / 0.6) : 0;
+            const k = p > 0.4 ? easeOf(m)((p - 0.4) / 0.6) : 0;
             out.dx += dir * 260 * k; out.rot += dir * 10 * Math.sin(Math.PI * k);
             out.turn += dir * 260 * k * 1.4;                 // pushed along: its wheels roll as far as it slides
           }
           break;
         }
+        case 'force': {                                   // it gives a little in the force's direction, then holds
+          const [ux, uy] = unit(m.dir);
+          const k = easeOf(m)(Math.min(1, p * 1.6)) * (p > 0.85 ? (1 - p) / 0.15 : 1);
+          out.dx += ux * 26 * k; out.dy += uy * 26 * k; out.rot += ux * 4 * k;
+          break;
+        }
         default: break;
+      }
+    }
+    if (m.type === 'fall' && m.id === id && me) {
+      // Pulled down from where it is (owner, 2026-12-08: it used to snap up first, then drop): it falls the way
+      // gravity pulls, squashes as it lands, bounces a little and STAYS down (Reel.tsx keeps a fallen thing low).
+      // Before its moment it waits in place; a thing already down only gives a small bump.
+      if (m.again) {
+        if (on) out.dy -= 46 * Math.sin(Math.PI * p) * (1 - p);
+      } else {
+        const sink = sinkOf(me.h);
+        const custom = m.ease && m.ease !== 'bounce' ? EASES[m.ease] : null;
+        let d = 0, hit = 0;
+        if (custom) d = custom(p);
+        else {
+          const land = 0.62;
+          if (p < land) d = Math.pow(p / land, 2);
+          else {
+            const q = (p - land) / (1 - land);
+            d = 1 - Math.abs(Math.sin(q * Math.PI * 2)) * 0.12 * (1 - q);
+            hit = Math.max(0, 1 - q * 4);
+          }
+        }
+        out.dy -= sink * (1 - d);
+        out.sy *= 1 - 0.14 * hit; out.sx *= 1 + 0.1 * hit;
       }
     }
     if (m.by === id && on && (m.type === 'hit' || m.type === 'push')) {       // the one doing it lunges in
@@ -130,21 +184,21 @@ export const bodyMotion = (motions: Motion[], id: string, local: number, frames:
     if (m.type === 'run' && m.id === id && on && p < 1) out.pose = 'walk';
     if (m.id === id && on && me) {
       if (m.type === 'fly') {                              // a cartoon flight: leans in, surges forward, bobs
-        const [ux, uy] = m.dir === 'left' ? [-1, 0] : m.dir === 'up' ? [0, -1] : m.dir === 'down' ? [0, 1] : [1, 0];
-        const k = ease(Math.min(1, p * 1.5));
+        const [ux, uy] = unit(m.dir);
+        const k = easeOf(m)(Math.min(1, p * 1.5));
         out.dx += ux * 70 * k; out.dy += uy * 70 * k + Math.sin(local / 5) * 8;
         out.rot += ux * 10 * k;
       } else if (m.type === 'orbit' && m.around && live[m.around]) {
         const c = middle(live[m.around]);
         const rx = Math.max(live[m.around].w * 0.75, 240), ry = rx * 0.32;
-        const a = (m.turns || 1) * Math.PI * 2 * ease(p) - Math.PI / 2;
+        const a = (m.turns || 1) * Math.PI * 2 * easeOf(m)(p) - Math.PI / 2;
         const here = middle(me);
         const k = Math.min(1, p * 6) * (p > 0.92 ? (1 - p) / 0.08 : 1);         // eases onto the orbit and back off
         out.dx += (c.x + Math.cos(a) * rx - here.x) * k;
         out.dy += (c.y + Math.sin(a) * ry - here.y) * k;
         out.sx *= 1 - 0.25 * Math.max(0, -Math.sin(a)) * k; out.sy *= 1 - 0.25 * Math.max(0, -Math.sin(a)) * k;   // farther = smaller
       } else if (m.type === 'launch') {
-        const k = p < 0.15 ? 0 : Math.pow((p - 0.15) / 0.85, 2);
+        const k = p < 0.15 ? 0 : easeOf(m)((p - 0.15) / 0.85);
         out.dy -= 1500 * k; out.dx += Math.sin(local * 2.3) * 6 * (p < 0.15 ? p / 0.15 : 1 - k);
       }
     }
@@ -197,21 +251,24 @@ const Particle: React.FC<{x: number; y: number; stuff: string; color?: string; s
     </div>
   );
 
-// A stream of particles along an arc from a to b (pouring, emitting towards something).
-const Stream: React.FC<{a: {x: number; y: number}; b: {x: number; y: number}; m: Motion; local: number; frames: number; from: number; to: number}> =
-  ({a, b, m, local, frames, from, to}) => {
-  const p = progress(m, local, frames);
-  if (p <= from || p >= to) return null;
-  const n = 18;
-  const flow = (p - from) / (to - from);
-  const lift = Math.max(60, Math.abs(b.x - a.x) * 0.25);
-  return <>{Array.from({length: n}).map((_, i) => {
-    const q = ((local / 18 + i / n) % 1);
-    if (q > flow * 1.4 + 0.05) return null;
-    const x = lerp(a.x, b.x, q), y = lerp(a.y, b.y, q) - Math.sin(Math.PI * q) * lift * (m.type === 'pour' ? 0.2 : 1);
-    return <Particle key={i} x={x + Math.sin(i * 7.1) * 6} y={y} stuff={m.stuff || 'drops'} color={m.color} size={34} seed={i} age={q * 20}
-                     opacity={Math.min(1, (1 - p) * 8) * (q < 0.08 ? q / 0.08 : 1)} rot={m.stuff === 'drops' ? 0 : local * 6 + i * 40} />;
-  })}</>;
+// Where a flow leaves or enters a thing: its edge, on the side facing the other end.
+const edge = (b: Box, toward: {x: number; y: number}) => {
+  const c = middle(b);
+  const d = Math.max(1, Math.hypot(toward.x - c.x, toward.y - c.y));
+  const r = Math.min(b.w, b.h - 70) * 0.42;
+  return {x: c.x + ((toward.x - c.x) / d) * r, y: c.y + ((toward.y - c.y) / d) * r};
+};
+
+// Something flowing (render/src/reel/flow.tsx): a few items, the way its stuff moves, from a to b.
+const MotionFlow: React.FC<{m: Motion; a: {x: number; y: number}; b: {x: number; y: number}; local: number; frames: number; seed: string;
+                            guide?: boolean; converge?: boolean; pour?: boolean; from?: number; to?: number}> =
+  ({m, a, b, local, frames, seed, guide, converge, pour, from = 0, to = 1}) => {
+  const {start, end} = windowOf(m, frames);
+  const stuff = m.stuff || (pour ? 'drops' : 'sparks');
+  return <Flow a={a} b={b} stuff={stuff} kind={kindOf(stuff, pour)} color={m.color} local={local}
+               start={start + (end - start) * from} end={start + (end - start) * to} guide={guide} converge={converge}
+               seed={seedOf(`${seed}|${m.type}|${m.id}|${m.to || m.into || m.dir || m.side || ''}|${stuff}|${m.at}`)}
+               item={(k, size, age) => <Glyph stuff={stuff} color={m.color} size={size * 0.85} seed={k} age={age} />} />;
 };
 
 // A burst outward and upward from a point.
@@ -219,15 +276,17 @@ const Spray: React.FC<{at: {x: number; y: number}; m: Motion; local: number; fra
   const p = progress(m, local, frames);
   if (p <= 0 || p >= 1) return null;
   const seed = hash(m.id + m.type);
-  return <>{Array.from({length: 18}).map((_, i) => {
-    const born = (i / 18) * 0.6;
+  const n = 7 + (seed % 5);                                  // a few, not a fountain
+  return <>{Array.from({length: n}).map((_, i) => {
+    const born = (i / n) * 0.6;
     const age = (p - born) / 0.4;
     if (age <= 0 || age >= 1) return null;
     const ang = -Math.PI / 2 + (((seed >> (i % 16)) % 100) / 100 - 0.5) * 2.4;
     const speed = 160 + ((seed * (i + 3)) % 140);
     const fall = m.stuff === 'smoke' || m.stuff === 'bubbles' || m.stuff === 'hearts' || m.stuff === 'notes' ? -60 : 260;
     const x = at.x + Math.cos(ang) * speed * age, y = at.y + Math.sin(ang) * speed * age + fall * age * age;
-    return <Particle key={i} x={x} y={y} stuff={m.stuff || 'sparks'} color={m.color} size={38} seed={i} age={age * 20} opacity={1 - age} rot={age * 200 + i * 30} />;
+    return <Particle key={i} x={x} y={y} stuff={m.stuff || 'sparks'} color={m.color} size={30 + (seed >> i) % 12} seed={i} age={age * 20}
+                     opacity={1 - age} rot={age * ((seed >> (i + 3)) % 2 ? 200 : -160) + i * 30} />;
   })}</>;
 };
 
@@ -235,8 +294,8 @@ const Rain: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, 
   const p = progress(m, local, frames);
   if (p <= 0 || p >= 1) return null;
   const w = Math.max(b.w, 300);
-  return <>{Array.from({length: 22}).map((_, i) => {
-    const q = (local / 26 + i / 22) % 1;
+  return <>{Array.from({length: 12}).map((_, i) => {
+    const q = (local / 26 + i / 12) % 1;
     return <Particle key={i} x={b.x - w / 2 + ((i * 97) % 100) / 100 * w} y={b.y - b.h / 2 - 380 + q * (b.h * 0.5 + 380)} stuff={m.stuff || 'drops'}
                      color={m.color} size={36} seed={i} age={q * 10} opacity={Math.min(1, (1 - p) * 6, p * 6)} rot={i * 23 + local * 4} />;
   })}</>;
@@ -293,6 +352,45 @@ const Bubble: React.FC<{b: Box; m: Motion; local: number; frames: number; t: The
   );
 };
 
+// A force acting on a thing (owner, 2026-12-08: "a directional arrow where motion is depicted"): a bold arrow out of
+// the thing in the force's direction, with its name on it, growing in, pulsing while it acts, then fading.
+const ForceArrow: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, m, local, frames}) => {
+  const {start, end} = windowOf(m, frames);
+  if (local < start || local > end + 12) return null;
+  const [ux, uy] = unit(m.dir);
+  const c = middle(b);
+  const r = Math.min(b.w, b.h - 70) * 0.42 + 24;
+  const grow = EASES.decelerate(Math.min(1, (local - start) / 12));
+  const fade = local > end ? 1 - (local - end) / 12 : 1;
+  const len = 160 * grow * (1 + 0.05 * Math.sin(local / 3));
+  // Never below the thing: that's where its name tag and the captions are. A downward force presses onto it from
+  // above (its head touching the thing); the others start at its side and point away.
+  const down = uy > 0;
+  const x0 = down ? c.x : c.x + ux * r, y0 = down ? c.y - r - 30 - len : c.y + uy * r;
+  const x1 = x0 + ux * len, y1 = y0 + uy * len;
+  const color = m.color || '#ff9f43';
+  const head = 26, px = -uy, py = ux;                       // the arrowhead's half-width runs across the arrow
+  const box = 360;
+  const sx = (x: number) => x - c.x + box, sy = (y: number) => y - c.y + box;
+  const tip = [x1 + ux * 10, y1 + uy * 10], back = [x1 - ux * head, y1 - uy * head];
+  const label = (m.label || '').toUpperCase();
+  return (
+    <div style={{position: 'absolute', left: c.x - box, top: c.y - box, width: box * 2, height: box * 2, opacity: fade, pointerEvents: 'none'}}>
+      <svg width={box * 2} height={box * 2} style={{position: 'absolute', overflow: 'visible'}}>
+        <line x1={sx(x0)} y1={sy(y0)} x2={sx(back[0])} y2={sy(back[1])} stroke="#05070d" strokeWidth={20} strokeLinecap="round" />
+        <line x1={sx(x0)} y1={sy(y0)} x2={sx(back[0])} y2={sy(back[1])} stroke={color} strokeWidth={12} strokeLinecap="round" />
+        <polygon points={`${sx(tip[0])},${sy(tip[1])} ${sx(back[0] + px * head)},${sy(back[1] + py * head)} ${sx(back[0] - px * head)},${sy(back[1] - py * head)}`}
+                 fill={color} stroke="#05070d" strokeWidth={4} strokeLinejoin="round" />
+      </svg>
+      {label && grow > 0.6 ? (
+        <div style={{position: 'absolute', left: sx((x0 + x1) / 2) + px * 34, top: sy((y0 + y1) / 2) + py * 34, transform: 'translate(-50%, -50%)',
+                     background: 'rgba(5,7,13,0.72)', color, fontWeight: 900, fontSize: 19, letterSpacing: 1, padding: '2px 8px',
+                     borderRadius: 8, whiteSpace: 'nowrap'}}>{label}</div>
+      ) : null}
+    </div>
+  );
+};
+
 // Light rays from something opening (things without a drawn lid).
 const Rays: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, m, local, frames}) => {
   const p = progress(m, local, frames);
@@ -304,8 +402,8 @@ const Rays: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, 
                       filter: 'blur(2px)'}} />;
 };
 
-export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>; local: number; frames: number; t: Theme}> =
-  ({motions, live, local, frames, t}) => (
+export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>; local: number; frames: number; t: Theme; seed?: string}> =
+  ({motions, live, local, frames, t, seed = ''}) => (
   <>{motions.map((m, i) => {
     const b = live[m.id];
     if (!b) return null;
@@ -317,18 +415,17 @@ export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>
         const dir = target ? Math.sign(target.x - b.x) || 1 : 1;
         const from = {x: spout.x + dir * Math.min(b.w, b.h) * 0.3, y: spout.y + 30};
         const to = target ? top(target) : {x: from.x + dir * 120, y: from.y + 260};
-        return <Stream key={i} a={from} b={{x: to.x, y: to.y + 30}} m={m} local={local} frames={frames} from={0.2} to={0.92} />;
+        return <MotionFlow key={i} m={m} a={from} b={{x: to.x, y: to.y + 30}} local={local} frames={frames} seed={seed} pour from={0.2} to={0.92} />;
       }
       case 'emit': {
         const target = m.to ? live[m.to] : null;
-        if (target) return <Stream key={i} a={middle(b)} b={middle(target)} m={m} local={local} frames={frames} from={0} to={1} />;
+        if (target) return <MotionFlow key={i} m={m} a={edge(b, middle(target))} b={edge(target, middle(b))} local={local} frames={frames} seed={seed} />;
         if (m.dir) {                                       // a jet out of one side (thrust out of an engine's back)
-          const [ux, uy] = m.dir === 'left' ? [-1, 0] : m.dir === 'up' ? [0, -1] : m.dir === 'down' ? [0, 1] : [1, 0];
+          const [ux, uy] = unit(m.dir);
           const c = middle(b);
           const r = Math.min(b.w, b.h) * 0.42;
           const a = {x: c.x + ux * r, y: c.y + uy * r};
-          return <Stream key={i} a={a} b={{x: a.x + ux * 560, y: a.y + uy * 560}} m={{...m, type: 'pour'}} local={local}
-                         frames={frames} from={0} to={1} />;
+          return <MotionFlow key={i} m={m} a={a} b={{x: a.x + ux * 300, y: a.y + uy * 300}} local={local} frames={frames} seed={seed} guide={false} />;
         }
         return <Spray key={i} at={top(b)} m={m} local={local} frames={frames} />;
       }
@@ -338,10 +435,11 @@ export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>
         const c = middle(b);
         const r = Math.min(b.w, b.h) * 0.38;
         const mouth = {x: c.x + ux * r, y: c.y + uy * r};
-        return <Stream key={i} a={{x: mouth.x + ux * 620, y: mouth.y + uy * 620}} b={mouth} m={{...m, type: 'pour'}} local={local}
-                       frames={frames} from={0} to={1} />;
+        return <MotionFlow key={i} m={m} a={{x: mouth.x + ux * 380, y: mouth.y + uy * 380}} b={mouth} local={local} frames={frames}
+                           seed={seed} guide={false} converge />;
       }
       case 'hit': return <ImpactStars key={i} at={middle(b)} age={local - (start + (end - start) * 0.45)} />;
+      case 'force': return <ForceArrow key={i} b={b} m={m} local={local} frames={frames} />;
       case 'transform': return <Poof key={i} at={middle(b)} age={local - (start + (end - start) * 0.3)} />;
       case 'break': return <Shards key={i} b={b} m={m} local={local} frames={frames} />;
       case 'bubble': return <Bubble key={i} b={b} m={m} local={local} frames={frames} t={t} />;
@@ -357,7 +455,7 @@ export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>
           const x = c.x - ux * (120 + q * 380) + uy * off, y = c.y - uy * (120 + q * 380) + ux * off;
           return <div key={k} style={{position: 'absolute', left: x, top: y, width: ux ? 110 : 6, height: ux ? 6 : 110, borderRadius: 3,
                                       background: '#ffffff', opacity: 0.5 * (1 - q), transform: 'translate(-50%, -50%)'}} />;
-        })}{m.stuff ? <Stream a={c} b={{x: c.x - ux * 520, y: c.y - uy * 520}} m={m} local={local} frames={frames} from={0} to={1} /> : null}
+        })}{m.stuff ? <MotionFlow m={m} a={c} b={{x: c.x - ux * 320, y: c.y - uy * 320}} local={local} frames={frames} seed={seed} guide={false} /> : null}
         </React.Fragment>;
       }
       case 'launch': {

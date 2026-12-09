@@ -62,7 +62,7 @@ class Timeline(unittest.TestCase):
                                  words={"B1": [["Hello", 0.0, 0.4], ["there.", 0.4, 0.9]], "B2": [["Bye", 0.1, 0.3]]})
         self.assertEqual(built["view"]["screen"], (1080, 1920))
         b2 = next(s for s in tl["scenes"] if s["id"] == "B2")
-        self.assertEqual(built["captions"][0], {"w": "Hello", "s": 0.3, "e": 0.7})
+        self.assertEqual(built["captions"][0], {"w": "Hello", "s": 0.3, "e": 0.7, "k": 1})   # its sentence's key word
         self.assertAlmostEqual(built["captions"][2]["s"], b2["audio_start"] + 0.1, places=3)
         self.assertEqual(props.build_reel(reel, tl, {})["captions"], [])         # widescreen without words: none
 

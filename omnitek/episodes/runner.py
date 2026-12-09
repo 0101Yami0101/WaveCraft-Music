@@ -170,6 +170,7 @@ def produce_video(key: str, make_video, now: float | None = None, notify=None) -
         hours = settings.get("video_approve_hours")
         ep = episode(key)
         ep.update(status="video_ready", video=video.get("path"), video_seconds=video.get("seconds"), video_at=now,
+                  music=video.get("music"),
                   video_deadline=now + hours * 3600, error="", attempts=0, thumb=thumb, video_note=video.get("note", ""))
         _save(ep)
         if hours == 0:

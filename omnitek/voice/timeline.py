@@ -14,7 +14,10 @@ TAIL = 1.5                  # after the last word, for the ending to land
 REEL_LEAD_IN = 0.3          # a reel opens straight on the hook (no logo first)
 REEL_TAIL = 0.6             # a reel goes almost straight from the last word to the logo card...
 OUTRO = 2.5                 # ...which closes the video: the very last frame is the logo
-SHORT_OUTRO = 1.0           # a Short ends on a quick logo flash instead (every second of end card loses viewers)
+SHORT_OUTRO = 0.0           # no end card on a Short: its last line loops straight back into its first (owner,
+                            # 2026-12-09: "we don't need the logo at the end, it makes it not loop"); the corner mark stays
+SHORT_TAIL = 0.35           # ...and only a breath after the last word before the replay starts
+OLD_SHORT_OUTRO = 1.0       # what Shorts had before 2026-12-09 (the fix tool rebuilds their timing with it)
 
 
 def build(script: dict, durations: dict[str, float], lead_in: float = LEAD_IN, gap: float = SCENE_GAP,

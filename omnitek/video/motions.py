@@ -29,12 +29,13 @@ VERBS = {
     "rain": ("`stuff` rains down onto the thing", ("stuff", "color"), 0.6),
     "grow": ("the thing grows (by: 1.2-3) and stays big", ("by",), 0.3),
     "shrink": ("the thing shrinks (by: 0.3-0.9) and stays small", ("by",), 0.3),
-    "spin": ("spins round (turns: 1-5)", ("turns",), 0.35),
+    "spin": ("spins round (turns: 1-5): ONLY when the sentence says it spins, rotates or turns around; to point a "
+             "thing out use highlight", ("turns",), 0.35),
     "jump": ("jumps (times: 1-4)", ("times",), 0.4),
     "wobble": ("wobbles like jelly", (), 0.4),
     "float": ("lifts off and hovers", (), 0.6),
     "fall": ("drops and bounces on the floor", (), 0.35),
-    "flip": ("flips over", (), 0.3),
+    "flip": ("flips over: ONLY when the sentence says it flips or turns over", (), 0.3),
     "squash": ("squashes flat and springs back", (), 0.3),
     "open": ("opens up (its lid/door/screen) and stays open", (), 0.3),
     "close": ("closes again", (), 0.3),
@@ -50,7 +51,13 @@ VERBS = {
     "orbit": ("the thing circles round `around` (turns: 1-3), like a moon or a satellite", ("around", "turns"), 0.7),
     "launch": ("the thing blasts off upwards on a flame trail and leaves", ("stuff", "color"), 0.5),
     "scan": ("a beam of light sweeps over the thing, top to bottom", ("color",), 0.5),
+    "force": ("a bold labelled arrow shows a force acting on the thing (dir: left|right|up|down; label: 1-2 words, e.g. "
+              "drag, thrust, gravity, pressure, wind); the thing gives a little that way", ("dir", "label", "color"), 0.7),
 }
+# How a motion moves (owner, 2026-12-08: "interpolations should match what it's saying: bouncy where needed, other
+# kinds where needed, not the same everywhere"). Unset, each verb has its own natural one (render/src/reel/motion.tsx
+# VERB_EASE); the script sets one when the words call for it.
+EASES = ("smooth", "snap", "slow", "bounce", "elastic", "accelerate", "decelerate", "linear")
 # Built-in particles; any other `stuff` (e.g. "fuel droplets", "dollar bills") is drawn for the story like an object.
 STUFF = ("drops", "sparks", "smoke", "bubbles", "bits", "coins", "hearts", "notes", "stars", "confetti", "fire",
          "snow", "zaps", "dust", "leaves", "cash", "air", "waves", "light", "heat", "gas")
@@ -60,6 +67,20 @@ ALIASES = {"wind": "air", "breeze": "air", "water": "drops", "rain": "drops", "l
            "sparkles": "stars", "atmosphere": "air", "oxygen": "air", "music": "notes", "love": "hearts"}
 DIRS = ("left", "right", "up", "down")
 ENTRANCES = ("left", "right", "top", "bottom")
+
+
+_TURNING = None
+
+
+def says_turning(sentence: str) -> bool:
+    """Whether a sentence talks about something turning (so a spin or flip shows what it says)."""
+    import re
+    global _TURNING
+    if _TURNING is None:
+        _TURNING = re.compile(r"\b(?:spin\w*|spun|rotat\w*|twist\w*|whirl\w*|swirl\w*|flip\w*|tumbl\w*|cartwheel\w*|"
+                              r"somersault\w*|pirouett\w*|revolv\w*|upside|roll(?:s|ing|ed)?|"
+                              r"turn(?:s|ing|ed)?\s+(?:around|over|round)|round and round|go(?:es)? round)\b", re.I)
+    return bool(_TURNING.search(str(sentence or "")))
 
 
 def builtin_stuff(stuff: str) -> str | None:
@@ -111,6 +132,8 @@ def clean(action: dict, verb: str) -> dict:
                 m[key] = c
         elif key == "text":
             m[key] = " ".join(str(v).split()[:4])[:28]
+        elif key == "label":
+            m[key] = " ".join(str(v).split()[:2])[:16]
         elif key == "level":
             m[key] = _num(v, 0, 1, 0.8)
         elif key == "by" and verb in ("grow", "shrink"):
@@ -123,6 +146,10 @@ def clean(action: dict, verb: str) -> dict:
         m["stuff"] = {"emit": "sparks", "rain": "drops", "absorb": "air"}[verb]
     if verb == "absorb" and "side" not in m:
         m["side"] = "left"
+    if verb == "force" and "dir" not in m:
+        m["dir"] = "down"
+    if str(action.get("ease", "")).lower() in EASES:
+        m["ease"] = str(action["ease"]).lower()
     if "at" in action:
         m["at"] = _num(action["at"], 0, 0.95, 0)
     if "dur" in action:
@@ -150,4 +177,10 @@ def menu() -> str:
         f'\n  stuff: a built-in ({", ".join(STUFF)}) or ANY thing named exactly ("fuel droplets", "dollar bills":'
         ' drawn for the story).'
         '\n  Things can also arrive instead of popping in: add "enter": "left"|"right"|"top"|"bottom" on an "add".'
-        '\n  Optional on every verb: "at" and "dur" (0-1 of the sentence).')
+        '\n  Optional on every verb: "at" and "dur" (0-1 of the sentence), and "ease", how it moves, matching the words:'
+        ' snap (suddenly, instantly), slow (gradually, drifts), bounce (bounces, lands hard), elastic (pops, springs),'
+        ' accelerate (speeds up, gets faster), decelerate (slows, settles), smooth, linear (steady). Unset, each verb'
+        ' moves its natural way.'
+        '\n  FORCES: when a sentence says something pulls, pushes, drags, presses, lifts or blows (drag pulls it down,'
+        ' thrust pushes it forward, gravity, pressure, wind), show the force with "force" (dir + label) next to the'
+        ' motion it causes (fall, fly, push, float...).')

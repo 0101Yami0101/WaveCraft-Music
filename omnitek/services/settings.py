@@ -75,6 +75,14 @@ SETTINGS = {s.name: s for s in [
             options=("acted", "moods", "clone", "anchor", "off")),
     Setting("voice_speed", "OMNITEK_VOICE_SPEED", 100, "int",
             "Narration speed in percent (100 = as generated; pitch stays the same).", low=80, high=140),
+    Setting("visual_check", "OMNITEK_VISUAL_CHECK", "on", "onoff",
+            "Before a Short goes for your OK, Gemini looks at a frame of every sentence for visible problems (1 call)."),
+    Setting("visual_fix", "OMNITEK_VISUAL_FIX", "on", "onoff",
+            "When the visual check finds something noticeable, restage and re-render just those sentences (1 more call)."),
+    Setting("music", "OMNITEK_MUSIC", "on", "onoff",
+            "Background music under Shorts (Kevin MacLeod, incompetech.com; credited in each description)."),
+    Setting("music_volume", "OMNITEK_MUSIC_VOLUME", 20, "int",
+            "How loud the music sits under the voice, in percent (it also dips while words are spoken).", low=0, high=40),
 ]}
 
 
