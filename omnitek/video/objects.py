@@ -19,7 +19,8 @@ import xml.etree.ElementTree as ET
 
 LIB = "objects"                     # store folder: objects/<slug>.svg + objects/<slug>.json
 TRIES = 4
-KEEP_MIN = 5                        # a drawing that never passes is still used if its best try scored this
+KEEP_MIN = 1                        # a drawing that never passes is still used (any real drawing beats an icon:
+                                    # owner, 2026-12-10 "Don't use icons ... Icons ugly")
 PASS = 7                            # the picture check's score (1-10) a drawing needs
 MAX_BYTES = 30_000
 MAX_ELEMENTS = 140
@@ -618,16 +619,28 @@ Return ONLY JSON: {{"items": [{{"n": 1, "score": 8, "shows_it": true, "problem":
     return out
 
 
+def concept_for(action: dict) -> str:
+    """What an action's thing should be drawn as: its "thing"; for a plain item added without one ("kind" icon) or a
+    send without one, its label or id (owner, 2026-12-10: no icons, every item is drawn)."""
+    if action.get("thing"):
+        return " ".join(str(action["thing"]).split())[:60]
+    if "add" in action and action.get("kind", "icon") == "icon":
+        return " ".join(str(action.get("label") or action["add"]).replace("_", " ").split())[:60]
+    if "send" in action:
+        return " ".join(str(action.get("label") or action["send"]).replace("_", " ").split())[:60]
+    return ""
+
+
 def needed(beats: list[dict]) -> list[str]:
-    """Every object a script names ("thing" on an add or set, a send's "thing", what something transforms "into"),
-    in order, once each."""
+    """Every object a script names ("thing" on an add or set, a send's "thing", what something transforms "into",
+    and every plain item added without a "thing", by its label), in order, once each."""
     seen, out = set(), []
     for b in beats:
         for action in b.get("do") or []:
             if not isinstance(action, dict):
                 continue
             from video import motions
-            names = [action.get("thing") or (action.get("into") if "transform" in action else None)]
+            names = [concept_for(action) or (action.get("into") if "transform" in action else None)]
             if action.get("stuff") and not motions.builtin_stuff(action["stuff"]):
                 names.append(action["stuff"])                # particles that are real things ("fuel droplets")
             for name in names:

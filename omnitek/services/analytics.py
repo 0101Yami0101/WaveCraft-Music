@@ -55,6 +55,17 @@ def seconds_of(duration: str) -> int:
     return ((d * 24 + h) * 60 + mi) * 60 + s
 
 
+def privacy(ids: list[str], token: str, get=requests.get) -> dict:
+    """{video id: "public" | "unlisted" | "private"} for the videos that still exist on YouTube (a deleted one is
+    simply missing). Used before sharing a Short anywhere else."""
+    out = {}
+    for i in range(0, len(ids), 50):
+        body = _get(DATA, token, {"part": "status", "id": ",".join(ids[i:i + 50])}, get)
+        for item in body.get("items", []):
+            out[item["id"]] = item.get("status", {}).get("privacyStatus", "")
+    return out
+
+
 def live_counts(ids: list[str], token: str, get=requests.get) -> dict:
     """{video id: {"views", "likes", "comments", "seconds"}} from the Data API (counts as of now)."""
     out = {}

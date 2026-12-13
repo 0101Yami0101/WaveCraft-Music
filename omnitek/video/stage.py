@@ -88,6 +88,12 @@ def _icon(name, fallback_text=""):
     return name if name in ICONS else guess_icon(fallback_text or name)
 
 
+def _concept(action: dict) -> str:
+    """What an item is drawn as (video/objects.py concept_for): never an icon (owner, 2026-12-10)."""
+    from video import objects
+    return objects.concept_for(action)
+
+
 def _thing(concept, icon=None) -> str:
     """A drawn object's reference for the renderer: "obj:<library name>|<fallback icon>"."""
     from video import objects
@@ -156,7 +162,9 @@ class Stage:
             else:
                 tone = 1 + self.tones % 4            # every palette has at least 5 colours (render/src/reel/heroes.tsx)
                 self.tones += 1
-            self.actors[aid] = {"kind": kind, "icon": _icon(spec.get("icon"), f"{label} {aid}"),
+            # every plain item is drawn, never an icon (owner, 2026-12-10): its "thing", else its label
+            first = _thing(_concept({"add": aid, **spec})) if kind == "icon" else _icon(spec.get("icon"), f"{label} {aid}")
+            self.actors[aid] = {"kind": kind, "icon": first,
                                 "label": _short(label), "parent": None, "area": self.area,
                                 "order": self.counter, "n": 1, "layout": "row", "tone": tone, "_id": aid}
             if kind == "character":
@@ -174,7 +182,7 @@ class Stage:
     def _set_fields(self, a, spec):
         if "label" in spec:
             a["label"] = _short(spec["label"])
-        if "icon" in spec:
+        if "icon" in spec and not str(a.get("icon", "")).startswith("obj:"):   # a drawn thing keeps its drawing
             a["icon"] = _icon(spec["icon"], a["label"])
         if spec.get("thing"):                      # an object drawn for this story (video/objects.py), icon as fallback
             a["icon"] = _thing(spec["thing"], spec.get("icon"))
@@ -416,6 +424,13 @@ class Stage:
                     and not (key == "into" and verb == "transform"):          # transform names an object, not an actor
                 m.pop(key)                                   # names nothing on stage: dropped, the rest still plays
         a = self.actors[aid]
+        if verb == "pour" and a.get("kind") == "character":
+            # A person or robot doesn't tip over like a jug (owner, 2026-12-13): it pours what it's holding, or the
+            # renderer puts a jug in its hand (render/src/reel/motion.tsx).
+            held = next((k for k, v in self.actors.items() if v.get("held_by") == aid and k != aid), None)
+            if held:
+                m["id"] = aid = held
+                a = self.actors[aid]
         if m.get("stuff"):                                   # a built-in particle, or the real thing drawn for the story
             m["stuff"] = motions.builtin_stuff(m["stuff"]) or _thing(m["stuff"])
         if verb == "orbit" and not m.get("around"):
@@ -468,7 +483,7 @@ class Stage:
         what = str(action["send"])
         act = {"type": "send", "from": src, "to": dst,
                "style": action.get("style") if action.get("style") in SEND_STYLES else "fly",
-               "icon": _thing(action["thing"], action.get("icon") or what) if action.get("thing") else _icon(action.get("icon") or what, what),
+               "icon": _thing(_concept(action), action.get("icon") or what),
                "label": _short(action.get("label", ""), 3)}
         words = [str(w)[:10] for w in (action.get("words") or []) if str(w).strip()][:8]
         if words:
@@ -773,8 +788,8 @@ def prompt_menu() -> str:
     return f"""STAGE ACTIONS ("do": a list of these JSON objects per sentence; ids are short names you invent, like "bot" or "mem"):
 - {{"add": id, "kind": "icon", "thing": "the exact object, 1-4 words", "icon": ICON, "label": "1-3 words"}}   a thing
      "thing" is drawn for THIS story if it isn't in the library yet (e.g. "cracked phone
-     screen", "rocket engine"), so name exactly what the sentence means; "icon" is only the fallback. Reuse library names when they
-     fit. Library: {objects.menu()}
+     screen", "rocket engine"), so name exactly what the sentence means; "icon" is only the fallback. Every new object gets
+     its own exact "thing" (never one drawing standing in for something else). Library: {objects.menu()}
 - {{"add": id, "kind": "character", "role": ROLE, "look": {{...}}, "label": "...", "mood": MOOD, "pose": POSE, "prop": PROP, "size": "small"|"big"}}
      CAST FROM THE STORY, and make it varied: people dressed for their part, animals, living objects, robots ONLY for
      AI/machines. Give "look" the parts that matter (a hacker: {{"outfit": "hoodie", "face": "mask"}}; a CEO: {{"outfit":
@@ -809,7 +824,8 @@ ACTIONS (the heart of every sentence: they combine freely, several per sentence,
 {motions.menu()}
 Example, "she pours coffee into her mug and spills it everywhere": {{"hold": "pot", "by": "her"}},
 {{"pour": "pot", "into": "mug", "stuff": "drops", "color": "#6b4423"}}, {{"emit": "mug", "stuff": "drops", "at": 0.7}},
-{{"set": "her", "mood": "shocked"}}
+{{"set": "her", "mood": "shocked"}}. Only a container pours (a pot, jug, bucket, bottle): a person or robot holds one
+and pours IT, never pours itself.
 ICON: {", ".join(ICONS)}
 ROLE: {", ".join(cast.ROLES)}
 LOOK parts by role:

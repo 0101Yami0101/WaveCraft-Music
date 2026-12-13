@@ -1,0 +1,49 @@
+Why AI Chatbots Were Secretly So Slow
+~59 s, 141 words, 12 beats
+Thumbnail: 3X FASTER AI CHATBOTS (icon zap, robot shocked)
+
+ 1. The fastest AI chips spend most time waiting on memory.
+    feel: dry
+    show: [{"backdrop": "datacenter"}, {"add": "chip", "kind": "icon", "thing": "AI chip", "icon": "cpu", "label": "Fast Chip", "at": "left"}, {"add": "mem", "kind": "icon", "thing": "HBM memory", "icon": "memory-stick", "label": "Memory", "at": "right"}, {"emit": "mem", "stuff": "waves", "to": "chip", "at": 0.3}, {"wobble": "chip", "at": 0.7}, {"bigtext": "TOO SLOW"}]
+ 2. Huge AI models produce output one single token at a time.
+    feel: mildly unimpressed
+    show: [{"remove": "mem"}, {"add": "llm", "kind": "character", "role": "robot", "look": {"head": "box", "body": "box"}, "label": "Big LLM", "mood": "calm", "pose": "write", "prop": "pen", "at": "left"}, {"add": "words", "kind": "words", "words": ["The"], "label": "Output", "at": 0.4}, {"send": "words", "thing": "first word", "from": "llm", "to": "words", "style": "fly", "words": ["The"], "at": 0.7}]
+ 3. Each token forces the chip to load model parameters from high-bandwidth memory.
+    feel: mock-serious
+    show: [{"add": "mem", "kind": "icon", "thing": "HBM memory", "icon": "memory-stick", "label": "Memory", "at": "right"}, {"send": "brain", "thing": "model parameters", "from": "mem", "to": "llm", "style": "haul", "at": 0.3}, {"set": "llm", "mood": "strained", "at": 0.6}, {"shake": "llm", "at": 0.8}]
+ 4. [joke] Your ten-thousand-dollar chip spends half its time sitting around waiting for data.
+    feel: amused
+    show: [{"remove": "mem"}, {"set": "llm", "mood": "tired", "pose": "shrug", "prop": "none"}, {"wobble": "chip", "at": 0.3}, {"squash": "chip", "at": 0.6}, {"emit": "llm", "stuff": "bubbles", "dir": "up", "at": 0.8}]
+ 5. Speculative decoding fixes this by using a tiny helper model.
+    feel: intrigued
+    show: [{"add": "draft", "kind": "character", "role": "robot", "look": {"head": "round", "body": "slim"}, "size": "small", "label": "Draft Model", "mood": "excited", "pose": "talk", "at": "right"}, {"jump": "draft", "times": 2, "at": 0.3}, {"set": "llm", "mood": "calm", "at": 0.6}, {"emit": "draft", "stuff": "sparks", "dir": "up", "at": 0.8}]
+ 6. This little model quickly guesses several candidate tokens ahead.
+    feel: matter-of-fact
+    show: [{"set": "words", "words": ["The", "cat", "sat", "on", "the"], "label": "5 Draft Words"}, {"send": "words", "thing": "draft tokens", "from": "draft", "to": "words", "style": "stream", "at": 0.3}, {"spin": "draft", "turns": 1, "at": 0.7}]
+ 7. [joke] Then the massive model checks all five guesses in one go—but here's the catch.
+    feel: smug
+    show: [{"scan": "words", "color": "#00ff00"}, {"set": "llm", "pose": "point", "at": 0.4}, {"glow": "llm", "color": "#00ffff", "at": 0.7}]
+ 8. Checking several draft tokens takes roughly the same time as checking one.
+    feel: mildly surprised
+    show: [{"glow": "chip", "color": "#ffaa00"}, {"wobble": "words", "at": 0.5}]
+ 9. [joke] If the little model guesses wrong, the main AI discards the draft.
+    feel: mock-serious
+    show: [{"check": "words", "marks": ["yes", "yes", "yes", "no", "no"], "by": "llm"}, {"add": "bin", "kind": "icon", "thing": "trash bin", "icon": "trash-2", "label": "Bin", "at": 0.3}, {"send": "bad", "thing": "rejected draft", "from": "words", "to": "bin", "style": "throw", "at": 0.6}, {"hit": "bin", "by": "llm", "at": 0.8}]
+10. You get the exact same answer two to three times faster without retraining anything.
+    feel: smug
+    show: [{"remove": "bin"}, {"grow": "chip", "by": 1.2, "at": 0.2}, {"set": "llm", "mood": "happy", "pose": "celebrate", "at": 0.5}, {"burst": "chip", "at": 0.8}]
+11. That is how modern AI search engines feel nearly instantaneous.
+    feel: matter-of-fact
+    show: [{"run": "draft", "to": "llm", "at": 0.2}, {"emit": "chip", "stuff": "light", "dir": "up", "at": 0.5}, {"jump": "llm", "times": 2, "at": 0.8}]
+12. Without this shortcut, every answer would crawl out word by word, and that's exactly why...
+    feel: deadpan
+    show: [{"set": "llm", "mood": "tired", "pose": "shrug", "at": 0.2}, {"wobble": "llm", "at": 0.5}, {"fall": "chip", "at": 0.8}]
+
+Issues for review:
+- 8 decorative moves (sentence 1: wobble; sentence 4: wobble; sentence 4: squash; sentence 5: jump; sentence 6: spin; sentence 8: wobble; sentence 11: jump; sentence 12: wobble): keep at most 2, only where the sentence's meaning calls for them; every other action must show what its sentence says
+- sentence 2: about 3 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 3: about 4 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 10: about 3 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- 141 words spoken; aim for about 125 (under 139, so the Short stays under a minute at a natural pace)
+- sentence 2: brings on 2 things at once; bring them on one at a time, when needed
+- stage: spin on draft became a highlight (the sentence doesn't say it turns)

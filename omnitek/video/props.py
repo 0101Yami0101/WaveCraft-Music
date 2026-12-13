@@ -36,8 +36,11 @@ def build_reel(script: dict, timeline: dict, theme: dict, audio_name: str | None
     beats = [{"id": s["id"], "say": s["narration"], "start_frame": placed[s["id"]]["start_frame"],
               "frames": placed[s["id"]]["frames"], "state": state}
              for s, state in zip(script["scenes"], states)]
+    from script import series as series_lib
     return {
         "title": script["title"],
+        "series": series_lib.SERIES.get(script.get("series") or "", {}).get("name", ""),
+        "question": " ".join(str(script.get("question") or "").split())[:90],   # shown on screen over the last line
         "theme": theme,
         "audio": audio_name,
         "timeline": {"fps": timeline["fps"], "total_frames": timeline["total_frames"],

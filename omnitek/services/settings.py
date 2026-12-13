@@ -61,10 +61,11 @@ SETTINGS = {s.name: s for s in [
     Setting("search_grounding", "OMNITEK_SEARCH_GROUNDING", "off", "onoff",
             "Let research use Google Search (through Gemini) to find more sources. Off: the free Gemini tier always "
             "refuses it (a wasted call per video); turn on with a billed key."),
-    Setting("voice", "OMNITEK_VOICE", "british", "choice",
-            "Narrator voice: british (the channel's calm narrator, locked), ryan (energetic), aiden (warm), "
-            "designed (described voice), indian (Indian English accent), kokoro (old, free, flat).",
-            options=("british", "ryan", "aiden", "designed", "indian", "kokoro")),
+    Setting("voice", "OMNITEK_VOICE", "gemini", "choice",
+            "Narrator voice: gemini (the Mad Scientist, a saved Gemini voice: free, the same every video), british "
+            "(the old calm narrator, locked), ryan (energetic), aiden (warm), designed (described voice), indian "
+            "(Indian English accent), kokoro (old, free, flat).",
+            options=("gemini", "british", "ryan", "aiden", "designed", "indian", "kokoro")),
     Setting("tone", "OMNITEK_TONE", "deadpan", "choice",
             "Narration personality: deadpan (calm, nonchalant, throws savage jokes away), sarcastic (louder roast), "
             "or normal.", options=("deadpan", "sarcastic", "normal")),
@@ -75,6 +76,11 @@ SETTINGS = {s.name: s for s in [
             options=("acted", "moods", "clone", "anchor", "off")),
     Setting("voice_speed", "OMNITEK_VOICE_SPEED", 100, "int",
             "Narration speed in percent (100 = as generated; pitch stays the same).", low=80, high=140),
+    Setting("social", "OMNITEK_SOCIAL", "on", "onoff",
+            "Share every published Short to the Facebook Page and Instagram as a Reel (one per half hour, so a backlog "
+            "doesn't flood the pages). /share for older ones."),
+    Setting("weekly", "OMNITEK_WEEKLY", "on", "onoff",
+            "Every Sunday evening, stitch the week's Shorts into one widescreen video and send it for your OK."),
     Setting("visual_check", "OMNITEK_VISUAL_CHECK", "on", "onoff",
             "Before a Short goes for your OK, Gemini looks at a frame of every sentence for visible problems (1 call)."),
     Setting("visual_fix", "OMNITEK_VISUAL_FIX", "on", "onoff",

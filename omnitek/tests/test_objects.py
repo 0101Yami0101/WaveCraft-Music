@@ -74,14 +74,21 @@ class Ensure(unittest.TestCase):
         self.assertIn("2. rocket engine", drawn[0])
         self.assertEqual(set(out), {"padlock", "stolen-data-bag", "rocket-engine"})
 
-    def test_a_weak_drawing_is_redrawn_with_the_feedback_then_given_up(self):
+    def test_every_plain_item_is_drawn_never_an_icon(self):
+        beats = [{"do": [{"add": "toy", "kind": "icon", "icon": "box", "label": "Toy duck"},
+                         {"add": "cup", "kind": "icon", "icon": "box", "thing": "ceramic coffee mug"},
+                         {"add": "kid", "kind": "character", "role": "human"},
+                         {"send": "data", "from": "a", "to": "b"}]}]
+        self.assertEqual(objects.needed(beats), ["Toy duck", "ceramic coffee mug", "data"])   # owner, 2026-12-10
+
+    def test_a_weak_drawing_is_redrawn_with_the_feedback_then_its_best_try_is_used(self):
         bad = {"items": [{"n": 1, "score": 4, "shows_it": False, "problem": "looks like a potato"}]}
         out, drawn, notes = self.run_ensure(["quantum computer"], [bad] * objects.TRIES)
-        self.assertNotIn("quantum-computer", out)
+        self.assertIn("quantum-computer", out)                             # any drawing beats an icon (2026-12-10)
         self.assertEqual(len(drawn), objects.TRIES)
         self.assertIn("looks like a potato", drawn[1])                     # the redraw is told what was wrong
         self.assertIn("SIMPLEST", drawn[-1])                               # the last try asks for a simpler one
-        self.assertIn("used an icon", notes[0])
+        self.assertIn("used its best drawing", notes[-1])
 
     def test_a_decent_best_attempt_is_used_instead_of_an_icon(self):
         meh = {"items": [{"n": 1, "score": 6, "shows_it": True, "problem": "a bit busy"}]}

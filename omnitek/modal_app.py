@@ -191,7 +191,12 @@ def _own_secrets() -> None:
     """In a live container: drop WaveCraft's entries except the Gemini key, then put OmniteK's own entries
     (OMNITEK_SECRET_<NAME>) in place under their usual names (TELEGRAM_BOT_TOKEN, ...)."""
     own = {k[len(OWN_PREFIX):]: v for k, v in os.environ.items() if k.startswith(OWN_PREFIX)}
+    # WaveCraft's Facebook Page (renamed OmniteK, 2026-12-10): its Page token is the one borrowed login kept, and
+    # only where the `ytauto-social` secret is attached (_social_post); every other WaveCraft entry is dropped.
+    page = os.environ.get("SOCIAL_WAVECRAFT_FACEBOOK_PAGE_TOKEN", "")
     _gemini_only()
+    if page:
+        os.environ["OMNITEK_META_PAGE_TOKEN"] = page
     for k in [k for k in os.environ if k.startswith(OWN_PREFIX)]:
         del os.environ[k]
     os.environ.update(own)
@@ -239,9 +244,278 @@ def tick() -> list:
     if done:
         telegram.tell_owner("\n".join(done))
     _analytics_due()
+    _weekly_due()
+    _social_due()
+    try:
+        _menu_due()
+        volume.commit()
+    except Exception as exc:                                  # noqa: BLE001 - a menu is never worth failing a tick
+        print(f"menu not refreshed: {exc}")
     started = _start_due_work()
     print((done + [f"started {k}" for k in started]) or "nothing due")
     return done
+
+
+SOCIAL_GAP = 28 * 60          # seconds between two backlog posts (measured from the last one, not per tick)
+
+
+@app.function(image=app_image, secrets=secrets, timeout=900)          # no Volume: it can't touch an episode
+def _custom_test(text: str) -> tuple[str, str]:
+    import bot
+    from script import custom, reel_writer
+    script = custom.build(text, "Untitled")
+    script.update(format="short", structure="short")
+    ep = {"date": "test", "status": "script_ready", "deadline": 0, "topic": {"title": script["title"]}}
+    return bot.script_message(ep, script)[0], reel_writer.as_readable(script)
+
+
+@app.local_entrypoint()
+def custom_test(path: str):
+    """What the bot would send back for your own script file, without starting an episode:
+    modal run modal_app.py::custom_test --path my-script.txt"""
+    from pathlib import Path
+    for part in _custom_test.remote(Path(path).read_text(encoding="utf-8")):
+        print(part, end="\n\n----\n")
+
+
+def _social_due(force: bool = False, key: str = "") -> str:
+    """The next published Short waiting for Facebook/Instagram, at most one per SOCIAL_GAP since the LAST post
+    (owner, 2026-12-11: "2 of them were uploaded in the span of about 5 minutes": the gap used to be per tick, and a
+    manual run plus the next tick came minutes apart). force (/share <date>, /share all's first) posts now, and
+    `key` picks which Short. A share already running (claimed in the last 25 min) isn't started twice."""
+    import time
+
+    from episodes import runner
+    from services import settings, social, store, telegram
+    now = time.time()
+    if settings.get("social") != "on" and not force:
+        return ""
+    if not force and now - (store.read("social/last.json", default={}) or {}).get("at", 0) < SOCIAL_GAP:
+        return ""
+    waiting = social.pending(runner.all_episodes())
+    if key:
+        waiting = [e for e in waiting if e["date"] == key]
+    if not waiting:
+        return ""
+    try:
+        ep, hidden = social.next_up(waiting, social.on_youtube(waiting))
+    except Exception as exc:                          # noqa: BLE001 - can't tell what's public: next tick tries again
+        print(f"sharing waits, couldn't check YouTube: {str(exc)[:200]}")
+        return ""
+    if key and hidden and telegram.owner_id():
+        telegram.send(telegram.owner_id(), f"⏳ \"{hidden[0].get('title', key)}\" isn't public on YouTube yet. It goes to "
+                                           "Facebook + Instagram by itself within about half an hour of you making it public.")
+    if not ep:
+        return ""
+    if now - (ep.get("social_busy_at") or 0) < 25 * 60:
+        return ""
+    ep["social_busy_at"] = now
+    runner._save(ep)
+    store.write("social/last.json", {"at": now, "key": ep["date"]})
+    volume.commit()
+    _social_post.spawn(ep["date"])
+    return ep["date"]
+
+
+@app.function(image=app_image, secrets=secrets + [modal.Secret.from_name("ytauto-social")], volumes={"/data": volume},
+              timeout=2400)
+def _social_post(key: str, notify: bool = True) -> dict:
+    """One Short to the Facebook Page and Instagram as Reels (services/social.py), each platform once; results in
+    ep["social"], the owner told on Telegram."""
+    import time
+    from pathlib import Path
+
+    from episodes import runner
+    from services import settings, social, telegram, youtube
+    volume.reload()
+    ep = runner.episode(key)
+    script = runner.store.read(f"episodes/{key}/script.json") if ep else None
+    if not ep or not script or not ep.get("video"):
+        return {"error": f"nothing to share for {key}"}
+    try:                                              # only what's still public on YouTube (owner, 2026-12-10)
+        state = social.on_youtube([ep]).get(key, "gone")
+    except Exception as exc:                          # noqa: BLE001 - can't tell: try again next tick
+        ep = runner.episode(key)
+        ep["social_busy_at"] = 0
+        runner._save(ep)
+        volume.commit()
+        return {"error": f"couldn't check YouTube: {str(exc)[:200]}"}
+    if state in social.HIDDEN:                        # made private again just now: it keeps waiting
+        ep = runner.episode(key)
+        ep["social_busy_at"] = 0
+        runner._save(ep)
+        volume.commit()
+        return {"waiting": state}
+    if state != "public":
+        ep = runner.episode(key)
+        ep["share"], ep["social_busy_at"], ep["social_skipped"] = False, 0, f"not public on YouTube ({state})"
+        runner._save(ep)
+        volume.commit()
+        if notify and telegram.owner_id():
+            telegram.send(telegram.owner_id(), f"⏭ Not shared: \"{ep.get('title', key)}\" is {state} on YouTube.")
+        return {"skipped": state}
+    video = _social_clip.remote(ep["video"])          # Meta's preferred format (Instagram refused the raw render)
+    caps = social.captions(youtube.short_metadata(script, music=ep.get("music")), ep.get("youtube_url", ""))
+    page = social.PAGE_ID
+    done = dict(ep.get("social") or {})
+    for platform in social.PLATFORMS:
+        rec = dict(done.get(platform) or {})
+        if rec.get("url") or rec.get("tries", 0) >= social.MAX_TRIES:
+            continue
+        rec["tries"] = rec.get("tries", 0) + 1
+        try:
+            if platform == "facebook":
+                out = social.post_facebook(page, video, caps["facebook"], caps["facebook_comment"])
+            else:
+                out = social.post_instagram(page, video, caps["instagram"])
+            rec.update(url=out["url"] or "(posted)", id=out["id"], note=out.get("note", ""), at=time.time(), error="")
+        except Exception as exc:                          # noqa: BLE001 - recorded and retried next tick
+            rec["error"] = str(exc)[:300]
+        done[platform] = rec
+    ep = runner.episode(key)
+    ep["social"], ep["social_busy_at"] = done, 0
+    runner._save(ep)
+    volume.commit()
+    if notify and telegram.owner_id():
+        telegram.send(telegram.owner_id(), f"📣 Shared \"{ep.get('title', key)}\"\n{social.summary(ep)}")
+    return done
+
+
+@app.function(image=app_image, secrets=secrets + [modal.Secret.from_name("ytauto-social")], volumes={"/data": volume},
+              timeout=300)
+def _social_check() -> str:
+    """Does the Page token still work, and is the Instagram account linked? (/share check)"""
+    from services import settings, social
+    try:
+        got = social.check(social.PAGE_ID)
+    except Exception as exc:                              # noqa: BLE001
+        return f"⚠️ Facebook/Instagram login problem: {str(exc)[:300]}"
+    return (f"✅ Facebook Page \"{got['page']}\"" + (f" · Instagram @{got['instagram']}" if got["instagram"]
+                                                       else " · no Instagram linked to it"))
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=300)
+def _youtube_states() -> list:
+    """Every published episode: title, YouTube state now (public/private/unlisted/gone), where it's shared."""
+    from episodes import runner
+    from services import social
+    eps = [e for e in runner.all_episodes() if e.get("status") == "published"]
+    state = social.on_youtube(eps)
+    return [f"{e['date']} | {state.get(e['date'], '?'):8} | {e.get('title', '')[:45]} | {social.summary(e)[:90]}"
+            for e in sorted(eps, key=lambda e: e.get("published_at") or 0)]
+
+
+@app.local_entrypoint()
+def youtube_states():
+    """modal run modal_app.py::youtube_states: which published Shorts are still public on YouTube."""
+    print("\n".join(_youtube_states.remote()))
+
+
+@app.local_entrypoint()
+def social_check():
+    """modal run modal_app.py::social_check: the Facebook Page and Instagram the Reels would go to."""
+    print(_social_check.remote())
+
+
+def _weekly_due() -> None:
+    """Sunday evening: build the week's compilation and ask for the OK (episodes/weekly.py)."""
+    import time
+
+    from episodes import weekly
+    now = time.time()
+    if weekly.due(now):
+        weekly.mark(weekly.week_of(now), status="building")       # claimed, so the next tick doesn't start another
+        volume.commit()
+        weekly_compile.spawn()
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=3600)
+def _weekly_test() -> dict:
+    """This week's compilation built to compilations/test/ (no record, no Telegram): to look at before it's live."""
+    import time
+
+    from episodes import weekly
+    volume.reload()
+    eps = weekly.shorts(time.time())
+    built = _weekly_build.remote([weekly.video_of(e) for e in eps], "compilations/test/weekly.mp4")
+    return {"videos": [weekly.video_of(e) for e in eps], "seconds": built["seconds"], "preview": built["preview"],
+            **weekly.metadata(eps, built["seconds"])}
+
+
+@app.local_entrypoint()
+def weekly_test():
+    out = _weekly_test.remote()
+    print(out["videos"], [round(s, 1) for s in out["seconds"]])
+    print(out["title"])
+    print(out["description"])
+    target = os.path.join(_HERE, "data", "test_videos", "weekly-preview.mp4")
+    with open(target, "wb") as fh:
+        fh.write(out["preview"])
+    print(target)
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=3600)
+def weekly_compile(force: bool = False, chat_id: int | None = None) -> None:
+    """Build this week's compilation (episodes/weekly.py) and send it for the owner's OK. `force` (/weekly now):
+    build now, with at least 2 Shorts."""
+    import time
+
+    from episodes import weekly
+    from services import telegram
+    volume.reload()
+    now = time.time()
+    week = weekly.week_of(now)
+    chat = chat_id or telegram.owner_id()
+    eps = weekly.shorts(now)
+    if len(eps) < (2 if force else weekly.MIN_SHORTS):
+        weekly.mark(week, status="skipped", reason=f"only {len(eps)} Short(s) this week")
+        volume.commit()
+        telegram.send(chat, f"📼 No weekly compilation for {week}: only {len(eps)} Short(s) published this week.")
+        return
+    try:
+        built = _weekly_build.remote([weekly.video_of(e) for e in eps], f"compilations/{week}/weekly.mp4")
+    except Exception as exc:
+        weekly.mark(week, status="failed", error=f"{type(exc).__name__}: {exc}"[:300])
+        volume.commit()
+        telegram.send(chat, f"📼 The weekly compilation failed: {type(exc).__name__}: {exc}"[:500])
+        return
+    meta = weekly.metadata(eps, built["seconds"])
+    weekly.mark(week, status="built", path=built["path"], shorts=[e["date"] for e in eps], **meta)
+    volume.commit()
+    minutes = sum(built["seconds"]) / 60
+    telegram.send_video(chat, f"omnitek-weekly-{week}.mp4", built["preview"],
+                        caption=(f"📼 {meta['title']}\n{len(eps)} Shorts, {minutes:.1f} min, widescreen with chapters and "
+                                 "the music credits.\nSend /weekly approve to upload it, or /weekly skip.")[:1000])
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=3600)
+def weekly_upload(chat_id: int | None = None) -> None:
+    """After /weekly approve: upload this week's compilation (privacy from the settings)."""
+    import time
+    from pathlib import Path
+
+    from episodes import weekly
+    from services import settings, telegram, youtube
+    volume.reload()
+    week = weekly.week_of(time.time())
+    rec = weekly.record(week)
+    chat = chat_id or telegram.owner_id()
+    if rec.get("status") != "built":
+        telegram.send(chat, weekly.status_text(time.time()))
+        return
+    weekly.mark(week, status="uploading")
+    volume.commit()
+    try:
+        done = youtube.upload((Path("/data") / rec["path"]).read_bytes(), rec["title"], rec["description"], rec["tags"],
+                              privacy=settings.get("upload_privacy"))
+    except Exception as exc:
+        weekly.mark(week, status="built", error=f"{type(exc).__name__}: {exc}"[:300])
+        volume.commit()
+        telegram.send(chat, f"📼 Upload failed ({type(exc).__name__}: {exc}); send /weekly approve to try again."[:500])
+        return
+    weekly.mark(week, status="published", url=done.get("url"), youtube_id=done.get("id"))
+    volume.commit()
+    telegram.send(chat, f"📼 The weekly compilation is up: {done.get('url')}")
 
 
 def _analytics_due() -> None:
@@ -318,6 +592,12 @@ def produce(key: str) -> str:
     status = (runner.episode(key) or {}).get("status")
     if status == "uploading":
         ep = runner.publish(key, _upload, notify=bot.send_published, set_thumb=_set_thumb)
+        volume.commit()
+        if ep.get("status") == "published" and ep.get("share"):      # Facebook + Instagram now, not at the next tick
+            try:
+                _social_due(force=True, key=key)
+            except Exception as exc:                  # noqa: BLE001 - the tick picks it up
+                print(f"sharing left to the next check: {exc}")
     elif status == "rendering":
         ep = runner.produce_video(key, _make_video, notify=bot.send_video_review)
     else:
@@ -354,11 +634,34 @@ def telegram_webhook(update: dict, x_telegram_bot_api_secret_token: str = Header
         raise HTTPException(status_code=401, detail="Unauthorized")
     volume.reload()
     bot.handle_update(update, hooks={"discover": lambda: discover.spawn(force=True),
+                                     "share_check": lambda: _social_check.remote(),
+                                     "tick": lambda: tick.spawn(),
+                                     "share_now": lambda key="": _social_due(force=True, key=key),
                                      "stats": lambda chat: stats_report.spawn(chat),
+                                     "weekly": lambda action, chat: (weekly_compile.spawn(True, chat) if action == "now"
+                                                                     else weekly_upload.spawn(chat)),
                                      "fix": lambda key, first, last, chat: fix_part.spawn(key, first, last, chat)})
     volume.commit()
     _start_due_work()            # a topic picked or a rewrite asked for starts now, not at the next tick
     return {"ok": True}
+
+
+# The bot's "/" menu in Telegram (kept in step by _menu_due on every tick).
+BOT_COMMANDS = [("topics", "Today's topic suggestions"), ("pick", "Choose suggestion n"),
+            ("skip", "No video today"), ("topic", "Queue your own topic"),
+            ("queue", "Your queued topics"), ("run", "Make a queued topic now (default #1)"),
+            ("top", "Move a queued topic to the front"), ("unqueue", "Remove a queued topic"),
+            ("clearqueue", "Empty the queue"),
+            ("discover", "Look for topics now"), ("script", "The latest script again"),
+            ("approve", "Approve the waiting script or video"), ("rewrite", "Rewrite the script (with a note)"),
+            ("title", "Change the script's title"),
+            ("question", "Change the comment question"), ("hashtags", "Change the hashtags"),
+            ("music", "Change the music's mood"), ("thumbtext", "Change the thumbnail's words"),
+            ("video", "The latest video again"), ("redo", "New voice-over and video"), ("retry", "Run a failed step again now"),
+            ("restart", "Make the latest episode again from scratch"),
+            ("thumb", "Set the latest Short's thumbnail again"),
+            ("fix", "Re-render some sentences of the latest video"), ("stats", "How the Shorts are doing"), ("share", "Share Shorts to Facebook + Instagram"), ("weekly", "This week's compilation"), ("status", "What's happening"),
+            ("settings", "All settings"), ("help", "Commands")]
 
 
 @app.function(image=app_image, secrets=secrets, timeout=60)
@@ -371,21 +674,29 @@ def _register_webhook(url: str) -> dict:
         "url": url, "secret_token": os.environ["TELEGRAM_WEBHOOK_SECRET"],
         "allowed_updates": ["message", "callback_query"], "drop_pending_updates": True,
     }, timeout=20).json()
-    commands = [("topics", "Today's topic suggestions"), ("pick", "Choose suggestion n"),
-                ("skip", "No video today"), ("topic", "Queue your own topic"),
-                ("queue", "Your queued topics"), ("run", "Make a queued topic now (default #1)"),
-                ("top", "Move a queued topic to the front"), ("unqueue", "Remove a queued topic"),
-                ("clearqueue", "Empty the queue"),
-                ("discover", "Look for topics now"), ("script", "The latest script again"),
-                ("approve", "Approve the waiting script or video"), ("rewrite", "Rewrite the script (with a note)"),
-                ("video", "The latest video again"), ("redo", "New voice-over and video"),
-                ("restart", "Make the latest episode again from scratch"),
-                ("thumb", "Set the latest Short's thumbnail again"),
-                ("fix", "Re-render some sentences of the latest video"), ("stats", "How the Shorts are doing"), ("status", "What's happening"),
-                ("settings", "All settings"), ("help", "Commands")]
-    menu = requests.post(f"{base}/setMyCommands", json={
-        "commands": [{"command": c, "description": d} for c, d in commands]}, timeout=20).json()
-    return {"webhook": hook, "commands": menu}
+    return {"webhook": hook, "commands": _set_menu(base)}
+
+
+def _set_menu(base: str) -> dict:
+    """The bot's "/" command menu in Telegram (BOT_COMMANDS)."""
+    import requests
+    return requests.post(f"{base}/setMyCommands", json={
+        "commands": [{"command": c, "description": d} for c, d in BOT_COMMANDS]}, timeout=20).json()
+
+
+def _menu_due() -> None:
+    """Keep Telegram's "/" menu in step with the bot (owner, 2026-12-10: /fix, /stats, /share and /weekly were
+    missing because the menu was only set when the bot was first connected): re-sent when the list changes."""
+    import hashlib
+    import json
+
+    from services import store
+    digest = hashlib.sha256(json.dumps(BOT_COMMANDS).encode()).hexdigest()[:16]
+    if (store.read("bot/menu.json", default={}) or {}).get("digest") == digest:
+        return
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    if token and _set_menu(f"https://api.telegram.org/bot{token}").get("ok"):
+        store.write("bot/menu.json", {"digest": digest})
 
 
 @app.local_entrypoint()
@@ -638,10 +949,29 @@ render_image = (
     .add_local_dir(os.path.join(_HERE, "video"), "/root/video", ignore=["__pycache__"])
     .add_local_file(os.path.join(_HERE, "script", "scenes.py"), "/root/script/scenes.py")    # icon names for video/stage.py
     .add_local_file(os.path.join(_HERE, "script", "__init__.py"), "/root/script/__init__.py")
+    .add_local_file(os.path.join(_HERE, "script", "series.py"), "/root/script/series.py")      # series names (video/props.py)
     .add_local_dir(os.path.join(_HERE, "render", "src"), "/root/render/src")
     .add_local_dir(os.path.join(_HERE, "brand"), "/root/brand", ignore=["source"])
     .add_local_file(os.path.join(_HERE, "render", "tsconfig.json"), "/root/render/tsconfig.json")
 )
+
+
+@app.function(image=render_image, volumes={"/data": volume}, timeout=900, cpu=4.0)
+def _social_clip(path: str) -> bytes:
+    """A Short re-encoded the way Meta's Reels want it (WaveCraft's social/media.py did this before every post:
+    Instagram refused our raw render with "ProcessingFailedError", 2026-12-10): H.264 high profile, yuv420p, 30 fps,
+    AAC 48 kHz stereo, index at the front. No secrets here."""
+    import subprocess
+    import tempfile
+    volume.reload()
+    with tempfile.TemporaryDirectory() as d:
+        out = f"{d}/reel.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", f"/data/{path}", "-vf", "format=yuv420p", "-r", "30",
+                        "-c:v", "libx264", "-profile:v", "high", "-preset", "medium", "-crf", "20",
+                        "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", out],
+                       check=True, timeout=800)
+        return open(out, "rb").read()
+
 
 
 @app.function(image=tts_image, cpu=4.0, memory=4096, timeout=1800)
@@ -671,6 +1001,18 @@ def narrate(script: dict, voice: str = "british", tone: str = "deadpan", speed: 
     for line in pronounce.fix_lines(lines, chat):          # "read" said "reed" or "red" as meant (voice/pronounce.py)
         if "speak" in line:
             line["show"], line["text"] = line["text"], line.pop("speak")     # voice the respelling, caption the word
+    if voice == "gemini":
+        # The Mad Scientist (owner, 2026-12-09): the whole script in ONE free Gemini request (one voice, one
+        # performance), then cut back into lines where the recogniser hears each end. No quiet fallback to the old
+        # voice (owner: "even the voice changed to that old AI like voice"): a take that can't be cut is made again,
+        # and if Gemini still fails the video step fails, the owner is told, and the runner retries an hour later.
+        for attempt in range(2):
+            take = _gemini_speak.remote(lines)
+            out = Narrator().split_take.remote(take, lines, speed / 100, captions)
+            if out:
+                return out
+            print(f"Gemini narration take {attempt + 1} couldn't be cut into lines; trying a new take")
+        raise RuntimeError("the Mad Scientist narration couldn't be lined up with the script twice; will retry")
     return Narrator().speak.remote(lines, voice, tone, speed / 100, lock, captions)
 
 
@@ -994,6 +1336,76 @@ class Narrator:
                 "model": f"{label} ({tone}, x{speed:g})", "match": match, "words": words,
                 "pitch_fixes": {i: s for i, s in zip(ids, shifts or []) if s}}
 
+    def _heard_long(self, y, sr: int) -> list[tuple[str, float, float]]:
+        """Every word heard in a take of any length: the recogniser takes up to 30 s, so the take is cut into
+        windows at the quietest moment between 22 and 28 s of each one."""
+        import numpy as np
+        win = max(1, int(sr * 0.02))
+        words, start = [], 0
+        while start < len(y):
+            end = len(y)
+            if end - start > 28 * sr:
+                lo, hi = start + 22 * sr, start + 28 * sr
+                seg = y[lo:hi]
+                n = len(seg) // win
+                rms = np.sqrt((seg[:n * win].reshape(n, win) ** 2).mean(axis=1))
+                end = lo + int(np.argmin(rms)) * win + win // 2
+            words += [(w, s + start / sr, e + start / sr) for w, s, e in self._words_heard(y[start:end], sr)]
+            start = end
+        return words
+
+    @modal.method()
+    def split_take(self, wav: bytes, lines: list[dict], speed: float = 1.0, captions: bool = False) -> dict | None:
+        """One whole-script take (the Gemini narrator) cut into its lines, shaped like speak()'s answer:
+        {"wavs", "durations", "model", "match", "words", "pitch_fixes"}. None when the cut can't be trusted
+        (the caller then uses the old narrator)."""
+        import io
+        import re
+
+        import soundfile as sf
+
+        from voice import gemini_tts, qwen
+        y, sr = sf.read(io.BytesIO(wav), dtype="float32")
+        if y.ndim > 1:
+            y = y.mean(axis=1)
+        texts = [l["text"] for l in lines]
+        heard = self._heard_long(y, sr)
+        timed = qwen.word_times(heard, " ".join(texts))
+        per_line, k = [], 0
+        for t in texts:
+            n = len(re.findall(r"\S+", t))
+            per_line.append(timed[k:k + n])
+            k += n
+        said = {t for w, _, _ in heard for t in qwen._tokens(w)}
+        script = [t for x in texts for t in qwen._tokens(x)]
+        if not script or sum(1 for t in script if t in said) / len(script) < 0.75:
+            return None                                       # the take skipped or garbled a stretch
+        cuts = gemini_tts.line_cuts(per_line)
+        if cuts is None:
+            return None
+        pieces = qwen.split_at_times(y, sr, cuts)
+        # The take's own pauses are kept (owner, 2026-12-09: "it feels sped up"): each piece keeps half of the gap
+        # on either side of its cut; trimming them to 0.06 s squeezed every sentence break. Only a pause over 0.9 s
+        # is shortened.
+        done = []
+        for p in pieces:
+            wav, seconds = qwen.wav_bytes(qwen.tighten_inside(p, sr, 0.9), sr)
+            if abs(speed - 1.0) >= 1e-3:
+                wav = qwen.faster(wav, speed)
+                seconds = round(sf.info(io.BytesIO(wav)).frames / sr, 3)
+            done.append((wav, seconds))
+        ids = [l["id"] for l in lines]
+        words = {}
+        if captions:
+            shown = {l["id"]: l.get("show", l["text"]) for l in lines}
+            for line_id, (w, _) in zip(ids, done):
+                audio, rate = sf.read(io.BytesIO(w), dtype="float32")
+                words[line_id] = [list(x) for x in qwen.word_times(self._words_heard(audio, rate), shown[line_id])]
+        return {"wavs": {i: w for i, (w, _) in zip(ids, done)}, "durations": {i: d for i, (_, d) in zip(ids, done)},
+                "model": f"gemini {gemini_tts.MODEL} {gemini_tts.NARRATOR_VOICE} (Mad Scientist), one take cut into "
+                         f"{len(ids)} lines (x{speed:g})",
+                "match": {}, "words": words, "pitch_fixes": {}}
+
     @modal.method()
     def mood_test(self, voice: str, text: str) -> dict:
         """Diagnosis: one line voiced calm, then in each mood with the locked voice's fingerprint swapped in and
@@ -1017,6 +1429,87 @@ class Narrator:
             items += [swapped, own]
         out, sr = base.generate_voice_clone(text=[text] * len(items), language=["English"] * len(items), voice_clone_prompt=items)
         return {n: [qwen.wav_bytes(qwen.trim(w, sr), sr)[0], round(qwen.pitch_spread(w, sr), 2)] for n, w in zip(names, out)}
+
+    @modal.method()
+    def voice_lab(self, lines: list[dict], voice: str = "british", takes: int = 3) -> dict:
+        """Voice-only comparison of ways to keep the locked voice AND act (owner, 2026-12-09: the video's voice
+        "sounds nothing like the one we locked ... almost no acting ... switching to another between sentences").
+        {name: {"wav", "seconds", "match", "heard", "how"}}: match = closeness to the locked clip by Qwen's speaker
+        encoder (1 = identical), heard = share of the script's words the recogniser heard (whole takes are checked
+        in 28 s windows, the recogniser's limit)."""
+        import io
+
+        import numpy as np
+        import soundfile as sf
+        import torch
+
+        from voice import qwen
+        texts = [l["text"] for l in lines]
+        whole = " ".join(texts)
+        locked = qwen.locked_ref(voice)
+        base = self._model("base")
+        ref, ref_sr = sf.read(io.BytesIO(locked[0]), dtype="float32")
+        anchor = self._voiceprint(base, ref, ref_sr)
+        main = base.create_voice_clone_prompt(ref_audio=(ref, ref_sr), ref_text=locked[1])[0]
+        moods = qwen.mood_refs(voice)
+
+        def heard(w, sr):
+            words, step = [], 28 * sr
+            for a in range(0, len(w), step):
+                words += self._words_heard(w[a:a + step], sr)
+            return words
+
+        def best(options, sr, text):
+            """The take most like the locked voice among those that said the script and didn't laugh."""
+            scored = []
+            for o in options:
+                h = heard(o, sr)
+                m = float(torch.nn.functional.cosine_similarity(self._voiceprint(base, o, sr), anchor, dim=0))
+                scored.append((m, qwen.coverage(h, text), qwen.laughs(h, text), o))
+            top = max(c for _, c, _, _ in scored)
+            fair = [s for s in scored if s[1] >= top - 0.05 and not s[2]] or [s for s in scored if s[1] >= top - 0.05]
+            m, c, _, o = max(fair, key=lambda s: s[0])
+            return o, round(m, 3), round(c, 3)
+
+        out = {}
+
+        def keep(name, samples, sr, m, c, how):
+            wav, seconds = qwen.wav_bytes(samples, sr)
+            out[name] = {"wav": wav, "seconds": seconds, "match": m, "heard": c, "how": how}
+
+        # A: the whole script in ONE take, cloned from the locked clip.
+        wavs, sr = base.generate_voice_clone(text=[whole] * takes, language=["English"] * takes, voice_clone_prompt=[main] * takes)
+        o, m, c = best(wavs, sr, whole)
+        keep("A-locked-one-take", qwen.tighten(o, sr), sr, m, c,
+             f"whole script in one take, cloned from the locked clip (best of {takes})")
+
+        # C: the whole script in ONE take, cloned from the locked clip followed by two mood clips (same voice), so the
+        # reference itself shows the range of delivery.
+        mix = [ref]
+        words = [locked[1]]
+        for name in qwen.LAB_MIX:
+            if name in moods:
+                audio, rate = sf.read(io.BytesIO(moods[name][0]), dtype="float32")
+                mix += [np.zeros(int(ref_sr * 0.4), dtype=np.float32), audio]
+                words.append(moods[name][1])
+        mixed = base.create_voice_clone_prompt(ref_audio=(np.concatenate(mix), ref_sr), ref_text=" ".join(words))[0]
+        wavs, sr = base.generate_voice_clone(text=[whole] * takes, language=["English"] * takes, voice_clone_prompt=[mixed] * takes)
+        o, m, c = best(wavs, sr, whole)
+        keep("C-locked-mixed-ref-one-take", qwen.tighten(o, sr), sr, m, c,
+             f"whole script in one take, cloned from the locked clip + the {' and '.join(qwen.LAB_MIX)} mood clips (best of {takes})")
+
+        # D: the whole script PERFORMED in one take by the voice-design model from the locked voice's own casting
+        # description (how the locked clip was born), the take most like the locked clip kept.
+        design = self._model("design")
+        k = takes + 1
+        note = f"{qwen.VOICE_PERSONAS.get(voice, qwen.DEADPAN_PERSONA)} {qwen.WHOLE_READ}{qwen.NO_LAUGH}"
+        wavs, sr = design.generate_voice_design(text=[whole] * k, language=["English"] * k, instruct=[note] * k)
+        o, m, c = best(wavs, sr, whole)
+        keep("D-performed-one-take", qwen.tighten(o, sr), sr, m, c,
+             f"whole script performed in one take from the locked voice's casting description (best of {k} by voice match)")
+        ref_wav, ref_s = qwen.wav_bytes(ref, ref_sr)
+        out["0-locked-clip"] = {"wav": ref_wav, "seconds": ref_s, "match": 1.0, "heard": 1.0, "how": "the locked clip itself"}
+        return out
 
     @modal.method()
     def mood_candidates(self, voice: str = "british", takes: int = 4) -> dict:
@@ -1317,6 +1810,21 @@ def _make_video(key: str, script: dict) -> dict:
     spoken = narrate(reel, voice=settings.get("voice"), tone=settings.get("tone"), speed=settings.get("voice_speed"),
                      lock=settings.get("voice_lock"), captions=short)
     drawn, places, object_notes = _objects_for(reel) if short else ({}, {}, [])
+    # No quiet icon fallbacks (owner, 2026-12-10: "using too much icons instead of making the objects ... same box
+    # icon for duck and other things"): when the drawings failed because Gemini was busy, wait and try again in an
+    # hour (the runner's retry) instead of shipping boxes. Only the last attempt may fall back, so a day isn't lost.
+    # Never icons (owner, 2026-12-10: "Don't use icons ... Icons ugly"): any thing without a drawing stops the
+    # video; it's retried in an hour (the runner) and the owner is told. A missing PLACE only waits while Gemini is
+    # busy; on the last attempt a standard set (not an icon) may stand in.
+    if short:
+        from episodes import runner as _runner
+        no_thing = [n for n in object_notes if "no usable drawing" in n and "used an icon" in n]
+        busy_place = [n for n in object_notes if "no usable drawing" in n and "standard set" in n
+                      and any(w in n for w in ("not reviewed", "no drawing came back", "GeminiBusy", "busy"))]
+        last_try = (_runner.episode(key) or {}).get("attempts", 0) >= _runner.MAX_ATTEMPTS - 1
+        if no_thing or (busy_place and not last_try):
+            raise RuntimeError(f"couldn't draw {len(no_thing)} thing(s) and {len(busy_place)} place(s) (Gemini busy or "
+                               "failing); no icons, so trying again in an hour. /redo to try now")
     track = None
     if short and settings.get("music") == "on":       # background music for the Short's mood (voice/music.py)
         from voice import music
@@ -1534,6 +2042,472 @@ def reel_demo(voice: str = "british", tone: str = "deadpan", speed: int = 100, l
     print(f"Rendered {out['timeline']['seconds']:.0f}s reel in {time.time() - started:.0f}s -> {name} (+ .voice.wav)")
     if out.get("notes"):
         print("Stage notes: " + "; ".join(out["notes"]))
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=300)
+def _resend_script(key: str) -> str:
+    """After a hand fix to episodes/<key>/script.json: rebuild script.txt from it and send the script message and
+    the full file to the owner on Telegram, as /script does."""
+    import bot
+    from episodes import runner
+    from script import reel_writer
+    from services import store
+    volume.reload()
+    ep = runner.episode(key)
+    script = store.read(f"episodes/{key}/script.json")
+    if not ep or not script:
+        return f"no episode/script for {key}"
+    readable = reel_writer.as_readable(script) if script.get("format") == "short" else None
+    if readable:
+        store.path(f"episodes/{key}/script.txt").write_text(readable, encoding="utf-8")
+        volume.commit()
+    bot.send_script(ep, script, readable)
+    volume.commit()
+    return f"sent {key}: last line: {script['beats'][-1]['say'] if script.get('beats') else '?'}"
+
+
+@app.local_entrypoint()
+def resend_script(key: str):
+    """modal run modal_app.py::resend_script --key 2026-12-10"""
+    print(_resend_script.remote(key))
+
+
+@app.function(image=render_image, cpu=2.0, timeout=600, block_network=True)
+def _probe_video(data: bytes) -> dict:
+    """A video the owner sends (sealed: no network, no secrets): stream lengths, the last 12 s of audio as WAV and
+    frames from the end, for checking an ending that feels cut off."""
+    import json
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        src = f"{d}/in.mp4"
+        open(src, "wb").write(data)
+        info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type,duration",
+                                          "-of", "json", src], capture_output=True, text=True, timeout=60).stdout or "{}")
+        total = float(info.get("format", {}).get("duration") or 0)
+        start = max(0.0, total - 12)
+        subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start}", "-i", src, "-ac", "1", "-ar", "16000", f"{d}/end.wav"],
+                       timeout=120)
+        frames = {}
+        for back in (4.0, 2.0, 1.0, 0.3):
+            t = max(0.0, total - back)
+            subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t}", "-i", src, "-frames:v", "1", "-vf", "scale=360:-2",
+                            f"{d}/f.png", "-y"], timeout=60)
+            try:
+                frames[f"{back}"] = open(f"{d}/f.png", "rb").read()
+            except OSError:
+                pass
+        wav = open(f"{d}/end.wav", "rb").read() if os.path.exists(f"{d}/end.wav") else b""
+    return {"info": info, "total": total, "end_start": start, "end_wav": wav, "frames": frames}
+
+
+@app.local_entrypoint()
+def probe_video(path: str):
+    """What happens at the end of a video: stream lengths, the words in its last 12 s, frames near the end
+    (saved beside the scratch folder as probe-*.png)."""
+    import tempfile
+    out = _probe_video.remote(open(path, "rb").read())
+    print("streams:", out["info"])
+    if out["end_wav"]:
+        words = Narrator().hear.remote(out["end_wav"], 0.0, 12.0)
+        print("last 12 s said:", " ".join(f"{w}@{s + out['end_start']:.1f}" for w, s, _ in words))
+    folder = tempfile.gettempdir()
+    for back, png in out["frames"].items():
+        name = os.path.join(folder, f"probe-end-minus-{back}s.png")
+        open(name, "wb").write(png)
+        print("frame:", name)
+
+
+@app.function(image=render_image, cpu=2.0, timeout=600)
+def _render_typecheck() -> str:
+    """TypeScript check of the renderer (render/src) where its packages live, before a change reaches a real render."""
+    import subprocess
+    out = subprocess.run("cd /root/render && npx tsc --noEmit -p tsconfig.json", shell=True, capture_output=True, text=True,
+                         timeout=500)
+    return f"exit {out.returncode}\n{out.stdout[-6000:]}{out.stderr[-2000:]}"
+
+
+@app.local_entrypoint()
+def render_typecheck():
+    """modal run modal_app.py::render_typecheck: TypeScript errors in render/src (none = 'exit 0')."""
+    print(_render_typecheck.remote())
+
+
+@app.function(image=qwen_tts_image, cpu=1.0, timeout=600)
+def _pitch_shift(wav: bytes, semitones: list) -> dict:
+    """The same take with only its pitch moved (tempo kept), once per value (voice/qwen.py faster). No secrets."""
+    from voice import qwen
+    return {str(s): qwen.faster(wav, 1.0, float(s)) for s in semitones}
+
+
+@app.local_entrypoint()
+def pitch_variants(wav: str, shifts: str = "-1,-2,-3"):
+    """Pitch-only variants of a local WAV (owner, 2026-12-09: "change just the pitch ... a little bit softer,
+    everything else as it is") -> <wav>-pitch<N>.wav beside it."""
+    with open(wav, "rb") as fh:
+        data = fh.read()
+    values = [float(s) for s in shifts.split(",") if s.strip()]
+    for s, out in _pitch_shift.remote(data, values).items():
+        name = wav.removesuffix(".wav") + f"-pitch{float(s):+g}.wav"
+        with open(name, "wb") as fh:
+            fh.write(out)
+        print(f"-> {name}")
+
+
+gemini_tts_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .pip_install("google-genai>=2.25.0")                  # Google's own SDK: the TTS voices API is new (v1beta)
+    .add_local_dir(os.path.join(_HERE, "voice"), "/root/voice", ignore=["__pycache__", "refs"])
+)
+
+
+@app.function(image=gemini_tts_image, volumes={"/data": volume}, timeout=1800,
+              secrets=[modal.Secret.from_name("ytauto", required_keys=["GEMINI_API_KEY"]),
+                       modal.Secret.from_name(f"{APP_NAME}-gemini-2")])
+def _gemini_voice_lab(lines: list, folder: str, voices: list | None = None, designs: bool = True, most: int = 4,
+                      search: str = "", modes: str = "dry", fallback_design: str = "", takes: int = 1) -> dict:
+    """Free Gemini TTS voice test (voice/gemini_tts.py): the British male library voices listed, the `most` likeliest
+    (or the given voice ids, or the voices whose name/description matches `search`) reading the whole script in ONE
+    request each with a style per sentence (one clip per mode in `modes`: dry, feel), plus voices designed from
+    cast-3's description (saved to the project, so they're fixed). When `search` finds nothing, a voice is designed
+    from `fallback_design` instead (AI Studio's Voice Design presets aren't library voices). Every clip goes to the
+    volume under /data/<folder>/ as soon as it's made, with report.txt. Gemini keys only, never printed."""
+    import base64
+    import time
+
+    from google import genai
+
+    from voice import gemini_tts as gt
+    _gemini_only()
+    keys = [k for k in (os.environ.get("GEMINI_API_KEY", "").strip(), os.environ.get("GEMINI_API_KEY_2", "").strip()) if k]
+    clients = [genai.Client(api_key=k, http_options={"api_version": "v1beta"}) for k in keys]
+    os.makedirs(f"/data/{folder}", exist_ok=True)
+    report, saved = [], []
+
+    def note(msg: str):
+        report.append(msg)
+        print(msg, flush=True)
+
+    def err(exc) -> str:
+        text = str(exc)
+        for k in keys:
+            text = text.replace(k, "***")
+        return text[:400]
+
+    def busy(exc) -> bool:
+        t = str(exc).lower()
+        return "429" in t or "resource_exhausted" in t or "quota" in t or "rate" in t
+
+    def save(name: str, data: bytes):
+        with open(f"/data/{folder}/{name}.wav", "wb") as fh:
+            fh.write(data)
+        saved.append(name)
+        with open(f"/data/{folder}/report.txt", "w", encoding="utf-8") as fh:
+            fh.write("\n".join(report) + "\n")
+        volume.commit()
+
+    def any_key(job):
+        """job(client) on our key, then the second key when the first is out of free quota; one wait and retry."""
+        last = None
+        for round_ in range(2):
+            for c in clients:
+                try:
+                    return job(c)
+                except Exception as exc:
+                    last = exc
+                    if not busy(exc):
+                        raise
+            if round_ == 0:
+                time.sleep(40)
+        raise last
+
+    def speak(client, voice_id: str, mode: str = "dry") -> bytes:
+        cfg = {"speech_config": [{"voice": voice_id}]}
+        try:
+            out = client.interactions.create(model=gt.MODEL, input=[{"type": "user_input", "content": gt.items(lines, mode)}],
+                                             response_format={"type": "audio"}, generation_config=cfg)
+        except Exception as exc:
+            if busy(exc):
+                raise
+            note(f"  (a style per sentence was refused: {err(exc)}; trying one style for the whole script)")
+            whole = [{"type": "text", "text": " ".join(l["text"] for l in lines),
+                      "annotations": [{"type": "speech_metadata", "style": gt.WHOLE_STYLE}]}]
+            out = client.interactions.create(model=gt.MODEL, input=[{"type": "user_input", "content": whole}],
+                                             response_format={"type": "audio"}, generation_config=cfg)
+        return base64.b64decode(out.output_audio.data)
+
+    def plain(x) -> str:
+        if isinstance(x, (list, tuple)):
+            return ", ".join(plain(i) for i in x)
+        return "" if x is None else str(getattr(x, "value", x))
+
+    def library(**filters) -> list[dict]:
+        out = []
+        try:
+            resp = clients[0].voices.list(page_size=1000, **filters)
+            for v in resp.voices or []:
+                out.append({k: plain(getattr(v, k, None)) for k in ("id", "display_name", "language_code", "accent", "gender",
+                                                                    "pitch", "persona", "contexts", "description")})
+        except Exception as exc:
+            note(f"Listing the voice library ({filters}) failed: {err(exc)}")
+        return out
+
+    def designed(c, name: str, desc: str, gender: str | None = "male", language: str | None = "en-GB"):
+        """A voice designed from a description and saved to the project: (id, preview WAV)."""
+        voice = {"model": gt.MODEL, "type": "prompted", "display_name": f"OmniteK {name}", "prompted": {"input": desc}}
+        voice.update({k: v for k, v in (("gender", gender), ("language_code", language)) if v})
+        made = c.voices.create(store=True, voice=voice)
+        sample = getattr(made, "sample_audio", None)
+        return made.id, (base64.b64decode(sample.data) if sample and sample.data else b"")
+
+    mode_list = [m for m in modes.split(",") if m in gt.MODES] or ["dry"]
+    chosen = []
+    if voices:
+        chosen = [{"id": i, "display_name": i} for i in voices]
+    elif search:
+        found = library(search=search)
+        note(f"Library voices matching '{search}': {len(found)}")
+        for v in found:
+            note(f"  {v['display_name']} [{v['id']}] {v['language_code']} {v['accent']} {v['gender']} | {v['description']}")
+        chosen = found[:most]
+        if not chosen and fallback_design:
+            note(f"Not a library voice (AI Studio's Voice Design presets aren't), so designing one from: {fallback_design}")
+            try:
+                voice_id, preview = any_key(lambda c: designed(c, gt.slug(search), fallback_design, None, None))
+            except Exception as exc:
+                if busy(exc):
+                    raise
+                note(f"  (needed a gender and language: {err(exc)})")
+                voice_id, preview = any_key(lambda c: designed(c, gt.slug(search), fallback_design))
+            note(f"  saved as {voice_id}")
+            if preview:
+                save(f"D0-{gt.slug(search)}-preview", preview)
+            chosen = [{"id": voice_id, "display_name": search, "description": f"designed: {fallback_design}"}]
+    else:
+        listed = library(language_code=["en-GB"], gender=["male"])
+        note(f"British male voices in Gemini's library: {len(listed)}")
+        for v in sorted(listed, key=lambda v: -gt.score(v)):
+            note(f"  {v['display_name']} [{v['id']}] {v['accent']} {v['pitch']} | {v['persona']} | {v['description']}")
+        chosen = gt.pick(listed, most)
+    note(f"Reading the script with: {', '.join(v['display_name'] for v in chosen) or 'none'} (styles: {', '.join(mode_list)})")
+    for n, v in enumerate(chosen, 1):
+        for mode, take in [(m, t) for m in mode_list for t in range(1, max(1, takes) + 1)]:
+            tag = (f"L{n}-{gt.slug(v['display_name'])}" + (f"-{mode}" if len(mode_list) > 1 or mode == "none" else "")
+                   + (f"-take{take}" if takes > 1 else ""))
+            try:
+                data = any_key(lambda c: speak(c, v["id"], mode))
+                note(f"{tag} [{v['id']}]: {v.get('description', '')}")
+                save(tag, data)
+            except Exception as exc:
+                note(f"{tag} failed: {err(exc)}")
+    if designs:
+        for n, (name, desc) in enumerate(gt.DESIGNS, 1):
+            def design(c, name=name, desc=desc):
+                voice_id, preview = designed(c, name, desc)
+                return voice_id, preview, speak(c, voice_id)
+            try:
+                voice_id, preview, data = any_key(design)
+                note(f"D{n} designed '{name}' saved as {voice_id}: {desc}")
+                if preview:
+                    save(f"D{n}-{name}-preview", preview)
+                save(f"D{n}-{name}", data)
+            except Exception as exc:
+                note(f"D{n} designing '{name}' failed: {err(exc)}")
+    with open(f"/data/{folder}/report.txt", "w", encoding="utf-8") as fh:
+        fh.write("\n".join(report) + "\n")
+    volume.commit()
+    return {"names": saved, "report": report}
+
+
+@app.function(image=gemini_tts_image, timeout=900,
+              secrets=[modal.Secret.from_name("ytauto", required_keys=["GEMINI_API_KEY"]),
+                       modal.Secret.from_name(f"{APP_NAME}-gemini-2")])
+def _gemini_speak(lines: list, voice_id: str = "", mode: str = "") -> bytes:
+    """The whole script read by the channel's Gemini narrator in ONE request (voice/gemini_tts.py NARRATOR_VOICE,
+    no direction): WAV bytes. The saved voice lives in key 1's project; a busy key waits once and tries again."""
+    import base64
+    import time
+
+    from google import genai
+
+    from voice import gemini_tts as gt
+    _gemini_only()
+    # A hung request sat until the 900 s function limit twice (2026-12-09), even with the client's own timeout set:
+    # the library's quiet retries are switched off and every call runs against a hard deadline of our own.
+    import threading
+
+    key = os.environ["GEMINI_API_KEY"].strip()
+    client = genai.Client(api_key=key, http_options={"api_version": "v1beta", "timeout": 170_000,
+                                                     "retry_options": {"attempts": 1}})
+
+    def one_call() -> bytes:
+        box: dict = {}
+
+        def run():
+            try:
+                out = client.interactions.create(
+                    model=gt.MODEL, input=[{"type": "user_input", "content": gt.items(lines, mode or gt.NARRATOR_MODE)}],
+                    response_format={"type": "audio"},
+                    generation_config={"speech_config": [{"voice": voice_id or gt.NARRATOR_VOICE}]})
+                box["data"] = base64.b64decode(out.output_audio.data)
+            except Exception as exc:                     # noqa: BLE001 - reported below without the key
+                box["error"] = exc
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        worker.join(180)
+        if worker.is_alive():
+            raise TimeoutError("no answer from Gemini in 3 minutes")
+        if "error" in box:
+            raise box["error"]
+        return box["data"]
+
+    last = None
+    for attempt in range(3):
+        try:
+            data = one_call()
+            if len(data) > 48000:                       # at least a second of audio
+                return data
+            last = RuntimeError("Gemini returned almost no audio")
+        except Exception as exc:
+            last = RuntimeError(f"{type(exc).__name__}: {str(exc).replace(key, '***')[:300]}")
+        print(f"Gemini voice attempt {attempt + 1} failed: {last}", flush=True)
+        if attempt < 2:
+            time.sleep(20 * (attempt + 1))
+    raise RuntimeError(f"Gemini voice failed 3 times: {last}")
+
+
+@app.local_entrypoint()
+def narrator_test(script_json: str = "data/test_scripts/voice-on-device-ai.json"):
+    """The daily narration path for a saved script (Gemini take -> cut into lines, captions timed), voice only:
+    -> data/test_voices/narrator-<time>/ (each line + the lines joined)."""
+    import io
+    import json
+    import time
+    import wave
+
+    with open(os.path.join(_HERE, script_json), encoding="utf-8") as fh:
+        lines = json.load(fh)["lines"]
+    script = {"title": "narrator test", "scenes": [{"id": l["id"], "narration": l["text"], "note": l.get("note", ""),
+                                                    "joke": l.get("joke", False)} for l in lines]}
+    out = narrate(script, voice="gemini", captions=True)
+    folder = os.path.join(_HERE, "data", "test_voices", f"narrator-{time.strftime('%m%d-%H%M')}")
+    os.makedirs(folder, exist_ok=True)
+    frames, rate, width = [], 24000, 2
+    for l in lines:
+        data = out["wavs"][l["id"]]
+        with open(os.path.join(folder, f"{l['id']}.wav"), "wb") as fh:
+            fh.write(data)
+        with wave.open(io.BytesIO(data)) as w:
+            rate, width = w.getframerate(), w.getsampwidth()
+            frames += [w.readframes(w.getnframes()), b"\0" * int(rate * 0.25) * width]
+    with wave.open(os.path.join(folder, "all-lines.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(width)
+        w.setframerate(rate)
+        w.writeframes(b"".join(frames))
+    print(f"{out['model']}\n" + "\n".join(f"{l['id']}: {out['durations'][l['id']]:.2f}s | "
+                                           f"{' '.join(w[0] for w in (out.get('words') or {}).get(l['id'], []))}" for l in lines)
+          + f"\n-> {folder}")
+
+
+@app.local_entrypoint()
+def gemini_voices(script_json: str = "data/test_scripts/voice-on-device-ai.json", voices: str = "", designs: bool = True,
+                  most: int = 4, search: str = "", modes: str = "dry", fallback_design: str = "", takes: int = 1):
+    """FREE Gemini TTS voice test (no GPU, no render): the script read whole by the likeliest British male library
+    voices (--voices id1,id2 to choose, or --search "The Mad Scientist" with --fallback-design "<its description>"
+    for an AI Studio Voice Design preset) and by voices designed from cast-3's description (--no-designs to skip)
+    -> data/test_voices/gemini-<time>/ (+ report.txt). --modes dry,feel: also a take with the feelings only, so a
+    character voice keeps its own personality; "none" = no direction at all (the voice as its preview). --takes N:
+    N readings each. Clips are saved on the volume first."""
+    import json
+    import time
+
+    from voice import pronounce
+    with open(os.path.join(_HERE, script_json), encoding="utf-8") as fh:
+        lines = json.load(fh)["lines"]
+    for line in pronounce.fix_lines(lines, None):
+        if "speak" in line:
+            line["text"] = line.pop("speak")
+    folder = f"test_voices/gemini-{time.strftime('%m%d-%H%M')}"
+    print(f"Saving to the volume: {folder}", flush=True)
+    out = _wait(_gemini_voice_lab.spawn(lines, folder, [v for v in voices.split(",") if v.strip()] or None, designs, most,
+                                        search, modes, fallback_design, takes))
+    local = os.path.join(_HERE, "data", *folder.split("/"))
+    os.makedirs(local, exist_ok=True)
+    for name in out["names"]:
+        with open(os.path.join(local, f"{name}.wav"), "wb") as fh:
+            for chunk in volume.read_file(f"{folder}/{name}.wav"):
+                fh.write(chunk)
+    with open(os.path.join(local, "report.txt"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out["report"]) + "\n")
+    print("\n".join(out["report"][-12:]) + f"\n-> {local}")
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=2400)
+def _voice_lab_run(lines: list, folder: str, current: bool = False) -> dict:
+    """Narrator.voice_lab (+ the daily run's way with current) in the cloud, every clip saved to the volume under
+    /data/<folder>/ before anything comes back, so a dropped connection on the PC loses nothing. No secrets."""
+    import io
+    import wave
+
+    lab = Narrator().voice_lab.spawn(lines)
+    now = Narrator().speak.spawn(lines, "british", "deadpan", 1.0, "acted", False) if current else None
+    results = lab.get()
+    if now is not None:
+        spoken = now.get()
+        frames, rate, width = [], 24000, 2
+        for line in lines:                                # the lines as the video had them, 0.3 s apart
+            with wave.open(io.BytesIO(spoken["wavs"][line["id"]])) as w:
+                rate, width = w.getframerate(), w.getsampwidth()
+                frames += [w.readframes(w.getnframes()), b"\0" * int(rate * 0.3) * width]
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(width)
+            w.setframerate(rate)
+            w.writeframes(b"".join(frames[:-1]))
+        acted = spoken.get("match") or {}
+        results["N-now-daily-run"] = {"wav": buf.getvalue(), "seconds": round(sum(spoken["durations"].values()), 1),
+                                      "match": min(acted.values()) if acted else None, "heard": None,
+                                      "how": f"{spoken.get('model')}; acted lines' match {acted}"}
+    os.makedirs(f"/data/{folder}", exist_ok=True)
+    report = []
+    for name, r in sorted(results.items()):
+        with open(f"/data/{folder}/{name}.wav", "wb") as fh:
+            fh.write(r["wav"])
+        report.append(f"{name}: {r['seconds']:.1f}s, match {r['match']}, heard {r['heard']} | {r['how']}")
+    with open(f"/data/{folder}/report.txt", "w", encoding="utf-8") as fh:
+        fh.write("\n".join(report) + "\n")
+    volume.commit()
+    return {"names": sorted(results), "report": report}
+
+
+@app.local_entrypoint()
+def voice_lab(script_json: str = "data/test_scripts/voice-on-device-ai.json", current: bool = False):
+    """Voice only, no Gemini, no render: one script read several ways in the locked voice (Narrator.voice_lab), plus
+    (--current) how the daily run voices it now -> data/test_voices/lab-<time>/. Every way reads the whole script in
+    ONE take, so the voice can't switch mid-way (owner, 2026-12-09: "remove whatever is needed to make the entire
+    script voice stay consistent ... just for this test"). Clips are saved on the volume first (test_voices/lab-<time>/:
+    `modal volume get omnitek-data test_voices/lab-<time>` if the PC's connection drops)."""
+    import json
+    import time
+
+    from voice import pronounce
+    with open(os.path.join(_HERE, script_json), encoding="utf-8") as fh:
+        lines = json.load(fh)["lines"]
+    for line in pronounce.fix_lines(lines, None):        # grammar rules only: no Gemini
+        if "speak" in line:
+            line["text"] = line.pop("speak")
+    started, folder = time.time(), f"test_voices/lab-{time.strftime('%m%d-%H%M')}"
+    print(f"Saving to the volume: {folder}", flush=True)
+    out = _wait(_voice_lab_run.spawn(lines, folder, current))
+    local = os.path.join(_HERE, "data", *folder.split("/"))
+    os.makedirs(local, exist_ok=True)
+    for name in out["names"]:
+        with open(os.path.join(local, f"{name}.wav"), "wb") as fh:
+            for chunk in volume.read_file(f"{folder}/{name}.wav"):
+                fh.write(chunk)
+    print("\n".join(out["report"]) + f"\n-> {local}\nDone in {time.time() - started:.0f}s")
 
 
 @app.local_entrypoint()
@@ -2045,7 +3019,7 @@ def second_key_check(models: str = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5
 
 @app.function(image=app_image, volumes={"/data": volume}, timeout=1800)
 def _motion_demo(scale: float = 0.5, beats: list | None = None, given: dict | None = None,
-                 given_scenes: dict | None = None) -> dict:
+                 given_scenes: dict | None = None, series: str = "") -> dict:
     """video/demo_motion.py (or a saved Short's beats) rendered as a Short: silent, fixed timings, objects and places
     from the library (the rest show their fallbacks). No Gemini."""
     import io
@@ -2056,7 +3030,7 @@ def _motion_demo(scale: float = 0.5, beats: list | None = None, given: dict | No
     volume.reload()
     scenes = [{"id": f"M{i + 1}", "narration": b["say"], "note": "", "do": b["do"]}
               for i, b in enumerate(beats or demo_motion.BEATS)]
-    script = {"title": "motion demo", "reel": True, "scenes": scenes}
+    script = {"title": "motion demo", "reel": True, "scenes": scenes, "series": series}
     rate = 24000
     wavs, durations = {}, {}
     for s in scenes:
@@ -2099,7 +3073,7 @@ def motion_demo(scale: float = 0.5, saved_short: str = ""):
     import json
     saved = json.load(open(os.path.join(_HERE, saved_short), encoding="utf-8")) if saved_short else {}
     beats = saved["short"]["beats"] if saved else None
-    out = _wait(_motion_demo.spawn(scale, beats, saved.get("objects"), saved.get("scenes")))
+    out = _wait(_motion_demo.spawn(scale, beats, saved.get("objects"), saved.get("scenes"), (saved.get("short") or {}).get("series", "")))
     print("drawn objects used:", out["drawn"])
     print("notes:", out["notes"])
     target = os.path.join(_HERE, "data", "test_videos", "motion-demo.mp4")
@@ -2319,6 +3293,45 @@ def fix(episode: str, sentences: str, drawings: str = "", theme: str = "", motif
     print(target)
 
 
+@app.function(image=render_image, volumes={"/data": volume}, timeout=3600, cpu=8.0, memory=16384)   # no secrets
+def _weekly_build(videos: list, out: str) -> dict:
+    """The week's Shorts in one widescreen video: each vertical Short centred on a blurred, darkened copy of itself,
+    one after another, their own sound kept. -> {"path", "seconds" per Short, "preview" (small copy for Telegram)}."""
+    import re
+    import subprocess
+    from pathlib import Path
+
+    volume.reload()
+    srcs = [Path("/data") / v for v in videos]
+    seconds = []
+    for src in srcs:
+        info = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", str(src)], capture_output=True, text=True).stderr
+        h, m, s = re.search(r"Duration: (\d+):(\d+):([\d.]+)", info).groups()
+        seconds.append(int(h) * 3600 + int(m) * 60 + float(s))
+    parts, joined = [], ""
+    for i in range(len(srcs)):
+        parts.append(f"[{i}:v]fps=30,split=2[b{i}][f{i}];"
+                     f"[b{i}]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=24:2,"
+                     f"eq=brightness=-0.18:saturation=0.8[bb{i}];[f{i}]scale=-2:1080,setsar=1[ff{i}];"
+                     f"[bb{i}][ff{i}]overlay=(W-w)/2:0,setsar=1,format=yuv420p[v{i}];"
+                     f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}]")
+        joined += f"[v{i}][a{i}]"
+    graph = ";".join(parts) + f";{joined}concat=n={len(srcs)}:v=1:a=1[v][a]"
+    target = Path("/data") / out
+    target.parent.mkdir(parents=True, exist_ok=True)
+    args = ["ffmpeg", "-nostdin", "-v", "error", "-y"]
+    for src in srcs:
+        args += ["-i", str(src)]
+    subprocess.run(args + ["-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium",
+                           "-crf", "20", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(target)],
+                   check=True, timeout=3000)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(target), "-vf", "scale=-2:540", "-c:v", "libx264",
+                    "-crf", "30", "-preset", "veryfast", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "/tmp/weekly_preview.mp4"],
+                   check=True, timeout=1200)
+    volume.commit()
+    return {"path": out, "seconds": seconds, "preview": Path("/tmp/weekly_preview.mp4").read_bytes()}
+
+
 @app.function(image=render_image, volumes={"/data": volume}, timeout=300)          # no secrets
 def _qa_sheet(video: str, times: list) -> bytes:
     """The visual check's contact sheet (video/qa.py): one frame at each time from a rendered video, in a grid with
@@ -2343,11 +3356,7 @@ def _visual_check(key: str, script: dict, out: dict, drawn: dict) -> tuple[dict,
     """Look at the finished Short and fix what's visibly wrong (video/qa.py): one vision call; when something
     noticeable is flagged, one restaging call and a re-render of just those sentences. Returns the (maybe patched)
     render result and a note for the review message. Never stops the video."""
-    import json
-    from pathlib import Path
-
-    from script import director
-    from services import llm, settings, store
+    from services import llm, settings
     from video import qa
     tl = out["timeline"]
     beats = script["beats"]
@@ -2360,9 +3369,28 @@ def _visual_check(key: str, script: dict, out: dict, drawn: dict) -> tuple[dict,
     worth = {f["n"]: f["problem"] for f in found if f["severity"] >= qa.FIX_AT}
     if not worth or settings.get("visual_fix") != "on":
         return out, f"visual check saw: {seen}"
+    try:
+        return _visual_fix(key, script, out, drawn, worth, seen)
+    except Exception as exc:                           # the video goes ahead as it was, with what was seen
+        return out, f"visual check saw: {seen}. Couldn't fix it by itself ({type(exc).__name__}: {str(exc)[:120]}); /redo tries again"
+
+
+def _visual_fix(key: str, script: dict, out: dict, drawn: dict, worth: dict, seen: str) -> tuple[dict, str]:
+    """The fixing half of _visual_check: restage the sentences in `worth` and re-render just those."""
+    import json
+    from pathlib import Path
+
+    from script import director
+    from services import llm, store
+    from video import qa
+    beats = script["beats"]
     new_beats, changed, note = director.restage(beats, script.get("title", ""), llm.tiered("write"), worth, set(drawn))
     if not changed:
         return out, f"visual check saw: {seen} ({note})"
+    # The render's container wrote this file: without a reload this one doesn't see it (FileNotFoundError on a first
+    # render), or sees the previous render's on a redo (owner, 2026-12-13: "visual checks skipped").
+    volume.commit()
+    volume.reload()
     inputs_path = Path("/data") / Path(out["path"]).with_suffix(".inputs.json")
     saved = json.loads(inputs_path.read_text(encoding="utf-8"))
     for n in changed:

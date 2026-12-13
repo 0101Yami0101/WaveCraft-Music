@@ -87,7 +87,7 @@ const Puff: React.FC<{x: number; y: number; age: number}> = ({x, y, age}) => (
                background: 'rgba(200,210,230,0.55)', opacity: Math.max(0, 0.6 - age / 22), filter: 'blur(2px)'}} />
 );
 
-const Haul: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme}> = ({act, A, B, local, frames, t}) => {
+const Haul: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme; seed?: string}> = ({act, A, B, local, frames, t}) => {
   const {start, arrive} = sendTiming('haul', frames);
   const e = local - FX_AT;
   if (e < 0) return null;
@@ -166,7 +166,7 @@ const Glow: React.FC<{x: number; y: number; color: string; f: number}> = ({x, y,
                background: `radial-gradient(circle, ${color}88, transparent 65%)`, opacity: 0.6 + 0.3 * Math.sin(f / 2)}} />
 );
 
-const Throw: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme}> = ({act, A, B, local, frames, t}) => {
+const Throw: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme; seed?: string}> = ({act, A, B, local, frames, t}) => {
   const {start, arrive} = sendTiming('throw', frames);
   const a = {x: A.x, y: A.y - A.h * 0.2}, b = {x: B.x, y: B.y - B.h * 0.25};
   if (local < FX_AT) return null;
@@ -185,7 +185,7 @@ const Throw: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; 
   );
 };
 
-const Fly: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme}> = ({act, A, B, local, frames, t}) => {
+const Fly: React.FC<{act: any; A: Box; B: Box; local: number; frames: number; t: Theme; seed?: string}> = ({act, A, B, local, frames, t}) => {
   const {start, arrive} = sendTiming('fly', frames);
   const a = port(A, B), b = port(B, A);
   if (local < start || local > arrive + 22) return null;

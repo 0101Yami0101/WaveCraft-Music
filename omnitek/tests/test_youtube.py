@@ -30,7 +30,8 @@ class Metadata(unittest.TestCase):
         meta = youtube.short_metadata(SCRIPT)
         self.assertEqual(meta["title"], "Why LLMs are slow #Shorts")                 # < > removed, filed as a Short
         self.assertIn("Your chip writes like a sloth. Here's the trick.", meta["description"])
-        self.assertIn("- Paper: https://arxiv.org/abs/1", meta["description"])
+        self.assertNotIn("arxiv.org", meta["description"])                             # no sources list (owner, 2026-12-09)
+        self.assertIn("#Shorts", meta["description"])
         self.assertIn("llms", meta["tags"])
         self.assertNotIn("why", meta["tags"])
 

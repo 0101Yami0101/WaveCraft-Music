@@ -233,6 +233,38 @@ def tighten(samples, sr: int, max_pause: float = MAX_PAUSE):
     return np.concatenate(parts)
 
 
+def tighten_inside(samples, sr: int, max_pause: float):
+    """Pauses inside a clip longer than `max_pause` shortened to it; its ends left as they are (a sentence cut from
+    one whole take keeps its natural breathing room)."""
+    import numpy as np
+
+    data = np.asarray(samples, dtype=np.float32)
+    win = max(1, int(sr * WINDOW))
+    n = data.size // win
+    if n < 3:
+        return data
+    rms = np.sqrt((data[:n * win].reshape(n, win) ** 2).mean(axis=1))
+    quiet = rms < float(rms.max()) * 0.03
+    keep = max(1, int(max_pause / WINDOW))
+    spoken = np.flatnonzero(~quiet)
+    if spoken.size == 0:
+        return data
+    first, last = int(spoken[0]), int(spoken[-1])
+    parts, i = [data[:first * win]], first
+    while i <= last:
+        j = i
+        while j <= last and quiet[j] == quiet[i]:
+            j += 1
+        if quiet[i] and j - i > keep:
+            head = keep // 2
+            parts += [data[i * win:(i + head) * win], data[(j - (keep - head)) * win:j * win]]
+        else:
+            parts.append(data[i * win:j * win])
+        i = j
+    parts.append(data[(last + 1) * win:])
+    return np.concatenate(parts)
+
+
 def syllables(text: str) -> int:
     """Rough English syllable count (vowel groups), for comparing how fast lines are spoken."""
     total = 0
@@ -411,6 +443,21 @@ def line_mood(feeling: str, joke: bool = False) -> str:
 NO_LAUGH = " Never laugh, chuckle or giggle; no laughter sounds, just the words."
 LAUGH_WORDS = {"ha", "haha", "hahaha", "hah", "heh", "hehe", "laugh", "laughs", "laughing", "laughter", "chuckle",
                "chuckles", "chuckling", "giggle", "giggles"}
+
+
+# Voice lab (owner, 2026-12-09: the video's voice "sounds nothing like the one we locked", "almost no acting",
+# "switching to another between sentences"). A whole script read in ONE take can't switch voices mid-way.
+WHOLE_READ = ("Reading a short, funny tech explainer in one go: calm and understated on the facts, quietly amused and "
+              "wry on the jokes, mock-serious on the dramatic lines, natural human pacing with small pauses between "
+              "sentences.")
+LAB_MIX = ("unimpressed", "amused")    # mood clips joined after the locked clip for the "mixed" reference
+
+
+def coverage(heard: list[tuple[str, float, float]], text: str) -> float:
+    """Share of the script's words the recogniser heard in a take (a skipped or garbled stretch lowers it)."""
+    got = {t for word, _, _ in heard for t in _tokens(word)}
+    said = _tokens(text)
+    return sum(1 for t in said if t in got) / max(1, len(said))
 
 
 def acting(persona: str, mood: str) -> str:

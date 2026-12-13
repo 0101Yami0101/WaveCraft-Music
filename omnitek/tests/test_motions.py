@@ -49,6 +49,12 @@ class Lasting(unittest.TestCase):
         self.assertEqual((actors["cup"]["fill"], actors["cup"]["fill_color"]), (0.6, "#8a5a2b"))
         self.assertEqual([m["type"] for m in states[1]["motions"]], ["hold", "pour"])
 
+    def test_a_character_pours_what_it_holds_not_itself(self):
+        states, _ = run([MAN, {"add": "pot", "thing": "teapot"}, {"add": "cup", "thing": "tea cup"}],
+                        [{"hold": "pot", "by": "man"}, {"pour": "man", "into": "cup", "stuff": "drops"}])
+        pour = [m for m in states[1]["motions"] if m["type"] == "pour"][0]
+        self.assertEqual(pour["id"], "pot")                 # the teapot tips, the man doesn't
+
     def test_a_held_thing_takes_no_stage_slot_and_can_be_dropped_or_given(self):
         states, _ = run([MAN, {"add": "pal", "kind": "character", "role": "human"}, {"add": "box"}],
                         [{"hold": "box", "by": "man"}], [{"give": "box", "to": "pal"}], [{"drop": "box"}])
@@ -100,9 +106,9 @@ class Story(unittest.TestCase):
         from script import reel_writer
         beats = [{"say": "a", "do": [{"add": "w", "kind": "words", "words": ["The", "cat", "sat"]}]},
                  {"say": "b", "do": [{"set": "w", "words": ["The", "cat", "sat", "on"]}]},
-                 {"say": "c", "do": [{"set": "w", "words": ["Exact", "Match"]},
+                 {"say": "c.", "do": [{"set": "w", "words": ["Exact", "Match"]},
                                      {"send": "x", "from": "a", "to": "b", "words": ["zip", "zap"]}]}]
-        found = reel_writer._story_problems(beats)
+        found = [f for f in reel_writer._story_problems(beats) if "loop back" not in f]
         self.assertEqual(len(found), 1)
         self.assertIn("Exact", found[0])
 
@@ -214,7 +220,7 @@ class LoopingShorts(unittest.TestCase):
         tl = timeline.build(script, {"B1": 2.0, "B2": 2.0}, lead_in=timeline.REEL_LEAD_IN, gap=timeline.REEL_GAP,
                             outro=timeline.SHORT_OUTRO, tail=timeline.SHORT_TAIL)
         self.assertEqual(tl["outro_frames"], 0)
-        self.assertLess(tl["seconds"], 0.3 + 2 + 0.18 + 2 + 0.5)
+        self.assertLess(tl["seconds"], 0.3 + 2 + 0.18 + 2 + 1.0)        # a short hold on the last picture, no end card
         self.assertNotIn("ding", [k for _, k in sfx.cues([], 30, outro_at=None)])
 
 

@@ -32,6 +32,21 @@ def api(method: str, **payload) -> dict:
         return {}
 
 
+def download(file_id: str, max_bytes: int = 200_000) -> bytes:
+    """A file someone sent the bot (getFile, then the file URL), at most max_bytes. b"" when it can't be had."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    info = api("getFile", file_id=file_id)
+    path = info.get("file_path")
+    if not token or not path or int(info.get("file_size") or 0) > max_bytes:
+        return b""
+    try:
+        resp = requests.get(f"https://api.telegram.org/file/bot{token}/{path}", timeout=30)
+        return resp.content[:max_bytes] if resp.ok else b""
+    except Exception as exc:                 # noqa: BLE001
+        print(f"Telegram download failed: {type(exc).__name__}")
+        return b""
+
+
 def keyboard(rows: list[list[tuple[str, str]]]) -> dict:
     """[[("label", "callback data"), ...], ...] -> Telegram inline keyboard."""
     return {"inline_keyboard": [[{"text": t, "callback_data": d} for t, d in row] for row in rows]}

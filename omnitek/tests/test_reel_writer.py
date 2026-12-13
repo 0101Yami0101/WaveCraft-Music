@@ -134,9 +134,9 @@ class Writer(unittest.TestCase):
         self.assertEqual(reel_writer.borrowed_phrase("Why don't models get cold? They're surrounded by drafts."), "")
 
     def test_a_draft_that_misses_the_length_gets_a_second_try(self):
-        long_enough = GOOD + GOOD[1:4]                                               # 11 beats
+        long_enough = GOOD + GOOD[1:3]                                               # 10 beats (MIN_BEATS 10 since 2026-12-10)
         gem = FakeGemini(GOOD)
-        drafts = iter([GOOD, long_enough])
+        drafts = iter([GOOD[:4], long_enough])                                      # the first draft is too short
         original = gem.__call__
 
         def call(prompt, **kw):
@@ -145,7 +145,7 @@ class Writer(unittest.TestCase):
                 return {"title": "T", "beats": next(drafts)}
             return original(prompt, **kw)
         with mock.patch.object(reel_writer, "_staging_problems", return_value=[]):     # this test is about length only
-            out = reel_writer.write_short(TOPIC, SHEET, seconds=10, chat_json=call)
+            out = reel_writer.write_short(TOPIC, SHEET, seconds=22, chat_json=call)    # ~64 words fit the 22 s test range
         self.assertEqual(len(out["beats"]), len(long_enough))
 
     def test_only_lines_judged_real_jokes_are_marked(self):

@@ -6,6 +6,7 @@ An episode from picked topic to finished video:
                                                                             rendering -> video_ready
     video_ready -> video_approved / video_auto_approved (deadline) -> uploading -> published
          '-- redo_video (new voice + render) --> rendering
+    your own script file: script_sent (use_script) -> scripting (script/custom.py) -> script_ready, then as above
     any step can end in "failed" (retried from the stage that failed, up to MAX_ATTEMPTS, an hour apart),
     or "skipped" by you.
 
@@ -56,7 +57,7 @@ def due(now: float) -> list[str]:
     keys = []
     for ep in all_episodes():
         status = ep.get("status")
-        if status in ("topic_picked", "rewrite_requested") or status in NEEDS_VIDEO or status in NEEDS_UPLOAD:
+        if status in ("topic_picked", "rewrite_requested", "script_sent") or status in NEEDS_VIDEO or status in NEEDS_UPLOAD:
             keys.append(ep["date"])
         elif status in WORKING and now - ep.get("started_at", 0) > STUCK_MINUTES * 60:
             keys.append(ep["date"])                       # a run died mid-way
@@ -78,7 +79,8 @@ def claim(key: str, now: float) -> bool:
     elif video_stage:
         ep["status"] = "rendering"
     else:
-        ep["status"] = "researching" if not store.read(f"episodes/{key}/factsheet.json") else "scripting"
+        ready = ep.get("custom_pending") or store.read(f"episodes/{key}/factsheet.json")
+        ep["status"] = "scripting" if ready else "researching"
     ep["started_at"] = now
     _save(ep)
     return True
@@ -91,34 +93,25 @@ def recent_structures(limit: int = 4) -> list[str]:
 
 
 def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=None, grounding: bool = True) -> dict:
-    """Research (if not done yet) and write the script; then ask for approval."""
-    from research import factsheet, gather
-    from script import writer
-
+    """Research (if not done yet) and write the script, or prepare the one you sent; then ask for approval."""
     now = time.time() if now is None else now
     ep = episode(key)
+    own = bool(ep.get("custom_pending"))
     try:
-        sheet = store.read(f"episodes/{key}/factsheet.json")
-        if not sheet:
-            ep.update(status="researching", started_at=now)
-            _save(ep)
-            from services import llm
-            sources, notes = gather.gather(ep["topic"], fetch, grounding=grounding, chat_json=chat_json or llm.tiered("light"),
-                                           now=now)
-            sheet = factsheet.build(ep["topic"], sources, chat_json=chat_json)
-            sheet["notes"] = notes
-            store.write(f"episodes/{key}/factsheet.json", sheet)
-
+        sheet = None if own else _research(key, ep, fetch, now, chat_json, grounding)
         ep.update(status="scripting", started_at=time.time() if now is None else now)
         _save(ep)
-        fmt = settings.get("format")
-        if fmt == "short":
+        fmt = "short" if own else settings.get("format")
+        if own:
+            script, readable = _own_script(key, ep, chat_json)
+        elif fmt == "short":
             from script import reel_writer
             script = reel_writer.write_short(ep["topic"], sheet, tone=settings.get("tone"),
                                              note=ep.get("rewrite_note", ""), chat_json=chat_json)
             script.update(format="short", structure="short")
             readable = reel_writer.as_readable(script)
         else:
+            from script import writer
             script = writer.write(ep["topic"], sheet, minutes=settings.get("video_minutes"), tone=settings.get("tone"),
                                   recent_structures=recent_structures(), note=ep.get("rewrite_note", ""),
                                   chat_json=chat_json)
@@ -129,7 +122,8 @@ def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=No
 
         hours = settings.get("script_approve_hours")
         ep.update(status="script_ready", structure=script["structure"], title=script["title"], script_at=now, format=fmt,
-                  deadline=now + hours * 3600, error="", rewrite_note="")
+                  deadline=now + hours * 3600, error="", rewrite_note="", custom_script=own, custom_pending=False,
+                  attempts=0 if own else ep.get("attempts", 0))
         _save(ep)
         if hours == 0:
             approve(key, by="auto", now=now)
@@ -140,6 +134,58 @@ def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=No
         if notify:
             notify(episode(key), None, None)
     return episode(key)
+
+
+def _research(key: str, ep: dict, fetch, now: float, chat_json, grounding: bool) -> dict:
+    """The episode's fact sheet, made once."""
+    from research import factsheet, gather
+    from services import llm
+    sheet = store.read(f"episodes/{key}/factsheet.json")
+    if sheet:
+        return sheet
+    ep.update(status="researching", started_at=now)
+    _save(ep)
+    sources, notes = gather.gather(ep["topic"], fetch, grounding=grounding, chat_json=chat_json or llm.tiered("light"),
+                                   now=now)
+    sheet = factsheet.build(ep["topic"], sources, chat_json=chat_json)
+    sheet["notes"] = notes
+    store.write(f"episodes/{key}/factsheet.json", sheet)
+    return sheet
+
+
+def _own_script(key: str, ep: dict, chat_json) -> tuple[dict, str]:
+    """The script file you sent (use_script kept it), with its title and the rest made, and staged."""
+    from script import custom, reel_writer
+    recent = store.read("series/recent.json", default=[]) or []
+    old = store.read(f"episodes/{key}/script.json") or {}
+    script = custom.build(store.path(f"episodes/{key}/custom.txt").read_text(encoding="utf-8"),
+                          old.get("title") or ep["topic"]["title"], old, recent, chat_json)
+    script.update(format="short", structure="short")
+    if script["series"] != old.get("series"):
+        store.write("series/recent.json", (recent + [script["series"]])[-12:])
+    if ep["topic"].get("own_script"):                 # it started with your file: its topic is what the script is about
+        ep["topic"]["title"] = script["title"]
+    return script, reel_writer.as_readable(script)
+
+
+SWAPPABLE = ("topic_picked", "script_sent", "script_ready", "approved", "auto_approved", "rewrite_requested", "failed",
+             "video_ready")
+
+
+def use_script(key: str, text: str) -> bool:
+    """Your own script for episode <key> (checked by the bot already); production picks it up like any due step.
+    False when the episode can't take one right now. A finished video of the old script is dropped."""
+    ep = episode(key)
+    if not ep or ep.get("status") not in SWAPPABLE:
+        return False
+    folder = store.path(f"episodes/{key}")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "custom.txt").write_text(text, encoding="utf-8")
+    for old in ("video", "video_seconds", "video_note", "video_deadline"):
+        ep.pop(old, None)
+    ep.update(status="script_sent", custom_pending=True, attempts=0, error="", rewrite_note="")
+    _save(ep)
+    return True
 
 
 def _failed(key: str, ep: dict, exc: Exception, now: float) -> None:
@@ -208,7 +254,8 @@ def publish(key: str, upload, now: float | None = None, notify=None, set_thumb=N
         done = upload(key, script, ep)
         ep = episode(key)
         ep.update(status="published", youtube_id=done["id"], youtube_url=done["url"], published_at=now, error="",
-                  attempts=0, thumb_state="waiting" if ep.get("thumb") else "", thumb_tries=0)
+                  attempts=0, thumb_state="waiting" if ep.get("thumb") else "", thumb_tries=0,
+                  share=settings.get("social") == "on")      # Facebook + Instagram Reels (services/social.py)
         try:                                         # its lines and jokes join the memory later scripts must not repeat
             from script import freshness
             freshness.record(script, key)
@@ -226,6 +273,20 @@ def publish(key: str, upload, now: float | None = None, notify=None, set_thumb=N
     if notify:
         notify(episode(key))
     return episode(key)
+
+
+def retry_now(key: str | None = None) -> str:
+    """/retry: a failed episode is picked up on the next tick instead of an hour later, from the step that failed
+    (owner, 2026-12-12: "it runs automatically after one hour, but I wanna run it now")."""
+    eps = [episode(key)] if key else sorted((e for e in all_episodes() if e.get("status") == "failed"),
+                                            key=lambda e: e.get("failed_at") or 0, reverse=True)
+    ep = eps[0] if eps and eps[0] else None
+    if not ep or ep.get("status") != "failed":
+        return "Nothing has failed: there's nothing to retry."
+    ep.update(failed_at=0, attempts=min(ep.get("attempts", 0), MAX_ATTEMPTS - 1))
+    _save(ep)
+    return (f"🔁 Retrying {ep['date']} ({ep.get('title') or ep['topic']['title']}) now, from where it failed "
+            f"({str(ep.get('failed_stage', '')).replace('_', ' ')}).")
 
 
 def redo_video(key: str) -> str:
@@ -250,9 +311,15 @@ def rewrite(key: str, note: str = "") -> str:
     ep = episode(key)
     if not ep or ep["status"] not in ("script_ready", "approved", "auto_approved", "failed"):
         return "There's no script to rewrite."
+    if ep.get("custom_pending"):                       # your own script failed on the way: that's a retry
+        ep.update(status="script_sent")
+        _save(ep)
+        return "Trying your script again now."
     ep.update(status="rewrite_requested", rewrite_note=" ".join(note.split())[:500])
     _save(ep)
-    return "Rewriting" + (f" with your note: {ep['rewrite_note']}" if ep["rewrite_note"] else "") + ". A new version comes shortly."
+    return "Rewriting" + (f" with your note: {ep['rewrite_note']}" if ep["rewrite_note"] else "") + (
+        ". Gemini writes its own version in place of yours; send your file as a reply to go back to it."
+        if ep.get("custom_script") else ". A new version comes shortly.")
 
 
 def skip(key: str) -> str:
@@ -335,9 +402,12 @@ def restart(key: str, now: float | None = None) -> str:
         return f"It's {ep['status']} right now; send /restart again once that's done."
     for name in RESTART_FILES:
         store.path(f"episodes/{key}/{name}").unlink(missing_ok=True)
-    _save({"date": key, "status": "topic_picked", "topic": ep["topic"], "picked_by": ep.get("picked_by", "you"),
+    own = bool(ep.get("custom_script") or ep.get("custom_pending")) and store.path(f"episodes/{key}/custom.txt").is_file()
+    _save({"date": key, "status": "script_sent" if own else "topic_picked", "custom_pending": own, "topic": ep["topic"], "picked_by": ep.get("picked_by", "you"),
            "picked_at": now or time.time(), "restarted": ep.get("restarted", 0) + 1})
     note = " (it was on YouTube: delete it there if you haven't)" if ep.get("status") == "published" else ""
+    if own:
+        return f"🔁 Starting over from the script you sent: {ep['topic']['title']}{note}"
     return (f"🔁 Starting over: {ep['topic']['title']}{note}\nResearch and script take about 10 minutes; the script "
             "comes here for your OK.")
 

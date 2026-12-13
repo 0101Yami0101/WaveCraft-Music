@@ -19,7 +19,7 @@ class Stage(unittest.TestCase):
         a1, a2 = states[0]["actors"], states[1]["actors"]
         self.assertEqual(a1["pc"]["x"], states[0]["camera"]["x"])          # alone: centred
         self.assertLess(a2["pc"]["x"], a2["cloud"]["x"])                   # still there, slid left for the newcomer
-        self.assertEqual(a2["cloud"]["icon"], "cloud")                     # icon guessed from the id
+        self.assertEqual(a2["cloud"]["icon"], "obj:cloud|cloud")           # drawn from its label (no icons, 2026-12-10)
 
     def test_boxes_hold_children_and_grow(self):
         states, _ = run([{"add": "pc", "kind": "box"}, {"add": "gpu", "icon": "cpu", "in": "pc"}],
@@ -165,7 +165,7 @@ class Drama(unittest.TestCase):
         states, notes = run([{"add": "mem", "icon": "memory-stick"}, {"add": "bot", "kind": "character", "role": "robot"},
                              {"send": "brain", "from": "mem", "to": "bot", "style": "haul", "label": "the weights"}], [])
         act = states[0]["acts"][0]
-        self.assertEqual((act["type"], act["from"], act["to"], act["style"], act["icon"]), ("send", "mem", "bot", "haul", "brain"))
+        self.assertEqual((act["type"], act["from"], act["to"], act["style"], act["icon"]), ("send", "mem", "bot", "haul", "obj:the-weights|brain"))   # drawn, not an icon
         self.assertEqual(states[1]["acts"], [])                              # lasts one beat
         self.assertFalse([n for n in notes if "send" in n])
 
@@ -255,7 +255,7 @@ class Narration(unittest.TestCase):
         import config
         from services import settings
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(config, "DATA_DIR", tmp),                 mock.patch.dict("os.environ", {}, clear=False):
-            self.assertEqual((settings.get("voice"), settings.get("tone")), ("british", "deadpan"))
+            self.assertEqual((settings.get("voice"), settings.get("tone")), ("gemini", "deadpan"))   # Mad Scientist, 2026-12-09
             self.assertEqual(settings.set_value("voice", "Aiden"), "aiden")
             with self.assertRaises(ValueError):
                 settings.set_value("voice", "morgan freeman")

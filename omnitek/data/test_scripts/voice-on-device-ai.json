@@ -1,0 +1,17 @@
+{
+  "title": "What Is On-Device AI and Why Is It Trending?",
+  "why": "Voice-only test (owner, 2026-12-09): the last video's script, read in the locked voice with acting. No Gemini, no render.",
+  "lines": [
+    {"id": "B1", "text": "Gartner predicted seventy-five percent of enterprise data will ditch centralized clouds by 2025.", "note": "intrigued", "joke": false},
+    {"id": "B2", "text": "Right now, your phone sends every single query miles away to be processed.", "note": "mildly unimpressed", "joke": false},
+    {"id": "B3", "text": "That leaks privacy and drains cash on endless cloud token fees.", "note": "deadpan", "joke": false},
+    {"id": "B4", "text": "Lose signal, and your thousand-dollar phone becomes a very expensive brick.", "note": "amused", "joke": true},
+    {"id": "B5", "text": "Enter on-device AI, running models locally on dedicated neural chips.", "note": "mock-serious", "joke": false},
+    {"id": "B6", "text": "Massive AI models crush mobile memory, so engineers compress them ruthlessly.", "note": "matter-of-fact", "joke": false},
+    {"id": "B7", "text": "One 3.6-billion-parameter robot brain got squeezed sixty percent without losing its mind.", "note": "smug", "joke": true},
+    {"id": "B8", "text": "It now sips twenty-one watts, spending just five joules per decision.", "note": "dry", "joke": false},
+    {"id": "B9", "text": "The catch? Local hardware cannot multitask dozens of users, so queue up.", "note": "mildly unimpressed", "joke": true},
+    {"id": "B10", "text": "Up to seventy percent of business tasks move local, while heavy lifting stays cloud-bound.", "note": "amused", "joke": false},
+    {"id": "B11", "text": "Your phone stays fast, your wallet stays shut, and that is why.", "note": "smug", "joke": true}
+  ]
+}

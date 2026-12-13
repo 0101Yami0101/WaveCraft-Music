@@ -141,6 +141,22 @@ def to_top(n: int) -> str:
     return f"Now first in line: {queue[0]['title']}"
 
 
+def start_now(chosen: dict, now: float) -> str | None:
+    """Start `chosen` as today's next Short. Returns its episode key, or None when the day's cap is reached. As the
+    day's first Short it also settles the day's topic choice; an extra one leaves that as it is."""
+    key = day_key(now)
+    slot = free_slot(key)
+    if slot is None:
+        return None
+    if slot == key:
+        rec = record(key) or {"date": key, "suggestions": [], "report": {}, "candidates": 0, "error": ""}
+        rec.update(status="picked", chosen=0, picked_at=now, suggestions=[chosen] + [s for s in rec.get("suggestions", [])
+                                                                                  if not s.get("requested")])
+        store.write(_day(key), rec)
+    _start(slot, chosen, now)
+    return slot
+
+
 def run_queued(n: int = 1, now: float | None = None) -> str:
     """/run [n]: make a Short from queued topic n (default the top one) right now, with no topic search. It's taken
     off the queue. If today already has its Short, this one is an extra Short today (date-2, date-3...), up to the
@@ -152,25 +168,15 @@ def run_queued(n: int = 1, now: float | None = None) -> str:
         return "Nothing queued. Add a topic with /topic <idea>, then /run."
     if not 1 <= n <= len(queue):
         return f"Pick a number from 1 to {len(queue)} (see /queue)."
-    slot = free_slot(key)
-    if slot is None:
+    if free_slot(key) is None:
         return _cap_text(key)
     idea = queue[n - 1]["title"]
     chosen = queue[n - 1].get("topic") or _requested(idea)
     store.write(REQUESTS, queue[:n - 1] + queue[n:])
-    if slot != key:                                  # an extra Short today: the day's own record stays as it is
-        _start(slot, chosen, now)
+    slot = start_now(chosen, now)
+    if slot != key:
         return (f"▶️ Starting now (Short #{len(slots(key))} today): {idea}\nResearch and script take about 10 "
                 "minutes; the script comes here for your OK. /status shows where it's at.")
-    rec = record(key) or {"date": key, "suggestions": [], "report": {}, "candidates": 0, "error": ""}
-    rec.update(status="picked", chosen=0, picked_at=now, suggestions=[chosen] + [s for s in rec.get("suggestions", [])
-                                                                              if not s.get("requested")])
-    store.write(_day(key), rec)
-    past = store.read(HISTORY, default=[]) or []
-    past.append({"title": idea, "date": key})
-    store.write(HISTORY, past[-500:])
-    store.write(f"episodes/{key}.json", {"date": key, "status": "topic_picked", "topic": chosen, "picked_by": "you",
-                                         "picked_at": now})
     return (f"▶️ Starting now: {idea}\nResearch and script take about 10 minutes; the script comes here "
             "for your OK. /status shows where it's at.")
 

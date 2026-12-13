@@ -67,6 +67,25 @@ def record(script: dict, date: str) -> None:
     store.write(HISTORY, history[-KEEP:])
 
 
+def used_loops(history: list[dict], limit: int = 12) -> list[str]:
+    """The loop lines (each Short's last line) of the latest videos, newest last: a new Short writes its own."""
+    return [h["lines"][-1]["say"] for h in history[-limit:] if h.get("lines")]
+
+
+def loop_repeat(last: str, history: list[dict], limit: int = 12) -> str:
+    """An earlier video's loop line this one copies (the same words, or the same closing 3-word tail), else ""."""
+    mine = _words(last)
+    if not mine:
+        return ""
+    for old in used_loops(history, limit):
+        theirs = _words(old)
+        same_tail = len(mine) >= 3 and len(theirs) >= 3 and mine[-3:] == theirs[-3:]
+        same_lead = len(mine) >= 2 and mine[-2:] == theirs[-2:] and mine[-1] in ("why", "how")   # "...exactly why"
+        if mine == theirs or same_tail or same_lead:
+            return old
+    return ""
+
+
 def used_jokes(history: list[dict], limit: int = 30) -> list[str]:
     """The jokes already told, newest first."""
     out = []

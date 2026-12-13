@@ -64,6 +64,87 @@ const curve = (a: Pt, b: Pt, seed: number, pour: boolean) => {
   return {at, dir, dist};
 };
 
+// A pour follows gravity (owner, 2026-12-13: "just a curved line, doesn't look liquid at all"): it leaves the
+// spout moving sideways with a small lift, then falls ever more steeply into the target, like real liquid.
+const pourCurve = (a: Pt, b: Pt) => {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const dist = Math.max(1, Math.hypot(dx, dy));
+  const rise = Math.min(22, Math.abs(dx) * 0.05 + 6);   // barely lifts: liquid falls, it doesn't fly
+  const at = (q: number, lane = 0): Pt => ({x: a.x + dx * (1 - Math.pow(1 - q, 2)) + lane,
+                                            y: a.y + dy * q * q - rise * Math.sin(Math.PI * Math.min(1, q * 1.6)) * (1 - q)});
+  const dir = (q: number) => {
+    const p0 = at(Math.max(0, q - 0.01)), p1 = at(Math.min(1, q + 0.01));
+    return Math.atan2(p1.y - p0.y, p1.x - p0.x);
+  };
+  return {at, dir, dist};
+};
+
+// Lighter (k > 0) or darker (k < 0) version of a #rrggbb colour.
+const shade = (hex: string, k: number) => {
+  const h = hex.replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return hex;
+  const n = parseInt(h, 16);
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+};
+
+// A real-looking stream of liquid along a pour curve, from q0 to q1 (both 0-1): a body that is thick at the spout
+// and thins as it falls, wobbling, with a dark edge, a glossy highlight running down it, a few drips falling off it
+// and, once it reaches the target, a splash: a ring on the surface and droplets thrown up and out.
+const Liquid: React.FC<{c: ReturnType<typeof pourCurve>; q0: number; q1: number; landed: boolean; color: string; seed: number;
+                        local: number; fade: number}> = ({c, q0, q1, landed, color, seed, local, fade}) => {
+  const n = 30, thick = 34 + rnd(seed, 90) * 10;
+  const left: Pt[] = [], right: Pt[] = [], mid: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const q = q0 + ((q1 - q0) * i) / (n - 1);
+    const p = c.at(q), ang = c.dir(q);
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    const ends = Math.min(1, Math.sqrt(i / 2.2), Math.sqrt((n - 1 - i) / 2.2));          // rounded front and tail
+    const w = (thick / 2) * (1 - 0.35 * q) * (0.9 + 0.1 * Math.sin(i * 1.2 - local * 0.8)) * Math.max(0.25, ends);
+    left.push({x: p.x + nx * w, y: p.y + ny * w});
+    right.push({x: p.x - nx * w, y: p.y - ny * w});
+    mid.push({x: p.x + nx * w * 0.35, y: p.y + ny * w * 0.35});
+  }
+  const body = path([...left, ...right.reverse()]) + 'Z';
+  const drips = [0, 1, 2, 3].map((k) => {                  // drops falling off the stream now and then
+    const period = 16 + Math.floor(rnd(seed, 100 + k) * 10);
+    const age = (local + k * 7) % period;
+    const qa = 0.25 + rnd(seed, 110 + k) * 0.5;
+    if (qa < q0 || qa > q1) return null;
+    const p = c.at(qa), side = rnd(seed, 120 + k) < 0.5 ? -1 : 1;
+    const x = p.x + side * (6 + age * 1.6), y = p.y + age * age * 0.45;
+    const r = 3 + rnd(seed, 130 + k) * 3;
+    return <circle key={`d${k}`} cx={x} cy={y} r={r} fill={color} fillOpacity={0.9 * fade * (1 - age / period)} />;
+  });
+  let splash: React.ReactNode = null;
+  if (landed) {
+    const at = c.at(1);
+    const period = 14, age = local % period;
+    const ring = 16 + age * 4;
+    const drops = [0, 1, 2, 3, 4, 5].map((j) => {
+      const vx = (j - 2.5) * (2.6 + rnd(seed, 140 + j) * 1.5), vy = -(7 + rnd(seed, 150 + j) * 5), a2 = (local + j * 3) % period;
+      const x = at.x + vx * a2, y = at.y + vy * a2 + 0.9 * a2 * a2;
+      return y <= at.y + 4 ? <circle key={`s${j}`} cx={x} cy={y} r={3 + rnd(seed, 160 + j) * 3} fill={color} fillOpacity={0.9 * fade} /> : null;
+    });
+    splash = <g>
+      <ellipse cx={at.x} cy={at.y} rx={ring} ry={ring * 0.28} fill="none" stroke={shade(color, 0.5)} strokeWidth={4}
+               strokeOpacity={0.8 * fade * (1 - age / period)} />
+      <ellipse cx={at.x} cy={at.y} rx={thick * 0.6} ry={thick * 0.2} fill={shade(color, 0.6)} fillOpacity={0.7 * fade} />
+      {drops}
+    </g>;
+  }
+  return (
+    <Svg>
+      <path d={body} fill={color} fillOpacity={0.95 * fade} stroke={shade(color, -0.35)} strokeOpacity={0.8 * fade} strokeWidth={3}
+            strokeLinejoin="round" style={{filter: `drop-shadow(0 0 8px ${shade(color, 0.2)})`}} />
+      <path d={path(mid)} stroke="#ffffff" strokeOpacity={0.55 * fade} strokeWidth={Math.max(3, thick * 0.16)} fill="none"
+            strokeLinecap="round" strokeDasharray="26 30" strokeDashoffset={-local * 7} />
+      {drips}
+      {splash}
+    </Svg>
+  );
+};
+
 const path = (pts: Pt[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 
 const Svg: React.FC<{children: React.ReactNode}> = ({children}) => (
@@ -124,7 +205,7 @@ export const Flow: React.FC<FlowProps> = (props) => {
   const kind = props.kind || kindOf(stuff);
   const color = props.color || (kind === 'bolt' ? '#ffd166' : kind === 'wisp' ? '#dff4ff' : kind === 'ripple' ? '#7ff3ff' : '#ffffff');
   if (local < start || local > end + 16) return null;
-  const c = curve(a, b, seed, kind === 'pour');
+  const c = kind === 'pour' ? pourCurve(a, b) : curve(a, b, seed, false);
   const span = Math.max(12, end - start);
   const fade = local > end ? 1 - (local - end) / 16 : 1;
   const g = clamp01((local - start) / (8 + rnd(seed, 9) * 6));
@@ -204,14 +285,8 @@ export const Flow: React.FC<FlowProps> = (props) => {
     }
   } else if (kind === 'pour') {
     const grow = clamp01((local - start) / 10), drain = local > end - 8 ? clamp01((local - (end - 8)) / 10) : 0;
-    if (grow > drain) {
-      const thick = 10 + rnd(seed, 90) * 6;
-      const pts = Array.from({length: 20}, (_, i) => c.at(drain + ((grow - drain) * i) / 19, Math.sin(i * 1.3 + local / 3) * 2));
-      body = <Svg><path d={path(pts)} stroke={props.color || '#5aa9ff'} strokeWidth={thick} strokeOpacity={0.9 * fade} fill="none" strokeLinecap="round" />
-        <path d={path(pts)} stroke="#ffffff" strokeWidth={3} strokeOpacity={0.45 * fade} strokeDasharray="12 18"
-              strokeDashoffset={-local * 4} fill="none" strokeLinecap="round" /></Svg>;
-      if (grow >= 1 && local % 9 === 0) arrivals.push(local);   // splashes where it lands
-    }
+    if (grow > drain) body = <Liquid c={c} q0={drain} q1={grow} landed={grow >= 1 && drain < 1} color={props.color || '#5aa9ff'}
+                                     seed={seed} local={local} fade={fade} />;
   } else if (kind === 'flame') {
     const grow = clamp01((local - start) / 8);
     const spread = 26 + rnd(seed, 91) * 18;

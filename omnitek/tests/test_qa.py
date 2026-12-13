@@ -78,5 +78,14 @@ class Restage(unittest.TestCase):
         self.assertIn("skipped", note)
 
 
+class FreshFiles(unittest.TestCase):
+    def test_the_fix_reloads_the_volume_before_reading_the_renders_inputs(self):
+        """2026-12-13: the render container had just written the file, so this one didn't see it yet."""
+        from pathlib import Path
+        src = (Path(__file__).resolve().parents[1] / "modal_app.py").read_text(encoding="utf-8")
+        body = src[src.index("def _visual_fix("):]
+        self.assertLess(body.index("volume.reload()"), body.index("inputs_path.read_text"))
+
+
 if __name__ == "__main__":
     unittest.main()

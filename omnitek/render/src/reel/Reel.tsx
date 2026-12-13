@@ -540,6 +540,35 @@ const Caption: React.FC<{prev: State; cur: State; local: number; fps: number; t:
 // Branding. The video opens straight on the hook (no logo first, owner's call 2026-12-01): a small
 // mark fades into the top-left corner after the first second, and the full logo closes the video
 // on its own end card (timeline "outro_frames", set by voice/timeline.py OUTRO).
+// The Short's series (script/series.py), beside the corner mark during the hook, so viewers recognise the format.
+const SeriesTag: React.FC<{name: string; frame: number; t: Theme}> = ({name, frame, t}) => {
+  const o = interpolate(frame, [6, 16, 112, 128], [0, 1, 1, 0], clamp);
+  if (o <= 0) return null;
+  return (
+    <div style={{position: 'absolute', top: 44, left: 158, opacity: o, transform: `translateX(${(1 - o) * -24}px)`,
+                 fontFamily: t.font, fontSize: 26, fontWeight: 900, letterSpacing: 2, color: t.accent, padding: '6px 16px',
+                 borderRadius: 999, background: 'rgba(6,10,18,0.62)', border: `2px solid ${t.accent}66`, whiteSpace: 'nowrap',
+                 pointerEvents: 'none'}}>{name.toUpperCase()}</div>
+  );
+};
+
+// The comment question (YouTube's analysis, owner 2026-12-09: 0 comments because nothing invites one), on screen
+// over the last sentence only, so the spoken loop back into the hook is untouched.
+const QuestionTag: React.FC<{text: string; frame: number; from: number; to: number; t: Theme}> = ({text, frame, from, to, t}) => {
+  const o = interpolate(frame, [from, from + 10, to - 8, to], [0, 1, 1, 0], clamp);
+  if (o <= 0) return null;
+  return (
+    <div style={{position: 'absolute', top: 150, left: '7%', width: '86%', display: 'flex', justifyContent: 'center',
+                 opacity: o, transform: `translateY(${(1 - o) * -18}px)`, pointerEvents: 'none'}}>
+      <div style={{fontFamily: t.font, fontSize: 40, fontWeight: 900, lineHeight: 1.2, color: t.text, textAlign: 'center',
+                   padding: '14px 26px', borderRadius: 26, background: 'rgba(6,10,18,0.72)', border: `3px solid ${t.accent}`,
+                   boxShadow: '0 8px 24px rgba(0,0,0,0.45)'}}>
+        <span style={{color: t.accent}}>{'\u{1F4AC} '}</span>{text}
+      </div>
+    </div>
+  );
+};
+
 const Chrome: React.FC<{t: Theme; chapters: any[]; frame: number; fps: number; total: number; outro: number; portrait?: boolean;
                          w: number; h: number}> =
   ({t, chapters, frame, fps, total, outro, portrait, w, h}) => {
@@ -660,6 +689,11 @@ export const Reel: React.FC<any> = (props) => {
       <Grade frame={frame} />
       <Chrome t={t} chapters={props.chapters} frame={frame} fps={fps} total={durationInFrames}
               outro={Number(props.timeline?.outro_frames) || 0} portrait={portrait} w={W} h={H} />
+      {portrait && props.series ? <SeriesTag name={String(props.series)} frame={frame} t={t} /> : null}
+      {portrait && props.question && beats.length ? (
+        <QuestionTag text={String(props.question)} frame={frame} from={beats[beats.length - 1].start_frame}
+                     to={durationInFrames} t={t} />
+      ) : null}
       {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
     </AbsoluteFill>
     </ScenesContext.Provider>

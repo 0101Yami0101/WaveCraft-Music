@@ -69,6 +69,9 @@ RULES:
 - It's a TALL PHONE SCREEN: things side by side get small. Prefer 1-2 things on stage; make the sentence's subject
   "size": "big"; a third thing only when the picture really needs it.
 - Continuity: the same ids for the same things from sentence to sentence; a character stays the same character.
+- NEW THINGS WHEN NEW IDEAS: when a sentence brings a new example, step or comparison, show it with a NEW drawn
+  thing (its own id and exact "thing"), never an earlier id relabelled as something else (owner, 2026-12-10: "make
+  as many new things as needed to make the explanation visually clearer").
 - No decoration: spin, jump, wobble, flip, float and squash only when the sentence's meaning IS that movement or
   emotion (celebrating, panicking, spinning out of control); never just to keep something moving.
 - The first sentence gets a "backdrop" (the place); change it when the story moves somewhere else.

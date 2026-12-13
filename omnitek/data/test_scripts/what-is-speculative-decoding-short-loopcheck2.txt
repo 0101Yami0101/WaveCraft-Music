@@ -1,0 +1,46 @@
+The Trick Making AI Write 3X Faster
+~51 s, 123 words, 11 beats
+Thumbnail: HOW AI WRITES FAST (icon cpu, robot smug)
+
+ 1. Your favourite AI chatbot is constantly guessing.
+    feel: deadpan
+    show: [{"backdrop": "a sleek computing lab"}, {"add": "giant", "kind": "character", "role": "robot", "look": {"head": "tv", "body": "box"}, "label": "Giant AI", "mood": "tired", "pose": "shrug"}, {"emit": "giant", "stuff": "sparks", "dir": "up"}, {"bigtext": "SUPER SLOW"}]
+ 2. To write one word, a chatbot loads its entire network from memory.
+    feel: mildly unimpressed
+    show: [{"add": "mem", "kind": "icon", "thing": "memory chip", "icon": "memory-stick", "label": "Memory", "at": "left"}, {"send": "brain", "thing": "model weights", "from": "mem", "to": "giant", "style": "haul", "at": 0.4}, {"add": "words1", "kind": "words", "words": ["The"], "label": "Output", "at": 0.8}]
+ 3. Which turns long answers into an agonizing bottleneck.
+    feel: matter-of-fact
+    show: [{"set": "giant", "mood": "strained", "pose": "think"}, {"force": "giant", "dir": "left", "label": "bottleneck", "color": "#ff4444"}]
+ 4. [joke] That leaves your expensive GPU sitting around waiting on memory.
+    feel: amused
+    show: [{"set": "giant", "mood": "bored", "pose": "shrug"}, {"wobble": "giant", "at": 0.5}, {"squash": "giant", "at": 0.8}]
+ 5. So engineers added speculative decoding, using a cheap small model to make predictions.
+    feel: intrigued
+    show: [{"add": "intern", "kind": "character", "role": "robot", "look": {"head": "round", "body": "slim"}, "size": "small", "label": "Draft Intern", "mood": "excited", "pose": "wave", "at": "left"}, {"jump": "intern", "times": 2, "at": 0.4}, {"emit": "intern", "stuff": "zaps", "dir": "right", "at": 0.8}]
+ 6. The small model quickly outputs five predicted words in a row.
+    feel: matter-of-fact
+    show: [{"set": "words1", "words": ["The", "cat", "sat", "on", "mat"]}, {"send": "guessing", "thing": "word tiles", "from": "intern", "to": "words1", "style": "stream", "at": 0.4}, {"grow": "words1", "by": 1.2, "at": 0.8}]
+ 7. Checking five words at once takes the big model roughly the same time.
+    feel: mildly surprised
+    show: [{"scan": "words1", "color": "#00ffcc"}, {"set": "giant", "mood": "proud", "pose": "point"}]
+ 8. [joke] What if the tiny intern guesses completely wrong? Total disaster.
+    feel: mock-serious
+    show: [{"set": "words1", "words": ["The", "cat", "flew", "to", "Mars"]}, {"hit": "words1", "by": "giant"}]
+ 9. The main model discards bad guesses and inserts the right token.
+    feel: deadpan
+    show: [{"add": "bin", "kind": "icon", "thing": "trash bin", "icon": "trash-2", "at": "right"}, {"check": "words1", "marks": ["yes", "yes", "no", "no", "no"], "by": "giant", "at": 0.3}, {"send": "trash", "thing": "bad words", "from": "words1", "to": "bin", "style": "throw", "at": 0.7}]
+10. You get identical outputs two to three times faster without changing the original model.
+    feel: smug
+    show: [{"remove": "bin"}, {"add": "speed", "kind": "number", "value": "3X FASTER", "label": "Speedup", "at": 0.3}, {"burst": "speed", "at": 0.6}, {"set": "giant", "mood": "happy", "pose": "celebrate", "at": 0.8}]
+11. [joke] All thanks to a tiny model making smart guesses for it... and that's why
+    feel: smug
+    show: [{"remove": "speed"}, {"set": "intern", "mood": "calm", "pose": "point", "at": 0.3}, {"spin": "intern", "turns": 1, "at": 0.6}, {"focus": "intern", "at": 0.8}]
+
+Issues for review:
+- 4 decorative moves (sentence 4: wobble; sentence 4: squash; sentence 5: jump; sentence 11: spin): keep at most 2, only where the sentence's meaning calls for them; every other action must show what its sentence says
+- sentence 2: about 4 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 8: about 3 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 9: about 3 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 10: about 5 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 2: brings on 2 things at once; bring them on one at a time, when needed
+- stage: spin on intern became a highlight (the sentence doesn't say it turns)

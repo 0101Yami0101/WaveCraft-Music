@@ -52,24 +52,48 @@ def _clean(text: str, limit: int) -> str:
     return text[:limit].rstrip()
 
 
+_TITLE_STOP = {"what", "why", "how", "the", "and", "for", "with", "this", "that", "your", "does", "work", "works", "actually",
+               "is", "are", "than", "you", "think", "myth", "fact", "happens", "means", "older", "into", "from", "just"}
+MAX_HASHTAGS = 10                # YouTube ignores every hashtag on a video that has more than 15
+
+
+def hashtags(script: dict) -> list[str]:
+    """The description's hashtags: #Shorts, the series', this topic's own (the comedy judge picks them, else the
+    title's key words), then two general ones. Clean, unique, at most MAX_HASHTAGS."""
+    from script import series as series_lib
+    topic = [str(h) for h in (script.get("hashtags") or [])]
+    if not topic:
+        topic = [w.capitalize() for w in re.findall(r"[A-Za-z][A-Za-z0-9]{3,}", script.get("title", ""))
+                 if w.lower() not in _TITLE_STOP][:4]
+    out = []
+    for h in ["#Shorts", series_lib.SERIES.get(script.get("series") or "", {}).get("tag", ""), *topic, "#tech", "#explained"]:
+        clean = "#" + re.sub(r"[^A-Za-z0-9]", "", str(h))[:30]
+        if len(clean) > 2 and clean.lower() not in {x.lower() for x in out}:
+            out.append(clean)
+    return out[:MAX_HASHTAGS]
+
+
 def short_metadata(script: dict, music: dict | None = None) -> dict:
-    """Title, description and tags for a Short from its script (sources credited, the music credited as its
-    licence requires (voice/music.py), #Shorts so it's filed as one)."""
+    """Title, description and tags for a Short from its script: the comment question first, the hook, the music
+    credited as its licence requires (voice/music.py), and topic hashtags (owner, 2026-12-09: no sources list,
+    topic-specific tags instead); #Shorts so it's filed as one."""
     title = _clean(script.get("title") or "OmniteK", TITLE_MAX - 8)
     if "#shorts" not in title.lower():
         title = f"{title} #Shorts"
     beats = script.get("beats") or []
     hook = " ".join(b["say"] for b in beats[:2]) if beats else ""
-    lines = [hook, "", "Sources:"] + [f"- {s.get('title') or s['url']}: {s['url']}" for s in script.get("sources", [])[:12]]
+    lines = ([f"{script['question']} Tell me in the comments 👇", ""] if script.get("question") else [])   # comments first
+    lines += [hook]
     if music and music.get("credit"):
         lines += ["", "Music:", music["credit"]]
-    lines += ["", "#Shorts #tech #AI #explained"]
+    lines += ["", " ".join(hashtags(script))]
     description = "\n".join(lines)
     description = re.sub(r"[<>]", "", description)[:DESCRIPTION_MAX]
-    words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9+.-]{2,}", script.get("title", "")) if w.lower() not in
-             {"what", "why", "how", "the", "and", "for", "with", "this", "that", "your", "does", "work", "works"}]
+    words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9+.-]{2,}", script.get("title", "")) if w.lower() not in _TITLE_STOP]
+    topic_words = [re.sub(r"(?<=[a-z])(?=[A-Z])", " ", h.lstrip("#")).lower() for h in hashtags(script)
+                   if h.lower() not in ("#shorts", "#tech", "#explained")]
     tags, total = [], 0
-    for tag in [*dict.fromkeys(w.lower() for w in words), "tech explained", "ai", "omnitek", "shorts"]:
+    for tag in [*dict.fromkeys([*topic_words, *(w.lower() for w in words)]), "tech explained", "ai", "omnitek", "shorts"]:
         if total + len(tag) + 1 > TAGS_MAX:
             break
         tags.append(tag)

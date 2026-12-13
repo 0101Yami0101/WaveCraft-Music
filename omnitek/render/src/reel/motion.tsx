@@ -112,6 +112,7 @@ export const bodyMotion = (motions: Motion[], id: string, local: number, frames:
         case 'squash': out.sy *= 1 - 0.45 * wave; out.sx *= 1 + 0.35 * wave; break;
         case 'grow': case 'shrink': { const pop = 0.16 * wave; out.sx *= 1 + pop; out.sy *= 1 + pop; break; }
         case 'pour': {                                       // tip towards the target, hold it there, tip back at the end
+          if (me?.kind === 'character') { out.pose = 'pour'; break; }   // a character pours from a jug in its hand instead
           const target = m.into && live[m.into];
           const dir = target && me ? Math.sign(target.x - me.x) || 1 : 1;
           const tilt = p < 0.2 ? ease(p / 0.2) : p > 0.9 ? 1 - ease((p - 0.9) / 0.1) : 1;
@@ -271,6 +272,20 @@ const MotionFlow: React.FC<{m: Motion; a: {x: number; y: number}; b: {x: number;
                item={(k, size, age) => <Glyph stuff={stuff} color={m.color} size={size * 0.85} seed={k} age={age} />} />;
 };
 
+// A small jug a character pours from (a character never tips over like a jug itself).
+const Jug: React.FC<{at: {x: number; y: number}; dir: number; deg: number; liquid: string}> = ({at, dir, deg, liquid}) => (
+  <svg style={{position: 'absolute', left: at.x - 80, top: at.y - 80, overflow: 'visible', pointerEvents: 'none',
+               filter: 'drop-shadow(0 8px 10px rgba(0,0,0,0.45))'}} width={160} height={160}>
+    <g transform={`translate(80 80) rotate(${deg}) scale(${dir} 1)`}>
+      <path d="M-34 -16 C-66 -16 -66 24 -34 24" stroke="#b9c4d2" strokeWidth={11} fill="none" strokeLinecap="round" />
+      <path d="M-30 -36 L28 -36 L48 -48 L38 -26 L38 28 Q38 42 24 42 L-24 42 Q-38 42 -38 28 L-34 -30 Z" fill="#eef2f7"
+            stroke="#7d8a9c" strokeWidth={4} strokeLinejoin="round" />
+      <path d="M-36 2 L38 2 L38 28 Q38 42 24 42 L-24 42 Q-38 42 -38 28 Z" fill={liquid} opacity={0.9} />
+      <path d="M-24 -26 L-26 30" stroke="#ffffff" strokeWidth={6} strokeOpacity={0.7} strokeLinecap="round" />
+    </g>
+  </svg>
+);
+
 // A burst outward and upward from a point.
 const Spray: React.FC<{at: {x: number; y: number}; m: Motion; local: number; frames: number}> = ({at, m, local, frames}) => {
   const p = progress(m, local, frames);
@@ -411,6 +426,22 @@ export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>
     switch (m.type) {
       case 'pour': {
         const target = m.into ? live[m.into] : null;
+        if (b.kind === 'character') {                      // a jug in the hand, tipping towards the target
+          const dir = target ? Math.sign(target.x - b.x) || 1 : 1;
+          const body = b.h - 70;
+          const hand = {x: b.x + dir * body * 0.26, y: b.y - b.h / 2 + body * 0.5};
+          const p = progress(m, local, frames);
+          if (!started(m, local, frames) || p >= 1) return null;
+          const tip = p < 0.2 ? ease(p / 0.2) : p > 0.9 ? 1 - ease((p - 0.9) / 0.1) : 1;
+          const deg = dir * 68 * tip, r = (deg * Math.PI) / 180;
+          const sx = dir * 46, sy = -46;                   // the spout, before tipping
+          const spoutAt = {x: hand.x + sx * Math.cos(r) - sy * Math.sin(r), y: hand.y + sx * Math.sin(r) + sy * Math.cos(r)};
+          const to = target ? top(target) : {x: spoutAt.x + dir * 120, y: spoutAt.y + 260};
+          return <React.Fragment key={i}>
+            <Jug at={hand} dir={dir} deg={deg} liquid={m.color || '#5aa9ff'} />
+            <MotionFlow m={m} a={spoutAt} b={{x: to.x, y: to.y + 30}} local={local} frames={frames} seed={seed} pour from={0.2} to={0.92} />
+          </React.Fragment>;
+        }
         const spout = top(b);
         const dir = target ? Math.sign(target.x - b.x) || 1 : 1;
         const from = {x: spout.x + dir * Math.min(b.w, b.h) * 0.3, y: spout.y + 30};

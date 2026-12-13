@@ -1,0 +1,18 @@
+{"short": {"beats": [
+  {"say": "Agent A pours everything into one digital soup.", "do": [
+    {"add": "agent", "kind": "character", "label": "Agent A"},
+    {"add": "soup", "thing": "soup bowl", "label": "soup"},
+    {"pour": "agent", "into": "soup", "stuff": "drops", "color": "#e0503c"}]},
+  {"say": "The chef holds a teapot and pours tea into the cup.", "do": [
+    {"remove": "agent"}, {"remove": "soup"},
+    {"add": "chef", "kind": "character", "label": "Chef"},
+    {"add": "pot", "thing": "teapot", "label": "pot"},
+    {"add": "cup", "thing": "tea cup", "label": "cup"},
+    {"hold": "pot", "by": "chef"},
+    {"pour": "chef", "into": "cup", "stuff": "drops", "color": "#9a6a3a"}]},
+  {"say": "A bucket pours water into the tank.", "do": [
+    {"remove": "chef"}, {"remove": "pot"}, {"remove": "cup"},
+    {"add": "bucket", "thing": "bucket", "label": "bucket"},
+    {"add": "tank", "thing": "glass tank", "label": "tank"},
+    {"pour": "bucket", "into": "tank", "stuff": "drops", "color": "#4aa8ff"}]}
+]}}
