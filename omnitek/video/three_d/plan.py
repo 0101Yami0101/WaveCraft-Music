@@ -1953,7 +1953,9 @@ def check(plan: dict, n_sentences: int) -> tuple[dict, list[str]]:
     notes += clean_labels(sentences)
     vary(sentences, str(plan.get("title", "")))
     if sentences and "omni" in chars:
-        sentences, more = host_inserts(sentences, n_sentences)
+        chap = plan.get("chapter") if isinstance(plan.get("chapter"), dict) else {}
+        sentences, more = host_inserts(sentences, n_sentences, hello=chap.get("n", 1) == 1,
+                                       bye=chap.get("n", 1) == chap.get("of", 1))
         notes += more
         if any(s["place"] == HOST_PLACE for s in sentences) and HOST_PLACE not in pids:
             places.append(host_place())
@@ -2119,8 +2121,9 @@ def _host_shot(n: int, kind: str, beats: list, shot: str = "medium", move: str =
             "beats": beats}
 
 
-def host_inserts(sentences: list, n_lines: int) -> tuple[list, list[str]]:
-    """OMNI out of the story's shots, and into its own cut-ins (see above). -> (segments, notes)"""
+def host_inserts(sentences: list, n_lines: int, hello: bool = True, bye: bool = True) -> tuple[list, list[str]]:
+    """OMNI out of the story's shots, and into its own cut-ins (see above). -> (segments, notes)
+    A long video's chapters: only the first says hello and only the last waves goodbye (hello/bye False otherwise)."""
     notes = []
     for s in sentences:                       # the story's shots are the story's: OMNI isn't in them
         if s.get("host"):
@@ -2140,11 +2143,11 @@ def host_inserts(sentences: list, n_lines: int) -> tuple[list, list[str]]:
     last = n_lines
     for i, s in enumerate(sentences):
         first_of_line = i == 0 or sentences[i - 1]["n"] != s["n"]
-        if first_of_line and s["n"] == (2 if n_lines > 2 else 1):
+        if hello and first_of_line and s["n"] == (2 if n_lines > 2 else 1):
             out.append(_host_shot(s["n"], "hello", [{"who": MASCOT, "do": "wave", "at": 0.0, "face": "happy", "dur": 1.0}]))
             notes.append(f"line {s['n']}: OMNI greets the viewer from its corner")
         goodbye_hold = s["n"] == last and not s["beats"] and s.get("idea") in ("the goodbye", "holds the previous shot")
-        if goodbye_hold:
+        if goodbye_hold and bye:
             continue                                   # the closing "subscribe" line is OMNI's own
         out.append(s)
         verbs = {b.get("do") for b in s["beats"]}
@@ -2160,11 +2163,11 @@ def host_inserts(sentences: list, n_lines: int) -> tuple[list, list[str]]:
                                                          "face": OMNI_REACTS[want], "dur": 0.8}], shot="close"))
                 reacted += 1
                 notes.append(f"line {s['n']}: OMNI {want} in a cut-in, as the film asked")
-        if end_of_line and s["n"] == last:
+        if bye and end_of_line and s["n"] == last:
             out.append(_host_shot(s["n"], "bye", [{"who": MASCOT, "do": "wave", "at": 0.05, "face": "wink", "dur": 2.0}],
                                   move="push_in"))
             notes.append(f"line {s['n']}: OMNI waves goodbye from its corner")
-    if not any(x.get("host") == "bye" for x in out):           # the last line was only the goodbye hold
+    if bye and not any(x.get("host") == "bye" for x in out):   # the last line was only the goodbye hold
         out.append(_host_shot(last, "bye", [{"who": MASCOT, "do": "wave", "at": 0.05, "face": "wink", "dur": 2.0}],
                               move="push_in"))
         notes.append(f"line {last}: OMNI waves goodbye from its corner")
@@ -2350,6 +2353,35 @@ def poster(plan: dict, pose: str | None = None) -> dict | None:
                         {"name": "mascot", "only": [MASCOT], "frame": 48, **ocam}],
             "look": {"flip": side < 0, "pose": pose, "glow": POSTER_GLOW[mood], "tilt": round(rr.uniform(-3, 3), 1),
                      "arrow": pose == "point_at", "heroScale": round(rr.uniform(0.92, 1.12), 2)}}
+
+
+def _fit_cutout(box: list, cx: float, cy: float, bw: float, bh: float, most: float) -> dict | None:
+    """Where a cut-out (box = its picture's x0, y0, x1, y1 in the 1080x1920 cut-out) lands, centred on (cx, cy) and
+    fitted inside bw x bh: {"x", "y", "scale"} with the image drawn 1080 * scale wide."""
+    if not box or len(box) != 4 or box[2] <= box[0] or box[3] <= box[1]:
+        return None
+    x0, y0, x1, y1 = box
+    scale = min(bw / (x1 - x0), bh / (y1 - y0), most)
+    return {"x": round(cx - (x0 + x1) / 2 * scale), "y": round(cy - (y0 + y1) / 2 * scale), "scale": round(scale, 3)}
+
+
+def poster_layout_wide(box: list, mascot_box: list | None = None, look: dict | None = None) -> dict:
+    """FilmThumbWide's placement (a long video's 1280x720 thumbnail, render/src/FilmThumb.tsx): the same two cut-outs
+    as a Short's poster, laid out sideways - the hero big on one half, the words over the other with OMNI under
+    them (OMNI's side from the poster's own "flip", so the layouts vary like the Shorts')."""
+    look = look or {}
+    flip = bool(look.get("flip"))
+    hero_x = 330 if flip else 950                      # OMNI and the words on the other half
+    k = float(look.get("heroScale", 1.0))
+    sub = _fit_cutout(box, hero_x, 380, 560 * k, 560 * k, 2.0)
+    if not sub:
+        return {}
+    out = {"subjectAt": sub, "burst": {"x": hero_x, "y": 380},
+           **{k: look[k] for k in ("flip", "glow", "tilt") if k in look}}
+    mas = _fit_cutout(mascot_box, 1280 - 250 if flip else 250, 520, 320, 320, 1.2) if mascot_box else None
+    if mas:
+        out["mascotAt"] = mas
+    return out
 
 
 def poster_layout(box: list, mascot_hand=(610, 1370), look: dict | None = None) -> dict:

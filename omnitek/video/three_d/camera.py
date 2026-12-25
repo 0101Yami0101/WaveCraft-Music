@@ -202,6 +202,10 @@ def _seen_r(lo, hi, az, aspect):
     frame's shape (a portrait frame is 16/9 taller than wide), whichever needs more room."""
     d = hi - lo
     width = abs(d.x * math.cos(az)) + abs(d.y * math.sin(az))
+    if aspect > 1:
+        # a WIDE frame (a long video's 16:9 chapters): the lens maths below works on the frame's SHORT side, which
+        # is now its height - measured on the width as for a phone, everything came out about half size (2026-12-25)
+        return max(0.02, d.z / 2, width / 2 / aspect)
     return max(0.02, width / 2, d.z / 2 * aspect)
 
 
@@ -673,6 +677,12 @@ def shoot(scene, reg, sentences, total, shakes):
                     ctr = ctr.lerp((lo0 + hi0) / 2, 0.65)
                 if solo:
                     ctr.z = lo.z + (hi.z - lo.z) * (0.78 if shot in ("extreme_close", "close") else 0.6)
+                elif aspect > 1 and shot in ("close", "medium") and not blend:
+                    # a wide frame is short: a character with the thing it works at, framed on their middle, lost
+                    # its head off the top (2026-12-25) - the aim rises until the tallest one's head is in
+                    tops = [_union(reg, [i], f)[1].z for i in target_ids if reg[i].get("kind") == "character"]
+                    if tops:
+                        ctr.z = max(ctr.z, max(tops) - r * SIZE[shot] * 0.82)
                 if move == "dive_into":                     # aim at the thing as it finally is (visible, assembled)
                     lo, hi = dive_box
                     ctr = (lo + hi) / 2

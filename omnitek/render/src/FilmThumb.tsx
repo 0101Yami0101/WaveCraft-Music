@@ -109,3 +109,66 @@ export const FilmThumb: React.FC<any> = (props) => {
     </AbsoluteFill>
   );
 };
+
+// A LONG video's thumbnail (1280x720, script/long_writer.py videos): the same poster language as the Shorts' - the
+// hero cut-out glowing on its burst of light, OMNI's cut-out, the big outlined words with one in the mood's colour,
+// the brand mark and the glowing frame - laid out sideways: the hero big on one half, the words and OMNI on the
+// other (`flip` swaps the halves, so the long videos vary like the Shorts).
+const WW = 1280;
+const WH = 720;
+
+export const FilmThumbWide: React.FC<any> = (props) => {
+  const t = resolveTheme({});
+  const text: string = String(props.text || 'OMNITEK').toUpperCase();
+  const highlight: string = String(props.highlight || '').toUpperCase();
+  const words = text.split(/\s+/);
+  const longest = Math.max(...words.map((w) => w.length), 1);
+  const size = Math.min(text.length <= 12 ? 150 : text.length <= 20 ? 124 : 100, Math.floor(600 / (longest * 0.62)));
+  const ink = '#050a14';
+  const outline = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => `${x * 5}px ${y * 5}px 0 ${ink}`)).join(', ');
+  const gold = '#ffbe3d';
+  const cyan = props.glow || t.accent;
+  const flip: boolean = !!props.flip;
+  const tilt: number = typeof props.tilt === 'number' ? props.tilt : -2;
+  const sub: Place = props.subjectAt || {x: flip ? -210 : 410, y: -300, scale: 0.75};
+  const mas: Place | null = props.mascotAt || null;
+  const burst = props.burst || {x: flip ? 330 : 950, y: 380};
+  const textLeft = flip ? 640 : 56;
+  return (
+    <AbsoluteFill style={{background: '#040914', fontFamily: t.font, overflow: 'hidden'}}>
+      <AbsoluteFill style={{background: `radial-gradient(circle at ${burst.x}px ${burst.y}px, ${cyan}66 0%, #0b2a52 26%, #071226 52%, #040914 80%)`}} />
+      <AbsoluteFill style={{
+        background: `repeating-conic-gradient(from 0deg at ${burst.x}px ${burst.y}px, ${cyan}22 0deg 6deg, transparent 6deg 18deg)`,
+        WebkitMaskImage: `radial-gradient(circle at ${burst.x}px ${burst.y}px, black 0%, black 30%, transparent 70%)`,
+      }} />
+      <AbsoluteFill style={{
+        backgroundImage: 'radial-gradient(circle, #ffffffcc 1.4px, transparent 2.2px), radial-gradient(circle, #9bdcff88 1.1px, transparent 1.8px)',
+        backgroundSize: '83px 97px, 53px 61px', backgroundPosition: '13px 29px, 41px 7px', opacity: 0.5,
+      }} />
+      <Img src={staticFile('thumb_subject.png')} style={{position: 'absolute', left: sub.x, top: sub.y, width: W * sub.scale,
+        filter: `drop-shadow(0 0 22px ${cyan}aa) drop-shadow(0 0 56px ${cyan}55)`}} />
+      {/* a dark fade behind the words' half */}
+      <div style={{position: 'absolute', top: 0, bottom: 0, width: 760, [flip ? 'right' : 'left']: 0,
+                   background: `linear-gradient(${flip ? 270 : 90}deg, #040914f2 0%, #040914b8 55%, transparent 100%)`}} />
+      {mas ? <Img src={staticFile('thumb_mascot.png')} style={{position: 'absolute', left: mas.x, top: mas.y, width: W * mas.scale,
+        filter: 'drop-shadow(0 14px 30px rgba(0,0,0,0.6))'}} /> : null}
+      <div style={{position: 'absolute', top: 40, left: textLeft, display: 'flex', alignItems: 'center', gap: 12}}>
+        <Img src={staticFile('brand_mark.png')} style={{width: 52, filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.5))'}} />
+        <div style={{color: t.text, fontWeight: 900, fontSize: 30, letterSpacing: 7}}>OMNITEK</div>
+      </div>
+      <div style={{position: 'absolute', top: 108, left: textLeft, width: 600, transform: `rotate(${tilt}deg)`,
+                   transformOrigin: flip ? 'right top' : 'left top'}}>
+        <div style={{fontFamily: t.display, fontWeight: 700, fontSize: size, lineHeight: 0.96, letterSpacing: 1,
+                     textAlign: flip ? 'right' : 'left', textShadow: `${outline}, 0 14px 32px rgba(0,0,0,0.55)`}}>
+          {words.map((w, i) => (
+            <span key={i} style={{color: w.replace(/[?!]/g, '') === highlight ? cyan : '#ffffff'}}>{w}{' '}</span>
+          ))}
+        </div>
+        <div style={{marginTop: 18, width: 170, height: 12, borderRadius: 6, background: gold,
+                     marginLeft: flip ? 'auto' : 0}} />
+      </div>
+      <div style={{position: 'absolute', inset: 16, borderRadius: 34, border: `5px solid ${cyan}`,
+                   boxShadow: `0 0 28px ${cyan}66, inset 0 0 28px ${cyan}33`}} />
+    </AbsoluteFill>
+  );
+};

@@ -482,15 +482,18 @@ def detail(shots: list, world: dict, ask=None) -> list[str]:
 
 
 
-def repair(shots: list, world: dict, lines: list[str], ask=None) -> tuple[list, dict, list[str]]:
+def repair(shots: list, world: dict, lines: list[str], ask=None, checks: dict | None = None
+           ) -> tuple[list, dict, list[str]]:
     """Gemini fixes its own film: each round gets the exact problems the checks found, up to REPAIR_ROUNDS, stopping
-    when it passes or a round stops helping; then code makes the safe fixes. -> (shots, world, notes)"""
+    when it passes or a round stops helping; then code makes the safe fixes. -> (shots, world, notes)
+    `checks` passes lint's frame/closing options (a long video's chapter); a Short leaves it out."""
     ask = ask or _ask
+    checks = checks or {}
     notes = detail(shots, world, ask)                 # too-plain models first: a focused job of their own
     used = pictures.recent()
 
     def check(sh, wo):                         # the method's checks + pictures a recent film already used
-        return lint.problems(sh, wo, lines) + [
+        return lint.problems(sh, wo, lines, **checks) + [
             f"line {i}'s picture is one a recent film used (\"{old}\"): invent a different concrete picture for it"
             for i, old in pictures.repeats(sh, used)]
     found = check(shots, world)
@@ -509,8 +512,8 @@ def repair(shots: list, world: dict, lines: list[str], ask=None) -> tuple[list, 
         if len(left) >= len(found):
             break                                      # this round didn't help: keep the better film
         shots, world, found = fixed_shots, fixed_world, left
-    notes += lint.autofix(shots, world)
-    notes += [f"film: {p}" for p in lint.problems(shots, world, lines)]
+    notes += lint.autofix(shots, world, closing=checks.get("closing", True))
+    notes += [f"film: {p}" for p in lint.problems(shots, world, lines, **checks)]
     return shots, world, notes
 
 

@@ -1714,9 +1714,11 @@ def render_thumb(thumb: dict, comp: str = "ShortThumb") -> bytes:
 def render_episode(script: dict, wavs: dict, durations: dict, theme: dict, save_as: str = "",
                    assets: dict | None = None, thumbnail: dict | None = None, scale: float = 1.0,
                    aspect: str = "landscape", words: dict | None = None, preview: bool = False,
-                   objects: dict | None = None, scenes: dict | None = None, music: dict | None = None) -> dict:
+                   objects: dict | None = None, scenes: dict | None = None, music: dict | None = None,
+                   outro: float | None = None) -> dict:
     """Timeline -> narration track -> Remotion render (+ thumbnail still). Saves to the Volume if save_as.
-    music: {"slug", "volume"} of a track in the library (voice/music.py), laid under the voice."""
+    music: {"slug", "volume"} of a track in the library (voice/music.py), laid under the voice.
+    outro: seconds of end card, when given (a long video's chapters: only the last has one); else as always."""
     import json
     import subprocess
     from pathlib import Path
@@ -1727,7 +1729,8 @@ def render_episode(script: dict, wavs: dict, durations: dict, theme: dict, save_
     reel = bool(script.get("reel"))          # the continuous stage (video/stage.py) instead of separate scenes
     tl = timeline.build(script, durations, lead_in=timeline.REEL_LEAD_IN if reel else timeline.LEAD_IN,
                         gap=timeline.REEL_GAP if reel else timeline.SCENE_GAP,
-                        outro=(timeline.SHORT_OUTRO if aspect == "portrait" else timeline.OUTRO) if reel else 0.0,
+                        outro=(outro if outro is not None else
+                               (timeline.SHORT_OUTRO if aspect == "portrait" else timeline.OUTRO) if reel else 0.0),
                         tail=(timeline.SHORT_TAIL if aspect == "portrait" else timeline.REEL_TAIL) if reel else timeline.TAIL)
     public = Path("/root/render/public")
     public.mkdir(exist_ok=True)
@@ -3163,6 +3166,8 @@ def _film_manual(key: str, script: dict) -> dict:
     raw = {"title": script.get("title", ""), "places": world.get("places") or [], "objects": world.get("objects") or [],
            "cast": world.get("cast") or [], "extras": world.get("extras") or [], "sentences": shots[:n],
            "mood": world.get("mood")}                   # the film's colour grade (look.py)
+    if script.get("format") == "long_chapter":         # OMNI's hello only in chapter 1, its goodbye only in the last
+        raw["chapter"] = {"n": int(script.get("chapter", 1)), "of": int(script.get("chapters", 1))}
     found = {}
     if any(o.get("search") for o in raw["objects"]):
         found = _film_find_assets([o for o in raw["objects"] if o.get("search")], llm,
@@ -3325,8 +3330,9 @@ def _film_episode_job(short: dict, key: str) -> str:
 
 
 @app.function(image=render_image, cpu=2.0, memory=4096, timeout=600, volumes={"/data": volume})
-def _film_thumb_job(subject: str, mascot: str, thumb: dict, out: str) -> str:
-    """A 3D film's poster thumbnail (render/src/FilmThumb.tsx) from its two cut-outs on the Volume -> /data/<out>."""
+def _film_thumb_job(subject: str, mascot: str, thumb: dict, out: str, comp: str = "FilmThumb") -> str:
+    """A 3D film's poster thumbnail (render/src/FilmThumb.tsx) from its two cut-outs on the Volume -> /data/<out>.
+    comp="FilmThumbWide": a long video's 1280x720 one."""
     import json
     import subprocess
     from pathlib import Path
@@ -3338,7 +3344,7 @@ def _film_thumb_job(subject: str, mascot: str, thumb: dict, out: str) -> str:
     (public / "thumb_subject.png").write_bytes((Path("/data") / subject).read_bytes())
     (public / "thumb_mascot.png").write_bytes((Path("/data") / mascot).read_bytes())
     Path("/tmp/thumb.json").write_text(json.dumps(thumb), encoding="utf-8")
-    subprocess.run(["npx", "remotion", "still", "src/index.ts", "FilmThumb", "/tmp/thumb.jpg", "--props=/tmp/thumb.json",
+    subprocess.run(["npx", "remotion", "still", "src/index.ts", comp, "/tmp/thumb.jpg", "--props=/tmp/thumb.json",
                     "--image-format=jpeg", "--jpeg-quality=90", "--log=error"], cwd="/root/render", check=True, timeout=500)
     data = Path("/tmp/thumb.jpg").read_bytes()
     if len(data) > 2_000_000:
@@ -3574,3 +3580,213 @@ def _film_topic_test(title: str, key: str, film_app: str = FILM_TEST_APP) -> dic
 def film_topic_test(title: str, key: str, film_app: str = FILM_TEST_APP):
     """modal run --detach modal_app.py::film_topic_test --title "..." --key test-xyz [--film-app omnitek-film]"""
     print("started", _film_topic_test.spawn(title, key, film_app).object_id)
+
+
+# --- long-form 3D videos (script/long_writer.py + script/long_film.py), tests only so far ------------------------
+@app.function(image=app_image, secrets=borrowed, timeout=3600)     # no Volume: a dry run leaves no trace
+def _long_test(title: str, sheet: dict, minutes: float, film_chapters: int) -> dict:
+    """A long script written by the real Gemini, its first chapters filmed, each film checked by the planner.
+    Nothing is rendered and nothing is saved on the Volume."""
+    _gemini_only()
+    from script import long_film, long_writer
+    from video.three_d import plan as film
+    script = long_writer.write_long({"title": title}, sheet, minutes=minutes)
+    worlds, chapters = [], []
+    for i, ch in enumerate(script["chapters"][:film_chapters], 1):
+        lines = [b["say"] for b in ch["beats"]]
+        try:
+            shots, world, notes = long_film.film_chapter(f"{script['title']} - chapter {i}: {ch['title']}", lines,
+                                                         worlds)
+        except Exception as exc:                      # noqa: BLE001 - report it, keep testing the others
+            chapters.append({"chapter": i, "error": f"{type(exc).__name__}: {exc}"[:400]})
+            continue
+        worlds.append(world)
+        for b, shot in zip(ch["beats"], shots):
+            b["film"] = shot
+        ch["film_world"] = world
+        raw = {"title": script["title"], "places": world.get("places") or [], "objects": world.get("objects") or [],
+               "cast": world.get("cast") or [], "extras": world.get("extras") or [], "sentences": shots}
+        checked, plan_notes = film.check(raw, len(lines))
+        chapters.append({"chapter": i, "lines": len(lines), "shots": sum(len(film.line_shots(s)) for s in shots),
+                         "places": [p["id"] for p in checked["places"]], "cast": [c["id"] for c in checked["cast"]],
+                         "writer_notes": notes[:12], "plan_notes": plan_notes[:12]})
+    from script import long_writer as lw
+    return {"script": script, "readable": lw.as_readable(script), "chapters": chapters}
+
+
+@app.local_entrypoint()
+def long_test(sheet: str = "data/test_scripts/what-is-speculative-decoding.json", title: str = "",
+              minutes: float = 5, film_chapters: int = 2):
+    """A long-form script by the real Gemini (+ its first chapters filmed and planned) -> data/test_scripts/long-*.json."""
+    import json
+    import time
+    with open(os.path.join(_HERE, sheet), encoding="utf-8") as fh:
+        saved = json.load(fh)
+    title = title or saved.get("topic", {}).get("title") or saved["sheet"].get("topic") or "What is speculative decoding?"
+    t0 = time.time()
+    out = _long_test.remote(title, saved["sheet"], minutes, film_chapters)
+    name = os.path.join(_HERE, "data", "test_scripts", f"long-{int(t0)}")
+    with open(name + ".json", "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=1)
+    with open(name + ".txt", "w", encoding="utf-8") as fh:
+        fh.write(out["readable"])
+    print(out["readable"][:3000])
+    for c in out["chapters"]:
+        print(json.dumps(c, ensure_ascii=False)[:900])
+    print(f"done in {time.time() - t0:.0f}s -> {name}.json")
+
+
+@app.function(image=render_image, cpu=4.0, timeout=1800, volumes={"/data": volume})
+def _long_join(parts: list, out: str) -> str:
+    """The chapters' finished videos, one after the other, into /data/<out> (re-encoded so they always join)."""
+    import subprocess
+    from pathlib import Path
+    volume.reload()
+    lst = Path("/tmp/parts.txt")
+    lst.write_text("".join(f"file '/data/{p}'\n" for p in parts), encoding="utf-8")
+    target = Path("/data") / out
+    target.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
+                    "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart", str(target)], check=True, timeout=1700)
+    volume.commit()
+    return out
+
+
+def _make_long(key: str, script: dict, film_app: str = FILM_APP, only: list | None = None) -> dict:
+    """A filmed long script (script/long_writer.py + script/long_film.py) -> one widescreen video. Each chapter goes
+    through the SAME steps as a 3D Short (voice + timing, plan, Blender render, compose), in 16:9 and with no end
+    card except on the last chapter; then the chapters are joined. `only`: chapter numbers to make (a test)."""
+    import json
+    import time
+    from pathlib import Path
+
+    from episodes import runner
+    from script import long_film, reel_writer
+    from voice import timeline
+    from video import themes
+
+    made, notes, seconds, secs, first_plan = [], [], 0.0, [], None
+    n = len(script["chapters"])
+    for i in range(n):
+        if only and (i + 1) not in only:
+            continue
+        sub = f"{key}-c{i + 1}"
+        chapter = long_film.chapter_script(script, i)
+        rec = Path(f"/data/episodes/{sub}.json")
+        rec.parent.mkdir(parents=True, exist_ok=True)
+        rec.write_text(json.dumps({"date": sub, "status": "test", "title": chapter["title"], "parent": key,
+                                   "topic": {"title": chapter["title"]}}), encoding="utf-8")
+        (Path(f"/data/episodes/{sub}")).mkdir(parents=True, exist_ok=True)
+        (Path(f"/data/episodes/{sub}") / "script.json").write_text(json.dumps(chapter, ensure_ascii=False),
+                                                                   encoding="utf-8")
+        volume.commit()
+        reel = reel_writer.as_reel_script(chapter)
+        spoken = narrate(reel, voice="gemini", captions=True, fix_words=True)
+        base = render_episode.remote(reel, spoken["wavs"], spoken["durations"], themes.roll(),
+                                     save_as=f"episodes/{sub}/voice-base.mp4", scale=0.5, aspect="landscape",
+                                     words=spoken.get("words"),
+                                     outro=timeline.OUTRO if i == n - 1 else 0.0)
+        volume.reload()
+        ep = runner.episode(sub)
+        ep["render_base"] = base["path"]
+        runner._save(ep)
+        volume.commit()
+        planned = _film_manual.remote(sub, chapter)
+        name = f"film-{sub}"
+        report = modal.Function.from_name(film_app, "job").remote(json.dumps(planned["plan"]), name, size="960x540")
+        if not report.get("ok"):
+            raise RuntimeError(f"chapter {i + 1}: the 3D render failed: {json.dumps(report)[:400]}")
+        out = f"episodes/{sub}/video.mp4"
+        _film_compose_saved.remote(sub, f"renders/test/{name}.mp4", out)
+        made.append(out)
+        seconds += base["timeline"]["seconds"]
+        secs.append(float(base["timeline"]["seconds"]))
+        first_plan = first_plan or planned["plan"]
+        notes.append(f"chapter {i + 1}: render ${report.get('cost_usd', 0):.3f}")
+        print(f"{key}: chapter {i + 1}/{n} done ({time.strftime('%H:%M')})")
+    final = f"episodes/{key}/video.mp4"
+    _long_join.remote(made, final)
+    thumb, note = _long_poster(key, first_plan, script, film_app)
+    from services import youtube
+    meta = youtube.long_metadata(script, secs) if len(secs) == n else None   # chapters only for the whole video
+    return {"path": final, "seconds": seconds, "parts": made, "chapter_seconds": secs, "thumb": thumb, "meta": meta,
+            "note": "; ".join(notes + ([note] if note else []))[:900]}
+
+
+def _long_poster(key: str, plan: dict | None, script: dict, film_app: str) -> tuple[str | None, str]:
+    """A long video's 1280x720 thumbnail (FilmThumbWide): the hero of its first chapter and OMNI rendered as cut-outs,
+    exactly as a Short's poster is, then laid out sideways. A failure never holds the video back. -> (path, note)"""
+    import json
+    from pathlib import Path
+
+    from video.three_d import plan as film
+    if not plan:
+        return None, "no thumbnail: no chapter was filmed"
+    try:
+        poster = film.poster({**plan, "mood": plan.get("mood")})
+        if not poster:
+            return None, "no thumbnail: no hero in the first chapter"
+        for o in poster["objects"]:
+            o.update({k: v for k, v in next((x for x in plan["objects"] if x["id"] == o["id"]), {}).items()
+                      if k in ("asset", "size")})
+        modal.Function.from_name(film_app, "cutout_job").remote(json.dumps(poster), f"poster-{key}")
+        volume.reload()
+        root = Path("/data/renders/test")
+        box = json.loads((root / f"poster-{key}-subject.box.json").read_text() or "[]")
+        mbox_f = root / f"poster-{key}-mascot.box.json"
+        mbox = json.loads(mbox_f.read_text() or "[]") if mbox_f.exists() else None
+        th = script.get("thumb") if isinstance(script.get("thumb"), dict) else {}
+        props = {"text": th.get("text") or script.get("title", "OMNITEK"), "highlight": th.get("highlight", ""),
+                 **film.poster_layout_wide(box, mbox, look=poster.get("look"))}
+        path = _film_thumb_job.remote(f"renders/test/poster-{key}-subject.png", f"renders/test/poster-{key}-mascot.png",
+                                      props, f"episodes/{key}/poster.jpg", comp="FilmThumbWide")
+        return path, ""
+    except Exception as exc:                            # noqa: BLE001
+        return None, f"thumbnail failed ({type(exc).__name__}: {exc})"[:300]
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=10800)
+def _long_render_test(key: str, script: dict, only: list) -> dict:
+    """A filmed long script's chapters `only` made end to end into episodes/<key>/video.mp4 (nothing published)."""
+    return _make_long(key, script, FILM_TEST_APP, only=only)
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=900)
+def _long_thumb_test(key: str, text: str, highlight: str, flip: bool) -> bytes:
+    """FilmThumbWide from an existing poster's cut-outs (renders/test/poster-<key>-*): a check of the layout only."""
+    import json
+    from pathlib import Path
+
+    from video.three_d import plan as film
+    volume.reload()
+    root = Path("/data/renders/test")
+    box = json.loads((root / f"poster-{key}-subject.box.json").read_text())
+    mbox = json.loads((root / f"poster-{key}-mascot.box.json").read_text())
+    props = {"text": text, "highlight": highlight, **film.poster_layout_wide(box, mbox, look={"flip": flip})}
+    out = f"renders/test/long-thumb-{key}-{int(flip)}.jpg"
+    _film_thumb_job.remote(f"renders/test/poster-{key}-subject.png", f"renders/test/poster-{key}-mascot.png", props,
+                           out, comp="FilmThumbWide")
+    volume.reload()
+    return (Path("/data") / out).read_bytes()
+
+
+@app.local_entrypoint()
+def long_thumb_test(key: str = "db-final-1", text: str = "IT DELETED EVERYTHING", highlight: str = "DELETED"):
+    """Both sides of the long videos' 1280x720 thumbnail from a finished Short's cut-outs -> data/test_videos/."""
+    os.makedirs(os.path.join(_HERE, "data", "test_videos"), exist_ok=True)
+    for flip in (False, True):
+        data = _long_thumb_test.remote(key, text, highlight, flip)
+        path = os.path.join(_HERE, "data", "test_videos", f"long-thumb-{int(flip)}.jpg")
+        open(path, "wb").write(data)
+        print("saved", path, len(data))
+
+
+@app.local_entrypoint()
+def long_render_test(saved_long: str, key: str, chapters: str = "1"):
+    """Render chapter(s) of a saved, filmed long script (the long_test output) on the TEST film engine (--detach)."""
+    import json
+    with open(os.path.join(_HERE, saved_long), encoding="utf-8") as fh:
+        script = json.load(fh)["script"]
+    only = [int(c) for c in chapters.split(",") if c.strip()]
+    print("started", _long_render_test.spawn(key, script, only).object_id)

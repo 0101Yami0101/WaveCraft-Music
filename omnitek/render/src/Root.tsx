@@ -2,7 +2,7 @@ import React from 'react';
 import {Composition} from 'remotion';
 import {Thumbnail} from './Thumbnail';
 import {ShortThumb} from './ShortThumb';
-import {FilmThumb} from './FilmThumb';
+import {FilmThumb, FilmThumbWide} from './FilmThumb';
 import {CastGallery} from './CastGallery';
 import {ObjectSheet} from './ObjectSheet';
 import {Reel} from './reel/Reel';
@@ -46,6 +46,15 @@ export const RemotionRoot: React.FC = () => (
     fps={30}
     durationInFrames={1}
     defaultProps={{text: 'SATELLITES EAT AIR', highlight: 'AIR'} as any}
+  />
+  <Composition
+    id="FilmThumbWide"
+    component={FilmThumbWide as any}
+    width={1280}
+    height={720}
+    fps={30}
+    durationInFrames={1}
+    defaultProps={{text: 'SPEED UP THOUGHT', highlight: 'SPEED'} as any}
   />
   <Composition
     id="CastGallery"

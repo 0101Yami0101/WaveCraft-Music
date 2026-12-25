@@ -291,8 +291,13 @@ def _related(a: dict, b: dict) -> bool:
     return any(a.get(k) == b["id"] or b.get(k) == a["id"] for k in links)
 
 
-def problems(shots: list, world: dict, lines: list[str]) -> list[str]:
-    """Everything that breaks the habits of a film that works, in words the film writer can act on."""
+WIDE_FRAME = 3.0      # a 16:9 frame holds ~3x the width of a 9:16 one at the same height (long-form chapters)
+
+
+def problems(shots: list, world: dict, lines: list[str], frame: str = "tall", closing: bool = True) -> list[str]:
+    """Everything that breaks the habits of a film that works, in words the film writer can act on. A Short is a tall
+    phone frame ending on its question (the defaults); a long video's chapter is a wide frame (frame="wide") and only
+    the last one closes the video (closing=False on the others)."""
     found: list[str] = []
     places = {p.get("id"): p for p in world.get("places") or [] if isinstance(p, dict)}
     objects = [o for o in world.get("objects") or [] if isinstance(o, dict) and o.get("id")]
@@ -449,6 +454,8 @@ def problems(shots: list, world: dict, lines: list[str]) -> list[str]:
             line_places.append(set())
             continue
         want, most = shots_wanted(say)
+        if frame == "wide":                            # a widescreen chapter may hold a shot a little longer
+            want = max(2, want - 1)
         if len(subs) < want:
             found.append(f"line {n} (~{secs:.0f} s) is {len(subs)} shot{'s' if len(subs) > 1 else ''}: break it into at "
                          f"least {want} shots, a storyboard of what it says, each shot ONE clear step with its own camera "
@@ -542,11 +549,13 @@ def problems(shots: list, world: dict, lines: list[str]) -> list[str]:
             if len(spans) > 1:
                 wide_ = max(b for _, b, _, _ in spans) - min(a for a, _, _, _ in spans)
                 tall_ = max(max(h for _, _, h, _ in spans), 1.0)
-                if wide_ > tall_ * SPREAD[size]:
+                limit = tall_ * SPREAD[size] * (WIDE_FRAME if frame == "wide" else 1)
+                if wide_ > limit:
                     names = sorted(spans, key=lambda t: t[0])
+                    what = "even a wide frame holds" if frame == "wide" else "a phone's frame is narrow: at most"
                     found.append(f"{tag}: {names[0][3]} and {names[-1][3]} span {wide_:.1f} m side by side for a "
-                                 f"\"{size}\" shot of things {tall_:.1f} m tall (a phone's frame is narrow: at most "
-                                 f"{tall_ * SPREAD[size]:.1f} m): move them closer together, or give each its own shot")
+                                 f"\"{size}\" shot of things {tall_:.1f} m tall ({what} "
+                                 f"{limit:.1f} m): move them closer together, or give each its own shot")
         for b in beats:
             if _verb(b) == "act":
                 keys = [k for k in b.get("keys") or [] if isinstance(k, dict) and k.get("pose")]
@@ -665,7 +674,7 @@ def problems(shots: list, world: dict, lines: list[str]) -> list[str]:
                 found.append(f"{t}: {b['who']} heads for {b.get('to')} and then {_verb(nxt)}s {nxt.get('to')} before "
                              f"getting there: a {_verb(nxt)} goes to its thing by itself — put the trip to {b.get('to')} "
                              "in the shot after it (one move at a time, in story order)")
-    if seq:
+    if seq and closing:
         last = (seq[-1].get("camera") or {}).get("shot") if isinstance(seq[-1].get("camera"), dict) else None
         if last not in WIDE:
             found.append(f"{tags[-1]} (the closing question's last shot) must be wide or establishing: the subject whole "
@@ -673,7 +682,7 @@ def problems(shots: list, world: dict, lines: list[str]) -> list[str]:
     return found
 
 
-def autofix(shots: list, world: dict) -> list[str]:
+def autofix(shots: list, world: dict, closing: bool = True) -> list[str]:
     """The fixes code can make safely, in place, after the repair round. -> notes for the owner's checklist."""
     notes: list[str] = []
     places = {p.get("id"): p for p in world.get("places") or [] if isinstance(p, dict)}
@@ -734,9 +743,9 @@ def autofix(shots: list, world: dict) -> list[str]:
                         [o["id"] for o in objects if o.get("place") == pid][:1])
             cam["on"] = mine[:3]
             s["camera"] = cam
-    closing = film.line_shots(shots[-1]) if shots else []
-    if closing:
-        cam = closing[-1].setdefault("camera", {})
+    ending = film.line_shots(shots[-1]) if shots and closing else []
+    if ending:
+        cam = ending[-1].setdefault("camera", {})
         if isinstance(cam, dict) and cam.get("shot") not in ("wide", "establishing"):
             cam["shot"] = "wide"
             notes.append("the closing question's shot widened")

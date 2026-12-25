@@ -105,6 +105,50 @@ def short_metadata(script: dict, music: dict | None = None) -> dict:
     return {"title": title, "description": description, "tags": tags}
 
 
+def _clock(t: float) -> str:
+    t = int(t)
+    return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
+
+
+def long_metadata(script: dict, chapter_seconds: list[float]) -> dict:
+    """Title, description and tags for a LONG video (script/long_writer.py): a regular video, so no #Shorts. The
+    logline, the closing question for the comments, YouTube chapters (each chapter's start: YouTube needs the first
+    at 0:00, at least 3, each 10 s or longer, else it shows none), model credits, topic hashtags."""
+    title = _clean(script.get("title") or "OmniteK", TITLE_MAX)
+    lines = [str(script.get("logline") or "").strip()]
+    last = [b for b in (script.get("chapters") or [{}])[-1].get("beats") or [] if not b.get("cta")]
+    question = next((b["say"] for b in reversed(last) if b.get("say", "").rstrip().endswith("?")), "")
+    if question:
+        lines += ["", f"{question} Tell me in the comments 👇"]
+    names = [str(c.get("title") or f"Chapter {i}") for i, c in enumerate(script.get("chapters") or [], 1)]
+    if len(names) >= 3 and len(chapter_seconds) == len(names) and all(x >= 10 for x in chapter_seconds):
+        t, marks = 0.0, []
+        for name, secs in zip(names, chapter_seconds):
+            marks.append(f"{_clock(t)} {_clean(name, 80)}")
+            t += secs
+        lines += ["", "Chapters:", *marks]
+    if script.get("credits"):
+        lines += ["", "3D models:", *[str(c) for c in script["credits"]]]
+        if any("CC-BY" in str(c) for c in script["credits"]):
+            lines.append("Licence: https://creativecommons.org/licenses/by/4.0/")
+    tags_ = [h for h in hashtags(script) if h.lower() != "#shorts"]
+    lines += ["", " ".join(tags_)]
+    description = re.sub(r"[<>]", "", "\n".join(x for x in lines if x is not None).strip())[:DESCRIPTION_MAX]
+    words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9+.-]{2,}", script.get("title", "")) if w.lower() not in _TITLE_STOP]
+    tags, total = [], 0
+    for tag in [*dict.fromkeys(w.lower() for w in words), "tech explained", "ai", "omnitek", "explainer", "animated"]:
+        if total + len(tag) + 1 > TAGS_MAX:
+            break
+        tags.append(tag)
+        total += len(tag) + 1
+    return {"title": title, "description": description, "tags": tags}
+
+
+def watch_url(video_id: str) -> str:
+    """A regular video's link (upload() returns the Shorts form, which YouTube redirects for long videos)."""
+    return f"https://youtube.com/watch?v={video_id}"
+
+
 def upload(video: bytes, title: str, description: str, tags: list[str], privacy: str = "public",
            publish_at: str | None = None, post=requests.post, put=requests.put) -> dict:
     """Upload one video. publish_at (RFC 3339, UTC) schedules it (it stays private until then).
