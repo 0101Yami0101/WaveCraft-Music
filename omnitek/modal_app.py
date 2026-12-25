@@ -26,7 +26,25 @@ import os
 
 import modal
 
-APP_NAME = "omnitek"
+# Cloud names: OMNITEK_NS=<name> deploys under neutral names in another workspace (e.g. yami, yami-data, yami-film);
+# the same OMNITEK_NS sits in every secret there, so containers resolve the same names. Unset: the usual names.
+_NS = os.environ.get("OMNITEK_NS", "").strip()
+_NS_MAP = {"ytauto": "base", "ytauto-social": "social", "film-assets": "assets"}
+
+
+# `modal run` makes a throwaway app with every function in it, schedules included: a test run would also tick the
+# daily bot (twice, beside the deployed one). Schedules exist only in `modal deploy`, which sets OMNITEK_DEPLOY=1.
+def _sched(cron: str):
+    return modal.Cron(cron) if os.environ.get("OMNITEK_DEPLOY") == "1" else None
+
+
+def _n(name: str) -> str:
+    if not _NS:
+        return name
+    return f"{_NS}-{_NS_MAP[name]}" if name in _NS_MAP else name.replace("omnitek", _NS, 1)
+
+
+APP_NAME = _n("omnitek")
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # OMNITEK_DRY=1 runs without the "omnitek" secret (for previews before it exists).
 _DRY = os.environ.get("OMNITEK_DRY") == "1"
@@ -39,7 +57,7 @@ volume = modal.Volume.from_name(f"{APP_NAME}-data", create_if_missing=True)
 # GEMINI_API_KEY only, plus "omnitek" with OmniteK's own entries stored as OMNITEK_SECRET_<NAME> (so they can never
 # be confused with WaveCraft's bot). _own_secrets() below strips everything else of WaveCraft's at container start.
 OWN_PREFIX = "OMNITEK_SECRET_"
-secrets = [] if _DRY else [modal.Secret.from_name("ytauto", required_keys=["GEMINI_API_KEY"]),
+secrets = [] if _DRY else [modal.Secret.from_name(_n("ytauto"), required_keys=["GEMINI_API_KEY"]),
                            modal.Secret.from_name(APP_NAME),
                            modal.Secret.from_name(f"{APP_NAME}-youtube"),     # made by tools/youtube_login.py
                            modal.Secret.from_name(f"{APP_NAME}-gemini-2")]    # a second Gemini key: extra quota
@@ -173,7 +191,12 @@ app_image = (
 )
 # Until OmniteK has its own secret, test runs borrow WaveCraft's Gemini key.
 # Functions using it strip every other variable from it first (_gemini_only).
-borrowed = [modal.Secret.from_name("ytauto", required_keys=["GEMINI_API_KEY"])]
+borrowed = [modal.Secret.from_name(_n("ytauto"), required_keys=["GEMINI_API_KEY"])]
+
+
+# The 3D model libraries' keys: only ever present where the `film-assets` secret is attached (the two model-search
+# steps), so they are let through the scrub below rather than deleted with the borrowed logins.
+MODEL_LIBRARY_KEYS = ("SKETCHFAB_TOKEN", "POLY_PIZZA_KEY")
 
 
 def _gemini_only() -> None:
@@ -181,7 +204,7 @@ def _gemini_only() -> None:
     risky = ("TELEGRAM", "YOUTUBE", "TOKEN", "SOCIAL", "FAL", "TOGETHER", "GROQ", "SECRET", "PASSWORD", "OAUTH",
              "CLIENT", "REFRESH", "COOKIE", "YTAUTO", "KEY")
     for name in list(os.environ):
-        if name.startswith("GEMINI_") or name.startswith(OWN_PREFIX):
+        if name.startswith("GEMINI_") or name.startswith(OWN_PREFIX) or name in MODEL_LIBRARY_KEYS:
             continue
         if any(word in name for word in risky):
             del os.environ[name]
@@ -212,7 +235,7 @@ def _fetch_texts(urls: list[str]) -> list[dict]:
 
 
 @app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=1800,
-              schedule=modal.Cron(DISCOVER_CRON))
+              schedule=_sched(DISCOVER_CRON))
 def discover(force: bool = False) -> dict:
     """Daily: on a publishing day, suggest topics on Telegram. `force` runs on any day."""
     from services import telegram
@@ -228,7 +251,7 @@ def discover(force: bool = False) -> dict:
 
 
 @app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=600,
-              schedule=modal.Cron(TICK_CRON))
+              schedule=_sched(TICK_CRON))
 def tick() -> list:
     """
     Every 30 min: deadlines that have passed (auto-pick a topic, auto-approve
@@ -284,6 +307,7 @@ def _social_due(force: bool = False, key: str = "") -> str:
     manual run plus the next tick came minutes apart). force (/share <date>, /share all's first) posts now, and
     `key` picks which Short. A share already running (claimed in the last 25 min) isn't started twice."""
     import time
+    from pathlib import Path
 
     from episodes import runner
     from services import settings, social, store, telegram
@@ -317,7 +341,7 @@ def _social_due(force: bool = False, key: str = "") -> str:
     return ep["date"]
 
 
-@app.function(image=app_image, secrets=secrets + [modal.Secret.from_name("ytauto-social")], volumes={"/data": volume},
+@app.function(image=app_image, secrets=secrets + [modal.Secret.from_name(_n("ytauto-social"))], volumes={"/data": volume},
               timeout=2400)
 def _social_post(key: str, notify: bool = True) -> dict:
     """One Short to the Facebook Page and Instagram as Reels (services/social.py), each platform once; results in
@@ -357,6 +381,8 @@ def _social_post(key: str, notify: bool = True) -> dict:
     video = _social_clip.remote(ep["video"])          # Meta's preferred format (Instagram refused the raw render)
     caps = social.captions(youtube.short_metadata(script, music=ep.get("music")), ep.get("youtube_url", ""))
     page = social.PAGE_ID
+    thumb = Path("/data") / ep["thumb"] if ep.get("thumb") else None      # our own cover, where Meta allows one
+    cover = thumb.read_bytes() if thumb and thumb.is_file() else None
     done = dict(ep.get("social") or {})
     for platform in social.PLATFORMS:
         rec = dict(done.get(platform) or {})
@@ -365,9 +391,9 @@ def _social_post(key: str, notify: bool = True) -> dict:
         rec["tries"] = rec.get("tries", 0) + 1
         try:
             if platform == "facebook":
-                out = social.post_facebook(page, video, caps["facebook"], caps["facebook_comment"])
+                out = social.post_facebook(page, video, caps["facebook"], caps["facebook_comment"], cover=cover)
             else:
-                out = social.post_instagram(page, video, caps["instagram"])
+                out = social.post_instagram(page, video, caps["instagram"], cover=cover)
             rec.update(url=out["url"] or "(posted)", id=out["id"], note=out.get("note", ""), at=time.time(), error="")
         except Exception as exc:                          # noqa: BLE001 - recorded and retried next tick
             rec["error"] = str(exc)[:300]
@@ -381,7 +407,7 @@ def _social_post(key: str, notify: bool = True) -> dict:
     return done
 
 
-@app.function(image=app_image, secrets=secrets + [modal.Secret.from_name("ytauto-social")], volumes={"/data": volume},
+@app.function(image=app_image, secrets=secrets + [modal.Secret.from_name(_n("ytauto-social"))], volumes={"/data": volume},
               timeout=300)
 def _social_check() -> str:
     """Does the Page token still work, and is the Instagram account linked? (/share check)"""
@@ -580,7 +606,7 @@ def _start_due_work() -> list[str]:
     return started
 
 
-@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=3600)
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=5400)   # a 3D film: ~30 min
 def produce(key: str) -> str:
     """One episode's next stage: research + script (then ask for approval), or, once the script is approved,
     voice + video (then ask for the final OK). Both on Telegram."""
@@ -633,6 +659,30 @@ def telegram_webhook(update: dict, x_telegram_bot_api_secret_token: str = Header
     if not expected or not hmac.compare_digest(x_telegram_bot_api_secret_token, expected):
         raise HTTPException(status_code=401, detail="Unauthorized")
     volume.reload()
+    try:
+        _handle_update(bot, update)
+    except Exception as exc:          # never answer Telegram with an error: it would resend this update forever
+        import traceback               # and hold back every message after it
+        traceback.print_exc()
+        _tell_failure(update, exc)
+    volume.commit()
+    _start_due_work()            # a topic picked or a rewrite asked for starts now, not at the next tick
+    return {"ok": True}
+
+
+def _tell_failure(update: dict, exc: Exception) -> None:
+    """Best effort: say in the chat that this message failed, so it isn't silently lost."""
+    try:
+        from services import telegram
+        chat = ((update.get("message") or {}).get("chat") or {}).get("id") \
+            or (((update.get("callback_query") or {}).get("message") or {}).get("chat") or {}).get("id")
+        if chat:
+            telegram.send(chat, f"⚠️ That failed ({type(exc).__name__}: {str(exc)[:200]}). Try again, or /status.")
+    except Exception:
+        pass
+
+
+def _handle_update(bot, update: dict) -> None:
     bot.handle_update(update, hooks={"discover": lambda: discover.spawn(force=True),
                                      "share_check": lambda: _social_check.remote(),
                                      "tick": lambda: tick.spawn(),
@@ -641,9 +691,6 @@ def telegram_webhook(update: dict, x_telegram_bot_api_secret_token: str = Header
                                      "weekly": lambda action, chat: (weekly_compile.spawn(True, chat) if action == "now"
                                                                      else weekly_upload.spawn(chat)),
                                      "fix": lambda key, first, last, chat: fix_part.spawn(key, first, last, chat)})
-    volume.commit()
-    _start_due_work()            # a topic picked or a rewrite asked for starts now, not at the next tick
-    return {"ok": True}
 
 
 # The bot's "/" menu in Telegram (kept in step by _menu_due on every tick).
@@ -825,7 +872,7 @@ def short_test(sheet: str = "data/test_scripts/what-is-speculative-decoding.json
 
 
 @app.function(image=app_image, volumes={"/data": volume}, timeout=3600,     # the Gemini key only: Telegram stays off
-              secrets=[modal.Secret.from_name("ytauto", required_keys=["GEMINI_API_KEY"])])
+              secrets=[modal.Secret.from_name(_n("ytauto"), required_keys=["GEMINI_API_KEY"])])
 def _pipeline_test(short: dict, topic: dict) -> dict:
     """The live video stage on a throw-away episode: plant an approved Short, run produce_video exactly as the
     daily flow does, return the result + preview, then remove the episode so the live system never sees it."""
@@ -985,7 +1032,7 @@ def speak_scenes(script: dict, voice: str = "am_michael") -> dict:
 
 
 def narrate(script: dict, voice: str = "british", tone: str = "deadpan", speed: int = 100, lock: str = "acted",
-            captions: bool = False) -> dict:
+            captions: bool = False, fix_words: bool = True) -> dict:
     """Narration for every scene/beat with the chosen voice (services/settings.py "voice"/"tone"/"voice_speed"/
     "voice_lock", speed in percent)."""
     if voice == "kokoro":
@@ -995,7 +1042,7 @@ def narrate(script: dict, voice: str = "british", tone: str = "deadpan", speed: 
     lines = [{"id": s["id"], "text": s["narration"], "note": s.get("note", ""), "joke": bool(s.get("joke"))}
              for s in script["scenes"]]
     chat = None
-    if os.environ.get("GEMINI_API_KEY"):                   # in the cloud; a local test run uses the grammar rules
+    if fix_words and os.environ.get("GEMINI_API_KEY"):    # in the cloud; a local test run uses the grammar rules
         from services import llm
         chat = llm.tiered("light")
     for line in pronounce.fix_lines(lines, chat):          # "read" said "reed" or "red" as meant (voice/pronounce.py)
@@ -1387,13 +1434,21 @@ class Narrator:
         # The take's own pauses are kept (owner, 2026-12-09: "it feels sped up"): each piece keeps half of the gap
         # on either side of its cut; trimming them to 0.06 s squeezed every sentence break. Only a pause over 0.9 s
         # is shortened.
+        # Pace check (owner, 2026-12-18: "some sentences sound rushed"): the narrator sets its own speed and sped up
+        # through the take (the last line ran 4.4 words a second). Any line much faster than the take's own pace
+        # is slowed to it, pitch kept, by at most 15%; nothing is ever sped up.
+        slow = gemini_tts.pace_factors([len(w) for w in per_line],
+                                       [(w[-1][2] - w[0][1]) if w else 0.0 for w in per_line])
         done = []
-        for p in pieces:
+        for p, f in zip(pieces, slow):
             wav, seconds = qwen.wav_bytes(qwen.tighten_inside(p, sr, 0.9), sr)
-            if abs(speed - 1.0) >= 1e-3:
-                wav = qwen.faster(wav, speed)
+            factor = speed * f
+            if abs(factor - 1.0) >= 1e-3:
+                wav = qwen.faster(wav, factor)
                 seconds = round(sf.info(io.BytesIO(wav)).frames / sr, 3)
             done.append((wav, seconds))
+        if any(f < 0.999 for f in slow):
+            print("PACE slowed lines:", [(l["id"], round(f, 2)) for l, f in zip(lines, slow) if f < 0.999], flush=True)
         ids = [l["id"] for l in lines]
         words = {}
         if captions:
@@ -1741,7 +1796,9 @@ def render_episode(script: dict, wavs: dict, durations: dict, theme: dict, save_
     if reel:
         from voice import sfx
         outro_at = (tl["total_frames"] - tl["outro_frames"]) / tl["fps"] if tl["outro_frames"] else None   # no end card: no sting
-        effects = sfx.track(sfx.cues(built["beats"], tl["fps"], outro_at=outro_at), tl["seconds"])
+        topic = " ".join(str(script.get(k, "")) for k in ("title", "topic", "description"))
+        effects = sfx.track(sfx.cues(built["beats"], tl["fps"], outro_at=outro_at), tl["seconds"],
+                            style=sfx.style_for(topic), quiet=sfx.first_words(tl))
     bed = Path("/data/music") / f"{music['slug']}.m4a" if music else None
     mix.narration_track(wavs, tl, public / "voice.wav", sfx=effects,
                         music=bed.read_bytes() if bed and bed.is_file() else None,
@@ -1795,6 +1852,99 @@ def _fetch_render(result: dict, target: str) -> None:
                     fh.write(chunk)
 
 
+FILM_APP = _n("omnitek-film")          # film_cloud.py, deployed next to this app
+FILM_TEST_APP = _n("omnitek-film-test")   # the same, deployed from the worktree for tests (OMNITEK_FILM_APP), so a test never
+                                      # changes the engine the daily Shorts use
+
+
+def _make_film(key: str, script: dict, film_app: str = FILM_APP) -> dict:
+    """The daily Short as a 3D film (owner, 2026-12-18: "this replaces the old 2D run ... everything exactly as our
+    final video"), the same steps the published satellites Short went through, all on Modal:
+      1. the narrator (Gemini's Mad Scientist, one take, paced) + its timing and captions (a light base render)
+      2. Gemini's film plan: director + ready-made models (Sketchfab) + the modeller for the rest, OMNI included
+      3. the Blender render (film_cloud.job, one L4)
+      4. the compose: captions, voice, scene-made sound effects, the end
+      5. the poster thumbnail: the film's hero and OMNI as cut-outs on the brand burst (never a video frame)
+    The models' credits go into the script, so the YouTube description names them. A failure raises: the runner
+    retries in an hour and tells the owner."""
+    import json
+    import time
+    from pathlib import Path
+
+    from episodes import runner
+    from script import reel_writer
+    from services import store
+    from video import themes
+    from video.three_d import plan as film
+
+    reel = reel_writer.as_reel_script(script)
+    # a written film (your own 3D script, or Gemini's from script/film_writer.py since 2026-12-18) is built as written;
+    # only your own words skip Gemini's pronunciation fixes
+    manual = bool(script.get("film_world")) and any(b.get("film") for b in script.get("beats", []))
+    spoken = narrate(reel, voice="gemini", captions=True, fix_words=not script.get("custom"))
+    base = render_episode.remote(reel, spoken["wavs"], spoken["durations"], themes.roll(),
+                                 save_as=f"episodes/{key}/voice-base.mp4", scale=0.5, aspect="portrait",
+                                 words=spoken.get("words"))
+    volume.reload()
+    ep = runner.episode(key)
+    ep["render_base"] = base["path"]
+    runner._save(ep)
+    volume.commit()
+    t0 = time.time()
+    planned = _film_manual.remote(key, script) if manual else _film_plan.remote(key)
+    plan, credits = planned["plan"], planned.get("credits") or []
+    print(f"{key}: film plan in {time.time() - t0:.0f}s; notes: {'; '.join(planned.get('notes') or [])[:600]}")
+    name = f"film-{key}"
+    job = modal.Function.from_name(film_app, "job")
+    report = job.remote(json.dumps(plan), name)
+    if not report.get("ok"):
+        raise RuntimeError(f"the 3D render failed: {json.dumps(report)[:600]}")
+    if report.get("failed_beats"):
+        print(f"{key}: {len(report['failed_beats'])} beat(s) failed in the build")
+    out = f"episodes/{key}/video.mp4"
+    _film_compose_saved.remote(key, f"renders/test/{name}.mp4", out)
+    thumb, note = None, ""
+    try:                                              # a missing thumbnail never holds the video back
+        poster = film.poster({**plan, "mood": plan.get("mood")}, pose=(script.get("thumb") or {}).get("omni")
+                             if isinstance(script.get("thumb"), dict) else None)
+        if poster:
+            for o in poster["objects"]:               # downloaded models are found again on the Volume
+                o.update({k: v for k, v in next((x for x in plan["objects"] if x["id"] == o["id"]), {}).items()
+                          if k in ("asset", "size")})
+            modal.Function.from_name(film_app, "cutout_job").remote(json.dumps(poster), f"poster-{key}")
+            volume.reload()
+            box = json.loads((Path("/data/renders/test") / f"poster-{key}-subject.box.json").read_text() or "[]")
+            tp = script.get("thumb")
+            pick = dict(tp) if isinstance(tp, dict) else {"text": str(tp)} if tp else {}   # plain words, or a design
+            props = {"text": pick.get("text") or script.get("title", "OMNITEK"), "highlight": pick.get("highlight", ""),
+                     **film.poster_layout(box, look=poster.get("look"))}
+            thumb_path = _film_thumb_job.remote(f"renders/test/poster-{key}-subject.png",
+                                                f"renders/test/poster-{key}-mascot.png", props,
+                                                f"episodes/{key}/poster.jpg")
+            volume.reload()
+            thumb = (Path("/data") / thumb_path).read_bytes()
+    except Exception as exc:
+        note = f"thumbnail failed ({type(exc).__name__}: {exc})"[:300]
+        print(note)
+    if credits:                                       # CC-BY: the description names each downloaded model
+        store.write(f"episodes/{key}/script.json", {**script, "credits": credits})
+    preview = _film_preview.remote(out)
+    notes = [f"3D film: render ${report.get('cost_usd', 0):.3f}"] + ([note] if note else [])
+    return {"path": out, "seconds": base["timeline"]["seconds"], "preview": preview, "voice": spoken.get("model"),
+            "thumb": thumb, "note": "; ".join(notes)[:900], "music": None}
+
+
+@app.function(image=render_image, cpu=4.0, timeout=900, volumes={"/data": volume})
+def _film_preview(path: str) -> bytes:
+    """A small copy of the finished film for Telegram (the bot sends up to 50 MB)."""
+    import subprocess
+    volume.reload()
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f"/data/{path}", "-vf", "scale=540:-2", "-c:v", "libx264",
+                    "-crf", "28", "-preset", "veryfast", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart",
+                    "/tmp/preview.mp4"], check=True, timeout=800)
+    return open("/tmp/preview.mp4", "rb").read()
+
+
 def _make_video(key: str, script: dict) -> dict:
     """An approved script -> narration (the settings' voice) -> full-resolution video on the Volume, plus a small
     preview for Telegram. Runs inside produce(); the voice and render happen in their own containers."""
@@ -1802,6 +1952,8 @@ def _make_video(key: str, script: dict) -> dict:
     from video import themes
 
     short = script.get("format") == "short"
+    if short and settings.get("video_style") == "3d":   # the 3D film replaces the 2D reel (owner, 2026-12-18)
+        return _make_film(key, script)
     if short:
         from script import reel_writer
         reel = reel_writer.as_reel_script(script)
@@ -1867,6 +2019,11 @@ def _make_video(key: str, script: dict) -> dict:
             "voice": spoken.get("model"), "thumb": thumb, "note": note,
             "music": {"slug": track["slug"], "title": track["title"], "mood": track["mood"], "isrc": track.get("isrc", ""),
                       "credit": music_lib.credit(track)} if track else None}
+
+
+def _camera_of(b: dict) -> dict:
+    from video import stage
+    return stage.camera_of(b)
 
 
 def _story_objects(script: dict) -> list:
@@ -2018,7 +2175,7 @@ def reel_demo(voice: str = "british", tone: str = "deadpan", speed: int = 100, l
     from video import demo_reel, themes
 
     script = {"title": "Speculative decoding", "reel": True,
-              "scenes": [{"id": f"B{i + 1}", "narration": b["say"], "note": b.get("note", ""), "do": b["do"],
+              "scenes": [{"id": f"B{i + 1}", "narration": b["say"], "note": b.get("note", ""), "do": b["do"], **_camera_of(b),
                           "beat": b.get("chapter", "")} for i, b in enumerate(demo_reel.BEATS)]}
     started = time.time()
     spoken = narrate(script, voice, tone, speed, lock)
@@ -2162,7 +2319,7 @@ gemini_tts_image = (
 
 
 @app.function(image=gemini_tts_image, volumes={"/data": volume}, timeout=1800,
-              secrets=[modal.Secret.from_name("ytauto", required_keys=["GEMINI_API_KEY"]),
+              secrets=[modal.Secret.from_name(_n("ytauto"), required_keys=["GEMINI_API_KEY"]),
                        modal.Secret.from_name(f"{APP_NAME}-gemini-2")])
 def _gemini_voice_lab(lines: list, folder: str, voices: list | None = None, designs: bool = True, most: int = 4,
                       search: str = "", modes: str = "dry", fallback_design: str = "", takes: int = 1) -> dict:
@@ -2320,7 +2477,7 @@ def _gemini_voice_lab(lines: list, folder: str, voices: list | None = None, desi
 
 
 @app.function(image=gemini_tts_image, timeout=900,
-              secrets=[modal.Secret.from_name("ytauto", required_keys=["GEMINI_API_KEY"]),
+              secrets=[modal.Secret.from_name(_n("ytauto"), required_keys=["GEMINI_API_KEY"]),
                        modal.Secret.from_name(f"{APP_NAME}-gemini-2")])
 def _gemini_speak(lines: list, voice_id: str = "", mode: str = "") -> bytes:
     """The whole script read by the channel's Gemini narrator in ONE request (voice/gemini_tts.py NARRATOR_VOICE,
@@ -3028,7 +3185,7 @@ def _motion_demo(scale: float = 0.5, beats: list | None = None, given: dict | No
     from video import demo_motion, objects
 
     volume.reload()
-    scenes = [{"id": f"M{i + 1}", "narration": b["say"], "note": "", "do": b["do"]}
+    scenes = [{"id": f"M{i + 1}", "narration": b["say"], "note": "", "do": b["do"], **_camera_of(b)}
               for i, b in enumerate(beats or demo_motion.BEATS)]
     script = {"title": "motion demo", "reel": True, "scenes": scenes, "series": series}
     rate = 24000
@@ -3138,7 +3295,7 @@ def _fix_render(key: str, first: int, last: int, overrides: dict | None = None, 
         mode = "rebuilt"
         short = json.loads(Path(f"/data/episodes/{key}/script.json").read_text(encoding="utf-8"))
         reel = {"title": short["title"], "reel": True,      # as script/reel_writer.as_reel_script shapes it
-                "scenes": [{"id": f"B{n + 1}", "narration": b["say"], "note": b.get("note", ""), "do": b["do"],
+                "scenes": [{"id": f"B{n + 1}", "narration": b["say"], "note": b.get("note", ""), "do": b["do"], **_camera_of(b),
                             "beat": "", "joke": bool(b.get("joke"))} for n, b in enumerate(short["beats"])]}
         aspect = "portrait"
         flavour = (theme or {}).get("name") or "violet"
@@ -3592,3 +3749,617 @@ def direct_test(saved_short: str):
         print(f"{i}. {b['say']}\n   picture: {b.get('picture', '')}\n   do: {json.dumps(b['do'], ensure_ascii=False)}")
     with open(path.replace(".json", "-directed.json"), "w", encoding="utf-8") as fh:
         json.dump({**saved, "short": out}, fh, ensure_ascii=False, indent=1)
+
+
+# --- 3D film (experiment): Gemini plans the film as data, Blender builds it, Reel lays captions/sound over it -----
+def _episode_inputs(key: str) -> tuple[dict, dict]:
+    import json
+    from pathlib import Path
+    ep = json.loads(Path(f"/data/episodes/{key}.json").read_text(encoding="utf-8"))
+    base = ep.get("render_base") or ep["video"]
+    return ep, json.loads((Path("/data") / base).with_suffix(".inputs.json").read_text(encoding="utf-8"))
+
+
+def _film_find_assets(objects: list, llm, sentences=()) -> dict:
+    """object id -> downloaded model info, for every object a free library has a good match for."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from video.three_d import assets as lib
+
+    def see(prompt, images):
+        return llm.see_json(prompt, images, budget=90)
+
+    from video.three_d import plan as film
+    lead = film.identities(objects)                 # one search per real thing; every appearance reuses the model
+    groups = {}
+    for o in objects:
+        groups.setdefault(lead.get(o["id"], o["id"]), []).append(o)
+
+    def one(item):
+        leader, members = item
+        if not all(lib.usable(m, sentences) for m in members):   # one appearance is opened up part by part:
+            return leader, None                                   # the whole thing is modelled with named parts
+        o = next((m for m in members if m["id"] == leader), members[0])
+        try:
+            return leader, lib.find(o, see, sentences)
+        except Exception as exc:
+            print(f"  asset search for {o.get('id')} failed: {exc}")
+            return leader, None
+    with ThreadPoolExecutor(6) as pool:
+        by_lead = {k: v for k, v in pool.map(one, groups.items()) if v}
+    got = {m["id"]: by_lead[k] for k, ms in groups.items() if k in by_lead for m in ms}
+    volume.commit()
+    print("  ready-made models:", {k: f"{v['source']}: {v['title']}" for k, v in got.items()} or "none")
+    return got
+
+
+# The model libraries' keys (Sketchfab token, Poly Pizza key) go to the two steps that search and download models,
+# nowhere else (owner, 2026-12-17).
+film_secrets = borrowed + [modal.Secret.from_name(_n("film-assets"))]
+
+
+@app.function(image=app_image, secrets=film_secrets, volumes={"/data": volume}, timeout=1800)
+def _film_assets(plan_json: str) -> dict:
+    """Ready-made models for an existing plan (e.g. a hand-written one): each found model replaces that object's
+    parts, sized to the object's current size."""
+    import json
+
+    from services import llm
+    from video.three_d import plan as film
+    plan = json.loads(plan_json)
+    objs = []
+    for o in plan.get("objects", []):
+        if o.get("dressing") or o.get("asset") or str(o.get("id", "")).startswith("set_"):
+            continue
+        if not o.get("size") and o.get("parts"):
+            o["size"] = [round(v, 3) for v in film._extents(o["parts"])]
+        objs.append(o)
+    found = _film_find_assets(objs, llm, plan.get("sentences") or [])
+    for o in plan.get("objects", []):
+        if o.get("id") in found:
+            o["asset"] = found[o["id"]]
+    from video.three_d import assets as lib
+    return {"plan": plan, "credits": lib.credits(list(found.values()))}
+
+
+@app.local_entrypoint()
+def film_assets(plan: str, out: str):
+    import json
+    r = _film_assets.remote(open(plan, encoding="utf-8").read())
+    open(out, "w", encoding="utf-8").write(json.dumps(r["plan"]))
+    print("credits:", *r["credits"], sep="\n  ")
+
+
+@app.function(image=app_image, secrets=film_secrets, volumes={"/data": volume}, timeout=2400)
+def _film_plan(key: str, model: str = "") -> dict:
+    """The film plan for a made episode, from its saved script and voice timing (no new voice)."""
+    from services import llm
+    from video.three_d import plan as film
+
+    ep, saved = _episode_inputs(key)
+    scenes, tl = saved["script"]["scenes"], saved["timeline"]
+    seconds = [s["frames"] / tl["fps"] for s in tl["scenes"]]
+    from concurrent.futures import ThreadPoolExecutor
+
+    ask = film.brief(saved["script"]["title"], [s["narration"] for s in scenes], seconds)
+    def ask_model(prompt, temperature=0.8, budget=600, **_):
+        """A named model (e.g. the open Gemma 4) asked directly: its thinking parts skipped, busy replies waited out."""
+        import os
+        import time as _t
+
+        import requests
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        end = _t.monotonic() + budget
+        while True:
+            r = requests.post(url, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=300, json={
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"}})
+            if r.status_code in (429, 500, 503) and _t.monotonic() < end:
+                _t.sleep(15)
+                continue
+            r.raise_for_status()
+            parts = r.json()["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+            return llm.extract_json(text[text.find("{"):] if "{" in text else text)
+
+    chat = ask_model if model else (lambda prompt, **kw: llm.chat_json(prompt, tier="write", **kw))
+    pick = {}
+    director = chat(ask, temperature=0.8, budget=600)
+    why = film.thin(director, len(scenes))
+    if why:                                                    # one redo with the reason
+        print("  director's plan too thin:", why)
+        again = chat(ask + f"\n\nYOUR LAST PLAN WAS REJECTED AS TOO THIN: {why}. Make it richer.",
+                     temperature=0.8, budget=600)
+        if len(film.thin(again, len(scenes))) < len(why):
+            director = again
+    places = [p for p in director.get("places") or [] if isinstance(p, dict) and p.get("id")]
+
+    objects = [o for o in director.get("objects") or [] if isinstance(o, dict) and o.get("id")]
+    by_id = {p["id"]: p for p in places}
+
+    def build_one(o):          # one object, modelled on its own; once more if it comes back too plain
+        place, few = by_id.get(o.get("place"), places[0] if places else {}), 0
+        for _ in range(2):
+            try:
+                reply = chat(film.object_brief(place, o, few), temperature=0.7, budget=400)
+                parts = reply.get("parts") or []
+            except Exception as exc:
+                print(f"  modeller failed for {o['id']}: {exc}")
+                return o["id"], []
+            missing = film.missing_components({"components": reply.get("components"), "parts": parts})
+            loose = film.floating_parts(parts)
+            if len(parts) >= film.min_parts(o) * 0.7 and not missing and not loose:
+                return o["id"], parts
+            few = missing or loose or len(parts)     # redo, saying exactly what was left out or left floating
+        return o["id"], parts
+
+    def dress(place):
+        if place.get("kind") == "space":           # orbit has its own stars and planet: no racks, pipes or floors
+            return place["id"], []
+        try:
+            return place["id"], chat(film.dressing_brief(place), temperature=0.7, budget=400).get("dressing") or []
+        except Exception as exc:
+            print(f"  set dresser failed for {place['id']}: {exc}")
+            return place["id"], []
+
+    found = _film_find_assets(objects, llm, director.get("sentences") or [])   # ready-made models first
+    lead = film.identities(objects)                 # the same thing again is never modelled twice
+    with ThreadPoolExecutor(8) as pool:
+        parts = dict(pool.map(build_one, [o for o in objects if o["id"] not in found and lead.get(o["id"]) == o["id"]]))
+        dressing = dict(pool.map(dress, places))
+    for o in objects:
+        if o["id"] in found:
+            o["asset"] = found[o["id"]]
+    print("  parts per object:", {k: len(v) for k, v in parts.items()})
+    raw = film.merge(director, parts, dressing)
+    checked, notes = film.check(raw, len(scenes))
+    from video.three_d import assets as lib
+    result = {"plan": film.with_timing(checked, tl), "notes": notes, "raw": raw,
+              "credits": lib.credits(list(found.values()))}
+    import json
+    from pathlib import Path
+    out = Path(f"/data/renders/test/film-plan-{key}.json")      # kept, so a dropped connection loses nothing
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result), encoding="utf-8")
+    volume.commit()
+    return result
+
+
+@app.function(image=app_image, secrets=film_secrets, volumes={"/data": volume}, timeout=1200)
+def _film_manual(key: str, script: dict) -> dict:
+    """The film plan from a written film: YOUR script (script/custom.py: "film:" lines + the "Film:" world) or the
+    one Gemini wrote the same way (script/film_writer.py), with the voice's timing; no director or modeller.
+    Ready-made models are looked for only for objects given "search" words."""
+    import json
+    from pathlib import Path
+
+    from services import llm
+    from video.three_d import assets as lib
+    from video.three_d import plan as film
+    ep, saved = _episode_inputs(key)
+    tl = saved["timeline"]
+    n = len(tl["scenes"])
+    world = script["film_world"]
+    shots, prev = [], {}
+    for b in script["beats"]:
+        shot = dict(b.get("film") or {})
+        if shot and b.get("note"):                    # the line's mood drives how hard things move (plan.vary)
+            shot["feel"] = b["note"]
+        if not shot and prev:                         # "Subscribe for more!" (or a line without one): hold the shot
+            shot = {"place": prev.get("place"), "idea": "the goodbye", "beats": [],
+                    "camera": {"shot": "medium", "on": list((prev.get("camera") or {}).get("on") or [])[:2]}}
+        shots.append(shot)
+        prev = shot or prev
+    raw = {"title": script.get("title", ""), "places": world.get("places") or [], "objects": world.get("objects") or [],
+           "cast": world.get("cast") or [], "extras": world.get("extras") or [], "sentences": shots[:n],
+           "mood": world.get("mood")}                   # the film's colour grade (look.py)
+    found = {}
+    if any(o.get("search") for o in raw["objects"]):
+        found = _film_find_assets([o for o in raw["objects"] if o.get("search")], llm,
+                                   film.flat_shots(raw["sentences"]))
+        for o in raw["objects"]:
+            if o["id"] in found:
+                o["asset"] = found[o["id"]]
+    checked, notes = film.check(raw, n)
+    result = {"plan": film.with_timing(checked, tl), "notes": notes, "raw": raw,
+              "credits": lib.credits(list(found.values()))}
+    out = Path(f"/data/renders/test/film-plan-{key}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result), encoding="utf-8")
+    volume.commit()
+    return result
+
+
+@app.local_entrypoint()
+def film_plan(episode: str, out: str, model: str = ""):
+    import json
+    r = _film_plan.remote(episode, model)
+    open(out, "w", encoding="utf-8").write(json.dumps(r["plan"], indent=1))
+    open(out.replace(".json", ".raw.json"), "w", encoding="utf-8").write(json.dumps(r["raw"], indent=1))
+    p = r["plan"]
+    print(f"{len(p['places'])} places, {len(p['objects'])} objects, {len(p['cast'])} cast, "
+          f"{sum(len(s['beats']) for s in p['sentences'])} beats")
+    for s in p["sentences"]:
+        print(f"  {s['n']:>2} [{s['place']}] {s['camera']['shot']}/{s['camera']['move']}: {s['idea']}")
+    for n in r["notes"]:
+        print("  note:", n)
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=4000)
+def _film_compose_saved(key: str, film: str, out: str) -> str:
+    """Compose ON MODAL from files on the Volume (the film and its .cues.json beside it) into /data/<out>, so a
+    dropped connection on the PC stops nothing. Start with: modal run --detach modal_app.py::film_compose_bg ..."""
+    import json
+    from pathlib import Path
+    volume.reload()                                   # the film was written by the film app a moment ago
+    cues = json.loads((Path("/data") / film).with_suffix(".cues.json").read_text())
+    data = _film_compose.remote(key, film, cues)
+    target = Path("/data") / out
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    volume.commit()
+    return out
+
+
+@app.local_entrypoint()
+def film_compose_bg(episode: str, film: str, out: str):
+    """Hands the compose to Modal and returns (use --detach). film and out are Volume paths, e.g.
+    renders/test/film-x.mp4 -> renders/test/film-x-final.mp4."""
+    call = _film_compose_saved.spawn(episode, film, out)
+    print(f"started compose: {call.object_id} -> {out} on the Volume")
+
+
+@app.function(image=render_image, cpu=16.0, memory=24576, timeout=3600, volumes={"/data": volume})
+def _film_compose(key: str, film: str, cues) -> bytes:
+    """The 3D film under the episode's captions, voice, sound cues and music. Nothing is published."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    from video import props
+    from voice import sfx
+
+    volume.reload()
+    ep, saved = _episode_inputs(key)
+    tl = saved["timeline"]
+    built = props.build_reel(saved["script"], tl, saved["theme"], aspect=saved["aspect"], words=saved["words"],
+                             objects=saved["objects"], scenes=saved["scenes"])
+    public = Path("/root/render/public")
+    public.mkdir(exist_ok=True)
+    for name in ("full", "mark"):
+        (public / f"brand_{name}.png").write_bytes(Path(f"/root/brand/logo_{name}.png").read_bytes())
+    (public / "film.mp4").write_bytes((Path("/data") / film).read_bytes())
+    base = Path("/data") / (ep.get("render_base") or ep["video"])
+    sounds, labels = (cues.get("sounds", []), cues.get("labels", [])) if isinstance(cues, dict) else (cues, [])
+    # every effect its own take, in the video's sound style, quiet on each sentence's first word (owner, 2026-12-17)
+    topic = " ".join(str(saved["script"].get(k, "")) for k in ("title", "topic", "description"))
+    Path("/tmp/fx.wav").write_bytes(sfx.track([(float(t), s) for t, s in sounds], tl["seconds"],
+                                              style=sfx.style_for(topic), quiet=sfx.first_words(tl)))
+    music = Path("/data/music") / f"{(ep.get('music') or {}).get('slug', '')}.m4a"
+    ins = ["-i", str(base.with_suffix(".voice.wav")), "-i", "/tmp/fx.wav"]
+    # the music drops right out for the film's big slow moments (a freeze, a slow-mo hit), then comes back
+    drops = [d for d in (cues.get("music_drops", []) if isinstance(cues, dict) else []) if len(d) == 2][:8]
+    duck = ("volume='if(" + "+".join(f"between(t,{float(a):.2f},{float(z):.2f})" for a, z in drops) +
+            ",0.08,1)':eval=frame,") if drops else ""
+    # effects ~15% quieter than before and dipping under the voice while it speaks (like the music), so they
+    # never cover a word
+    fx = "[1]volume=0.47[fx0];[fx0][k1]sidechaincompress=threshold=0.03:ratio=3:attack=10:release=250[fx];"
+    if music.is_file():
+        ins += ["-stream_loop", "-1", "-i", str(music)]
+        graph = ("[0]asplit=3[v][k1][k2];" + fx +
+                 "[2]" + duck + "volume=0.22[m];[m][k2]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[md];"
+                 "[v][fx][md]amix=inputs=3:normalize=0[a]")
+    else:
+        graph = "[0]asplit=2[v][k1];" + fx + "[v][fx]amix=inputs=2:normalize=0[a]"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *ins, "-filter_complex", graph, "-map", "[a]",
+                    "-t", str(tl["seconds"]), "-ar", "48000", str(public / "voice.wav")], check=True, timeout=600)
+    built["film"] = "film.mp4"
+    built["film_labels"] = labels
+    # the first frame carries the hook in big words (owner, 2026-12-22: the first second decides a Short; the film's
+    # first frames had only small captions): the thumbnail's words, e.g. "SATELLITES EAT AIR"
+    thumb = saved["script"].get("thumb")
+    built["hook_text"] = " ".join(str((thumb.get("text") if isinstance(thumb, dict) else thumb) or "").split()).upper()[:28]
+    Path("/tmp/props.json").write_text(json.dumps(built), encoding="utf-8")
+    subprocess.run(["npx", "remotion", "render", "src/index.ts", "Reel", "/tmp/out.mp4", "--props=/tmp/props.json",
+                    "--concurrency=16", "--crf=17", "--log=error"], cwd="/root/render", check=True, timeout=3000)
+    out = Path(f"/data/renders/test/film-{key}.mp4")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(Path("/tmp/out.mp4").read_bytes())
+    volume.commit()
+    return Path("/tmp/out.mp4").read_bytes()
+
+
+@app.local_entrypoint()
+def film_compose(episode: str, film: str, cues: str, out: str):
+    """film: the Blender render, already put on the Volume (modal volume put ...); cues: its local .cues.json."""
+    import json
+    open(out, "wb").write(_film_compose.remote(episode, film, json.load(open(cues, encoding="utf-8"))))
+    print("saved", out)
+
+
+@app.local_entrypoint()
+def film_plan_bg(episode: str, model: str = ""):
+    """Start the film plan and return at once; it saves renders/test/film-plan-<episode>.json on the Volume."""
+    call = _film_plan.spawn(episode, model)
+    print("started", call.object_id)
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=300)
+def _film_episode_record(key: str, video: str, title: str) -> None:
+    """A test episode record pointing at a voiced render, so the film planner and compose can use it."""
+    import json
+    from pathlib import Path
+    p = Path(f"/data/episodes/{key}.json")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"date": key, "status": "test", "title": title, "video": video}))
+    volume.commit()
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=3600)
+def _film_episode_job(short: dict, key: str) -> str:
+    """film_episode wholly ON MODAL (owner, 2026-12-17: cloud work runs detached, so a dropped connection on the PC
+    stops nothing): voice (Mad Scientist, one request), timing, a test episode record <key>. No secrets here: the
+    voice and the renderer have their own."""
+    import time
+    from script import reel_writer
+    from video import themes
+    script = reel_writer.as_reel_script(short)
+    spoken = narrate(script, voice="gemini", captions=True)
+    name = f"{key}-{time.strftime('%m%d-%H%M')}.mp4"
+    res = render_episode.remote(script, spoken["wavs"], spoken["durations"], themes.roll(), save_as=f"test/{name}",
+                                scale=0.5, aspect="portrait", words=spoken.get("words"))
+    _film_episode_record.remote(key, res["path"], short["title"])
+    msg = f"episode {key}: {res['timeline']['seconds']:.1f}s voiced -> {res['path']}"
+    print(msg)
+    return msg
+
+
+@app.function(image=render_image, cpu=2.0, memory=4096, timeout=600, volumes={"/data": volume})
+def _film_thumb_job(subject: str, mascot: str, thumb: dict, out: str) -> str:
+    """A 3D film's poster thumbnail (render/src/FilmThumb.tsx) from its two cut-outs on the Volume -> /data/<out>."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    volume.reload()
+    public = Path("/root/render/public")
+    public.mkdir(exist_ok=True)
+    (public / "brand_mark.png").write_bytes(Path("/root/brand/logo_mark.png").read_bytes())
+    (public / "thumb_subject.png").write_bytes((Path("/data") / subject).read_bytes())
+    (public / "thumb_mascot.png").write_bytes((Path("/data") / mascot).read_bytes())
+    Path("/tmp/thumb.json").write_text(json.dumps(thumb), encoding="utf-8")
+    subprocess.run(["npx", "remotion", "still", "src/index.ts", "FilmThumb", "/tmp/thumb.jpg", "--props=/tmp/thumb.json",
+                    "--image-format=jpeg", "--jpeg-quality=90", "--log=error"], cwd="/root/render", check=True, timeout=500)
+    data = Path("/tmp/thumb.jpg").read_bytes()
+    if len(data) > 2_000_000:
+        raise RuntimeError(f"thumbnail is {len(data):,} bytes, over YouTube's 2 MB")
+    dst = Path("/data") / out
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(data)
+    volume.commit()
+    return out
+
+
+@app.local_entrypoint()
+def film_thumb_bg(subject: str, mascot: str, props: str, out: str):
+    """Hands the poster thumbnail to Modal (use --detach). props: a local JSON file of FilmThumb's props."""
+    import json
+    call = _film_thumb_job.spawn(subject, mascot, json.load(open(props, encoding="utf-8")), out)
+    print(f"started thumbnail: {call.object_id} -> {out} on the Volume")
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=3600)
+def _film_publish_job(key: str, short: dict, video: str, thumb: str) -> str:
+    """A finished 3D film through the NORMAL upload flow, wholly on Modal: an episode record ready to upload, its
+    script and cover, then produce() (YouTube upload, the owner told on Telegram, Facebook + Instagram with our
+    cover), staying up until the sharing is done. No secrets here: produce and the sharing have their own."""
+    import json
+    import time
+    from pathlib import Path
+
+    volume.reload()
+    folder = Path(f"/data/episodes/{key}")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "script.json").write_text(json.dumps(short, ensure_ascii=False), encoding="utf-8")
+    (folder / "thumb.jpg").write_bytes((Path("/data") / thumb).read_bytes())
+    title = short.get("title") or key
+    ep = {"date": key, "title": title, "topic": {"title": title}, "status": "uploading", "started_at": time.time(),
+          "video": video, "thumb": f"episodes/{key}/thumb.jpg", "music": None, "film": True}
+    Path(f"/data/episodes/{key}.json").write_text(json.dumps(ep, ensure_ascii=False), encoding="utf-8")
+    volume.commit()
+    status = produce.remote(key)
+    print(f"{key}: {status}")
+    for _ in range(40):                               # keep the app up while Facebook + Instagram are posted
+        time.sleep(60)
+        volume.reload()
+        ep = json.loads(Path(f"/data/episodes/{key}.json").read_text(encoding="utf-8"))
+        done = ep.get("social") or {}
+        if not ep.get("share") or all((done.get(p) or {}).get("url") or (done.get(p) or {}).get("tries", 0) >= 3
+                                      for p in ("facebook", "instagram")):
+            break
+        if not ep.get("social_busy_at"):              # not public yet / waiting: ask again
+            _social_due(force=True, key=key)
+    return f"{key}: {ep.get('status')} {ep.get('youtube_url', '')} social={json.dumps(ep.get('social') or {})[:400]}"
+
+
+@app.local_entrypoint()
+def film_publish_bg(saved_short: str, key: str, video: str, thumb: str, credits: str = ""):
+    """Hands a finished film's upload to Modal (use --detach). credits: a local JSON list of credit lines."""
+    import json
+    with open(os.path.join(_HERE, saved_short), encoding="utf-8") as fh:
+        short = json.load(fh)["short"]
+    if credits:
+        short["credits"] = json.load(open(credits, encoding="utf-8"))
+    call = _film_publish_job.spawn(key, short, video, thumb)
+    print(f"started publishing {key}: {call.object_id}")
+
+
+@app.function(image=app_image, volumes={"/data": volume}, timeout=5400)
+def _film_daily_test(key: str, short: dict, film_app: str = FILM_APP) -> dict:
+    """The daily 3D step (_make_film) on a test episode, end to end, WITHOUT the review message or any upload."""
+    import json
+    from pathlib import Path
+    folder = Path(f"/data/episodes/{key}")
+    folder.mkdir(parents=True, exist_ok=True)
+    script = {**short, "format": "short"}
+    (folder / "script.json").write_text(json.dumps(script, ensure_ascii=False), encoding="utf-8")
+    Path(f"/data/episodes/{key}.json").write_text(json.dumps({"date": key, "status": "test", "title": short["title"],
+                                                              "topic": {"title": short["title"]}}), encoding="utf-8")
+    volume.commit()
+    out = _make_film(key, script, film_app)
+    (folder / "preview.mp4").write_bytes(out.get("preview") or b"")
+    if out.get("thumb"):
+        (folder / "thumb.jpg").write_bytes(out["thumb"])
+    volume.commit()
+    info = {k: v for k, v in out.items() if k not in ("preview", "thumb")}
+    (folder / "test-result.json").write_text(json.dumps(info), encoding="utf-8")
+    volume.commit()
+    return info
+
+
+@app.local_entrypoint()
+def film_daily_test_bg(saved_short: str, key: str, film_app: str = FILM_TEST_APP):
+    """Runs the daily 3D step on a test episode (use --detach); results in /data/episodes/<key>/."""
+    import json
+    with open(os.path.join(_HERE, saved_short), encoding="utf-8") as fh:
+        short = json.load(fh)["short"]
+    print(f"started daily-3d test {key} on {film_app}: {_film_daily_test.spawn(key, short, film_app).object_id}")
+
+
+@app.local_entrypoint()
+def film_episode_bg(saved_short: str, key: str):
+    """Hands film_episode to Modal and returns (use --detach)."""
+    import json
+    with open(os.path.join(_HERE, saved_short), encoding="utf-8") as fh:
+        short = json.load(fh)["short"]
+    call = _film_episode_job.spawn(short, key)
+    print(f"started voicing {key}: {call.object_id}")
+
+
+@app.local_entrypoint()
+def film_episode(saved_short: str, key: str):
+    """A saved Short -> the live voice (Mad Scientist, one request) + timing + a test episode record <key>.
+    Nothing is uploaded. Then: modal run modal_app.py::film_plan --episode <key>."""
+    import json
+    import time
+    from script import reel_writer
+    from video import themes
+    with open(os.path.join(_HERE, saved_short), encoding="utf-8") as fh:
+        short = json.load(fh)["short"]
+    script = reel_writer.as_reel_script(short)
+    spoken = narrate(script, voice="gemini", captions=True)
+    name = f"{key}-{time.strftime('%m%d-%H%M')}.mp4"
+    res = _wait(render_episode.spawn(script, spoken["wavs"], spoken["durations"], themes.roll(), save_as=f"test/{name}",
+                                     scale=0.5, aspect="portrait", words=spoken.get("words")))
+    _film_episode_record.remote(key, res["path"], short["title"])
+    print(f"episode {key}: {res['timeline']['seconds']:.1f}s voiced -> {res['path']}")
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=3600)
+def _film_script_job(key: str) -> str:
+    """A TEST of the film writer (script/film_writer.py, 2026-12-18): a 3D script for episode <key>'s topic from its
+    saved fact sheet -> renders/test/film-script-<key>.json/.txt on the Volume. Nothing is voiced or rendered, the
+    episode is left alone, and the series rotation the writer bumps is put back."""
+    import json
+    from pathlib import Path
+
+    from episodes import runner
+    from script import film_writer, reel_writer
+    from services import store
+    volume.reload()
+    ep, sheet = runner.episode(key), store.read(f"episodes/{key}/factsheet.json")
+    recent = store.read("series/recent.json", default=[]) or []
+    try:
+        script = reel_writer.write_short(ep["topic"], sheet, film=True)
+        script.update(format="short", structure="short")
+        script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
+    finally:
+        store.write("series/recent.json", recent)
+    out = Path(f"/data/renders/test/film-script-{key}")
+    out.with_suffix(".json").write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
+    out.with_suffix(".txt").write_text(reel_writer.as_readable(script), encoding="utf-8")
+    volume.commit()
+    msg = f"{key}: {len(script['beats'])} lines, {len(script['film_world']['objects'])} objects -> {out}.txt"
+    print(msg, *script["issues"], sep="\n  ")
+    return msg
+
+
+@app.local_entrypoint()
+def film_script_test(episode: str):
+    """Start the film writer test detached (modal run --detach modal_app.py::film_script_test --episode <key>)."""
+    call = _film_script_job.spawn(episode)
+    print("started", call.object_id)
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=3600)
+def _film_fix_job(key: str, src: str = "", out: str = "fixed") -> str:
+    """A TEST (2026-12-18): the saved test script renders/test/film-script-<key>.json keeps its words; GEMINI repairs
+    its film against every check (script/film_writer.repair) -> renders/test/film-script-<key>-fixed.json/.txt."""
+    import json
+    from pathlib import Path
+
+    from script import film_writer, reel_writer
+    volume.reload()
+    src = Path(f"/data/renders/test/film-script-{key}{'-' + src if src else ''}.json")
+    script = json.loads(src.read_text(encoding="utf-8"))
+    spoken = [b for b in script["beats"] if not reel_writer._is_cta(b)]
+    shots, world, notes = film_writer.repair([b["film"] for b in spoken], script["film_world"],
+                                             [b["say"] for b in spoken])
+    for b, shot in zip(spoken, shots):
+        b["film"] = shot
+    script["film_world"] = world
+    script["issues"] = [i for i in script.get("issues") or [] if not i.startswith("film")] + notes[:12]
+    out = Path(f"/data/renders/test/film-script-{key}-{out}")
+    out.with_suffix(".json").write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
+    out.with_suffix(".txt").write_text(reel_writer.as_readable(script), encoding="utf-8")
+    volume.commit()
+    msg = f"{key}: film repaired by Gemini -> {out}.txt; left: {notes}"
+    print(msg)
+    return msg
+
+
+@app.local_entrypoint()
+def film_fix_test(episode: str, src: str = "", out: str = "fixed"):
+    """modal run --detach modal_app.py::film_fix_test --episode <key> [--src fixed --out fixed2]"""
+    print("started", _film_fix_job.spawn(episode, src, out).object_id)
+
+
+@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=7200)
+def _film_topic_test(title: str, key: str, film_app: str = FILM_TEST_APP) -> dict:
+    """A TEST of the whole daily 3D flow from a bare topic (2026-12-18: "make gemini make the script for it" to compare
+    with the owner's own film of the topic): research + fact sheet, Gemini's lines, Gemini's film (with its repair
+    rounds), then the render as test episode <key> (_film_daily_test: no review message, no upload). Only the title
+    is given, nothing of an earlier script. Results: renders/test/film-script-<key>.json/.txt, episodes/<key>/."""
+    import json
+    import time
+    from pathlib import Path
+
+    from research import factsheet, gather
+    from script import film_writer, reel_writer
+    from services import llm, settings, store
+    volume.reload()
+    topic = {"title": title}
+    recent = store.read("series/recent.json", default=[]) or []
+    try:
+        sources, notes = gather.gather(topic, _fetch_texts, grounding=settings.get("search_grounding") == "on",
+                                       chat_json=llm.tiered("light"), now=time.time())
+        sheet = factsheet.build(topic, sources)
+        script = reel_writer.write_short(topic, sheet, film=True)
+        script.update(format="short", structure="short")
+        script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
+    finally:
+        store.write("series/recent.json", recent)       # a test never moves the real series rotation
+    out = Path(f"/data/renders/test/film-script-{key}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.with_name(out.name + "-factsheet.json").write_text(json.dumps(sheet, ensure_ascii=False, indent=1), encoding="utf-8")
+    out.with_suffix(".json").write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
+    out.with_suffix(".txt").write_text(reel_writer.as_readable(script), encoding="utf-8")
+    volume.commit()
+    print(f"{key}: script written ({len(script['beats'])} lines); rendering", *script["issues"], sep="\n  ")
+    return _film_daily_test.remote(key, script, film_app)
+
+
+@app.local_entrypoint()
+def film_topic_test(title: str, key: str, film_app: str = FILM_TEST_APP):
+    """modal run --detach modal_app.py::film_topic_test --title "..." --key test-xyz [--film-app omnitek-film]"""
+    print("started", _film_topic_test.spawn(title, key, film_app).object_id)

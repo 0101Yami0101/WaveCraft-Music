@@ -3,6 +3,7 @@ import {Composition} from 'remotion';
 import {Episode} from './Episode';
 import {Thumbnail} from './Thumbnail';
 import {ShortThumb} from './ShortThumb';
+import {FilmThumb} from './FilmThumb';
 import {CastGallery} from './CastGallery';
 import {ObjectSheet} from './ObjectSheet';
 import {Reel} from './reel/Reel';
@@ -37,6 +38,15 @@ export const RemotionRoot: React.FC = () => (
     fps={30}
     durationInFrames={1}
     defaultProps={{text: 'HOW AI WORKS', highlight: 'AI', icon: 'brain', mood: 'shocked', pose: 'point'} as any}
+  />
+  <Composition
+    id="FilmThumb"
+    component={FilmThumb as any}
+    width={1080}
+    height={1920}
+    fps={30}
+    durationInFrames={1}
+    defaultProps={{text: 'SATELLITES EAT AIR', highlight: 'AIR'} as any}
   />
   <Composition
     id="CastGallery"

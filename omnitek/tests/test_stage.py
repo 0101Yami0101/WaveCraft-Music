@@ -206,6 +206,19 @@ class Drama(unittest.TestCase):
         states, _ = run([{"add": "a"}, {"add": "b"}, {"link": "a", "to": "b", "speed": "fast"}, {"link": "b", "to": "a", "speed": "warp"}])
         self.assertEqual(sorted(l["speed"] for l in states[0]["links"]), ["fast", "normal"])
 
+    def test_talking_characters_get_a_visible_connection_when_planner_is_sparse(self):
+        states, _ = run([{"add": "a", "kind": "character", "role": "robot"},
+                         {"add": "b", "kind": "character", "role": "robot"}],
+                        [{"mood": "calm"}])
+        # The sentence helper is intentionally generic; the test's first beat is named s0, so use a direct
+        # compile call with a talking sentence to exercise it.
+        states, _ = stage.compile_beats([{"say": "the robots communicate", "do": [
+            {"add": "a", "kind": "character", "role": "robot"},
+            {"add": "b", "kind": "character", "role": "robot"}]},
+            {"say": "they communicate", "do": [{"mood": "calm"}]}], "portrait")
+        self.assertEqual((states[0]["links"][0]["from"], states[0]["links"][0]["to"]), ("a", "b"))
+        self.assertEqual(states[0]["motions"][0]["type"], "emit")
+
 
 class Effects(unittest.TestCase):
     def test_cues_follow_the_beats(self):

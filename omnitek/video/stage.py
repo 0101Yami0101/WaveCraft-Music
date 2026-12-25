@@ -42,7 +42,9 @@ Things happening between actors (this beat only; show the verb, don't just label
 Characters also take "prop": pen|magnifier|coffee|megaphone|clipboard|trophy|wrench|stopwatch|none, and act on
 their own: a character hauling strains, one checking holds a red pen, everyone looks at the action.
 Mood (lasts until changed): {"mood": "danger"|"success"|"calm"}
-Background for the current area: {"backdrop": "datacenter"|"city"|"circuit"|"lab"|"space"} (or "backdrop" on a pan).
+	Background for the current area: {"backdrop": "datacenter"|"city"|"circuit"|"lab"|"space"} (or "backdrop" on a pan).
+	Beat cinematography may sit beside `say`/`do`: {"shot": "wide"|"two-shot"|"close"|"insert", "on": id,
+	"cut": "hard"|"whip-pan"|"smash-zoom"|"glitch-cut", "split": [id, id]}. `scene` aliases `backdrop`.
 Areas without one get the next set in turn.
 """
 import math
@@ -271,7 +273,7 @@ class Stage:
         del self.actors[aid]
         self.links = {k: v for k, v in self.links.items() if aid not in k}
 
-    REFS = (("add", "set", "move", "link", "to", "from", "by", "check", "highlight", "focus", "remove", "into", "on", "around")
+    REFS = (("add", "set", "move", "link", "to", "from", "by", "with", "check", "highlight", "focus", "remove", "into", "on", "around")
             + FX + tuple(motions.VERBS))
 
     def _refs(self, action: dict) -> list[str]:
@@ -419,7 +421,7 @@ class Stage:
             beat.setdefault("highlight", []).append(aid)
             self.notes.append(f"{verb} on {aid} became a highlight (the sentence doesn't say it turns)")
             return
-        for key in ("by", "to", "into", "from", "on", "around"):
+        for key in ("by", "to", "into", "from", "on", "around", "with"):
             if key in m and m[key] not in self.actors and not (key == "by" and verb in ("grow", "shrink")) \
                     and not (key == "into" and verb == "transform"):          # transform names an object, not an actor
                 m.pop(key)                                   # names nothing on stage: dropped, the rest still plays
@@ -461,8 +463,16 @@ class Stage:
             a["grow"] = round(max(0.35, min(2.6, a.get("grow", 1.0) * m["by"])), 3)
         elif verb in ("open", "close"):
             a["open"] = verb == "open"
-        elif verb in ("break", "launch"):
+        elif verb in ("break", "launch", "explode"):
             self.dropping.add(aid)                           # gone from the next sentence on
+        elif verb == "split":
+            a["n"] = m.get("n", 4)
+            a["split_from"] = True
+        elif verb == "merge" and m.get("with"):
+            other = self.actors[m["with"]]
+            a["icon"] = _thing(m.get("into") or f"fused {a.get('label', aid)} and {other.get('label', m['with'])}")
+            a["label"] = _short(m.get("into") or "fused result")
+            self.dropping.add(m["with"])
         if verb == "fall":                                   # it drops from where it is and stays down (no snap up)
             if a.get("sunk"):
                 m["again"] = True                            # already down: a small bump where it lies
@@ -471,7 +481,7 @@ class Stage:
             a["sunk"] = False                                # lifted back up (smoothly, between the sentences)
         elif verb == "transform" and m.get("into"):
             a["icon"] = _thing(m["into"])
-        elif verb == "run" and m.get("to"):
+        elif verb in ("run", "walk") and m.get("to"):
             self._place(aid, {"after": m["to"]})
         beat.setdefault("motions", []).append(m)
 
@@ -506,6 +516,24 @@ class Stage:
         if by in self.actors and self.actors[by]["kind"] == "character":
             act["by"] = by
         beat["acts"].append(act)
+
+    def _cinematize(self, beat):
+        """Add one restrained relationship cue when a beat describes interaction but the planner only supplied
+        props/effects.  This is deliberately lexical and generic: it prevents two characters from talking in
+        isolation, while leaving authored choreography in control."""
+        words = set(str(self.say or "").lower().replace("'", " ").split())
+        interaction = {"talk", "talking", "speak", "speaking", "communicate", "communication", "translate",
+                       "translates", "translation", "understand", "understands", "exchange", "message", "messages"}
+        chars = [k for k, a in self.actors.items() if a.get("kind") == "character" and a.get("area") == self.area]
+        if len(chars) < 2 or not words.intersection(interaction):
+            return
+        if any(l["from"] in chars and l["to"] in chars for l in self.links.values()):
+            return
+        a, b = chars[0], chars[1]
+        self.links[(a, b)] = {"from": a, "to": b, "label": "", "flow": "waves", "speed": "fast"}
+        if not any(m.get("type") == "emit" and m.get("to") == b for m in beat.get("motions", [])):
+            beat["motions"].append({"type": "emit", "id": a, "to": b, "stuff": "waves", "color": "#7ff3ff",
+                                     "at": 0.18, "dur": 0.62})
 
     # ---------------------------------------------------------------- layout
     def _size(self, aid) -> tuple[float, float]:
@@ -631,6 +659,13 @@ class Stage:
 
     def snapshot(self, beat: dict) -> dict:
         sizes = {aid: self._size(aid) for aid in self.actors}
+        # Split panes use a portrait close-up.  Keep narrow icon bodies inside
+        # a 1/3-width pane while the renderer scales their height up; otherwise
+        # the pane-width fit makes every comparison subject a postage stamp.
+        if self.aspect == "portrait" and len(beat.get("split") or []) >= 2:
+            for aid in beat["split"]:
+                if aid in sizes and self.actors[aid]["kind"] != "character":
+                    sizes[aid] = (min(sizes[aid][0], 220), sizes[aid][1])
         pos = {}
         areas = sorted({a["area"] for a in self.actors.values()})
         for area in areas:
@@ -639,7 +674,16 @@ class Stage:
             if len(top) > MAX_ON_STAGE and area == self.area:
                 self.notes.append(f"{len(top)} things on stage (more than {MAX_ON_STAGE})")
             cx, cy = area * AREA_STEP + self.view_w / 2, self.view_h / 2
-            if self.aspect == "portrait" and self.layout.get(area, "row") == "row" and len(top) > 1:
+            if beat.get("shot") == "two-shot" and len(top) > 1:
+                # A two-shot is about its declared pair.  Carried-over actors
+                # stay backstage in the composition so they cannot force the
+                # comparison into a wrapped, tiny portrait layout.
+                pair = [aid for aid in (beat.get("on") or []) if aid in top]
+                rest = [aid for aid in top if aid not in pair]
+                pos.update(self._arrange(pair or top, sizes, "row", cx, cy, gap=self.PORTRAIT_GAP))
+                if rest:
+                    pos.update(self._arrange(rest, sizes, "row", cx, cy + self.view_h * 0.9, gap=self.PORTRAIT_GAP))
+            elif self.aspect == "portrait" and self.layout.get(area, "row") == "row" and len(top) > 1:
                 pos.update(self._arrange_tall(top, sizes, cx, cy))
             else:
                 pos.update(self._arrange(top, sizes, self.layout.get(area, "row"), cx, cy))
@@ -735,6 +779,51 @@ class Stage:
         return cam
 
     def _frame(self, actors, beat):
+        shot = beat.get("shot", "wide")
+        on = beat.get("on")
+        if shot in ("close", "insert"):
+            on = on or next((x for x in beat.get("touched", []) if x in actors), None)
+        if shot == "two-shot":
+            pair = [x for x in (on if isinstance(on, list) else []) if x in actors]
+            if len(pair) < 2:
+                pair = [k for k, a in actors.items() if a["kind"] == "character" and self.actors[k]["area"] == self.area][:2]
+            if len(pair) >= 2:
+                chosen = [actors[x] for x in pair]
+                x0 = min(a["x"] - a["w"] / 2 for a in chosen)
+                x1 = max(a["x"] + a["w"] / 2 for a in chosen)
+                y0 = min(a["y"] - a["h"] / 2 for a in chosen)
+                y1 = max(a["y"] + a["h"] / 2 for a in chosen)
+                room_w = self.view_w - (2 * HOST_SHIFT if self.host else 0)
+                zoom = min(room_w * 0.9 / (x1 - x0 + 80), self.view_h * 0.9 / (y1 - y0 + 80), 1.8)
+                return {"x": round((x0 + x1) / 2 - (HOST_SHIFT / zoom if self.host else 0), 1),
+                        "y": round((y0 + y1) / 2, 1), "zoom": round(max(0.9, zoom), 3)}
+        if shot in ("close", "insert") and isinstance(on, str) and on in actors:
+            a = actors[on]
+            # Leave a little quantisation headroom: actor sizes are rounded in
+            # the JSON snapshot, and portrait's 1080-stage scale must still
+            # clear the 55% close-up contract after that rounding.
+            fill = 0.56 if shot == "close" else 0.68
+            # Fit both dimensions: long word strips must not be marked cut.
+            zoom = min(2.35, self.view_w * 0.88 / max(1, a["w"]),
+                       self.view_h * fill / max(1, a["h"]))
+            zoom = max(0.55, zoom)
+            return {"x": round(a["x"], 1), "y": round(a["y"] - a["h"] * (0.08 if shot == "close" else 0), 1),
+                    "zoom": round(zoom, 3)}
+        # A new authored scene is an establishing shot for the actors that
+        # were just introduced.  Do not let carried-over backstage/stale
+        # actors widen the portrait camera until the new subjects become tiny.
+        if shot == "wide" and beat.get("scene") and self.beat_no > 0:
+            current = [x for x in beat.get("touched", []) if x in actors]
+            if len(current) >= 1:
+                chosen = [actors[x] for x in current]
+                x0 = min(a["x"] - a["w"] / 2 for a in chosen)
+                x1 = max(a["x"] + a["w"] / 2 for a in chosen)
+                y0 = min(a["y"] - a["h"] / 2 for a in chosen)
+                y1 = max(a["y"] + a["h"] / 2 for a in chosen)
+                zoom = max(FIT_ZOOM[0], min(self.view_w / (x1 - x0 + FIT_PAD[0]),
+                                            self.view_h / (y1 - y0 + FIT_PAD[1]), FIT_ZOOM[1]))
+                return {"x": round((x0 + x1) / 2, 1), "y": round((y0 + y1) / 2, 1),
+                        "zoom": round(zoom, 3)}
         focus = beat.get("focus")
         if not focus:                              # a spotlight also points the camera at its target
             focus = next((f["id"] for f in beat.get("fx", []) if f["type"] == "spotlight"), None)
@@ -758,6 +847,15 @@ class Stage:
         return {"x": round(cx, 1), "y": round((y0 + y1) / 2, 1), "zoom": round(zoom, 3)}
 
 
+CAMERA_KEYS = ("shot", "on", "cut", "split", "scene")
+
+
+def camera_of(beat: dict) -> dict:
+    """A sentence's shot/cut/split/scene (written beside "say"/"do"), to carry onto its render scene: video/props.py
+    reads them from there. Without this every step that copies only "say"/"do" loses the planned shots."""
+    return {k: beat[k] for k in CAMERA_KEYS if beat.get(k) is not None}
+
+
 def compile_beats(beats: list[dict], aspect: str = "landscape", seed: str = "") -> tuple[list[dict], list[str]]:
     """One stage state per beat ({"say", "do": [actions]} in, states out). `seed` (the video's title) rolls the
     looks the script didn't choose, so every video's cast is different."""
@@ -768,13 +866,100 @@ def compile_beats(beats: list[dict], aspect: str = "landscape", seed: str = "") 
         for aid in list(stage.dropping):          # left behind by last beat's pan: gone now
             stage._remove(aid)
         stage.dropping.clear()
-        beat = {"highlight": [], "fx": [], "acts": [], "motions": []}
+        # Keep authored cinematography separate from action verbs.  In particular,
+        # the motion grammar also has {"split": actor, ...}; that is not a
+        # split-screen declaration and must not replace the planner's list.
+        authored_split = b.get("split") if isinstance(b.get("split"), list) else None
+        beat = {"highlight": [], "fx": [], "acts": [], "motions": [],
+                "shot": b.get("shot", "wide"), "on": b.get("on"), "split": authored_split,
+                "cut": b.get("cut"), "scene": b.get("scene")}
+        if beat["shot"] not in ("wide", "two-shot", "close", "insert"):
+            beat["shot"] = "wide"
         for action in b.get("do") or []:
             stage.apply(action, beat)
+        for action in b.get("do") or []:
+            if isinstance(action, dict):
+                if action.get("shot") in ("wide", "two-shot", "close", "insert"):
+                    beat["shot"] = action["shot"]
+                # Only list-valued split declarations are cinematography.  A
+                # scalar split is the action verb handled by Stage.apply.
+                if "on" in action:
+                    beat["on"] = action["on"]
+                if isinstance(action.get("split"), list):
+                    beat["split"] = action["split"]
+                for key in ("cut", "scene"):
+                    if key in action:
+                        beat[key] = action[key]
+                if action.get("scene") and not action.get("backdrop"):
+                    stage.sets[stage.area] = _backdrop(action["scene"])
+        if beat.get("scene"):
+            stage.sets[stage.area] = _backdrop(beat["scene"])
+        # Planner declarations refer to things created by this sentence, so
+        # validate them after all actions have run and after the actor ids are
+        # known.  This also prevents a stale/one-actor split from reaching the
+        # renderer.
+        if beat.get("shot") == "two-shot":
+            pair = beat.get("on") if isinstance(beat.get("on"), list) else beat.get("split") or []
+            beat["on"] = [str(x) for x in pair if str(x) in stage.actors][:2]
+            words = set(str(stage.say).lower().replace("'", " ").split())
+            comparison = bool(words.intersection({"or", "versus", "vs", "compare", "comparison", "either"}))
+            introduced = [str(a.get("add")) for a in (b.get("do") or [])
+                          if isinstance(a, dict) and a.get("add") is not None and str(a.get("add")) in stage.actors]
+            if comparison and len(introduced) >= 2:
+                beat["on"] = introduced[:2]
+            if len(beat["on"]) < 2:
+                beat["on"] = None
+        elif beat.get("on") is not None and str(beat["on"]) not in stage.actors:
+            beat["on"] = None
+        split = beat.get("split")
+        beat["split"] = ([str(x) for x in split if str(x) in stage.actors][:3]
+                          if isinstance(split, list) else None)
+        if not b.get("shot"):
+            words = set(str(stage.say).lower().replace("'", " ").split())
+            chars = [k for k, a in stage.actors.items() if a.get("kind") == "character" and a.get("area") == stage.area]
+            touched = [k for k in beat.get("touched", []) if k in stage.actors]
+            explicit_all = b.get("focus") == "all" or any(isinstance(a, dict) and a.get("focus") == "all" for a in b.get("do") or [])
+            if explicit_all or stage.beat_no == 0 or beat.get("scene") or any(a.get("backdrop") or a.get("scene") for a in b.get("do") or []):
+                beat["shot"] = "wide"
+            elif words.intersection({"secret", "glitch", "question", "strange", "nobody", "never", "reveal"}):
+                beat["shot"] = "close"
+                beat["on"] = touched[0] if touched else (chars[0] if chars else None)
+            elif len(chars) >= 2 and words.intersection({"talk", "speaking", "language", "between", "exchange", "they", "both"}):
+                beat["shot"] = "two-shot"
+            elif touched:
+                beat["shot"] = "insert"
+        stage._cinematize(beat)
         if not (b.get("do") or []):
             stage.notes.append(f"no action for: {b.get('say', '')[:60]}")
         stage.tidy(beat)
-        states.append(stage.snapshot(beat))
+        state = stage.snapshot(beat)
+        state.update({k: beat[k] for k in ("shot", "on", "split", "cut", "scene") if beat.get(k) is not None})
+        previous = states[-1] if states else None
+        if beat.get("cut") in ("hard", "whip-pan", "smash-zoom", "glitch-cut"):
+            transition = beat["cut"]
+        elif not previous:
+            transition = "hard"
+        elif state.get("set") != previous.get("set"):
+            transition = "whip-pan"
+        elif beat["shot"] == "close" and previous.get("shot") != "close":
+            transition = "smash-zoom"
+        elif any(m.get("type") in ("glitch", "scramble", "explode", "collide") for m in state.get("motions", [])):
+            transition = "glitch-cut"
+        elif beat["shot"] != previous.get("shot"):
+            transition = "hard"
+        else:
+            transition = "hard"
+        recent = [s.get("transition") for s in states[-2:]]
+        if recent.count(transition) >= 2:
+            transition = next(x for x in ("hard", "whip-pan", "smash-zoom", "glitch-cut") if x != transition and recent.count(x) == 0)
+        state["transition"] = transition
+        state["scene_change"] = bool(previous and state.get("set") != previous.get("set"))
+        # `cut` is the public stage field consumed by renderers.  Older scripts
+        # can omit it, but every sentence still gets a visible, varied cut.
+        state["cut"] = transition
+        if state.get("scene_change") and not state.get("scene"):
+            state["scene"] = state.get("set")
+        states.append(state)
         stage.beat_no += 1
     return states, stage.notes
 
@@ -811,9 +996,20 @@ def prompt_menu() -> str:
      SHOW THE VERB: haul = dragged out of one thing into another; stream = a flood of items; throw = into a bin; fly = a zip
 - {{"check": words_id, "marks": ["yes","no",...], "by": character_id}}    a red pen ticks/crosses each word
 - {{"link": id, "to": id, "speed": "slow"|"normal"|"fast", "flow": ICON}}   an energy beam with packets   {{"unlink": id, "to": id}}
+- When two things/characters interact, make the relationship visible: use {{"link": a, "to": b, "flow": "waves", "speed": "fast"}}
+  for an ongoing connection, plus an action that travels between them ({{"emit": a, "to": b, "stuff": "waves"}} or
+  {{"send": "the exact message/data", "from": a, "to": b, "style": "stream"}}). A pair must not just stand beside each
+  other. Use {{"collide": a, "with": b}} when two ideas/things meet or clash, and {{"ripple": a}} when a consequence spreads.
 - {{"focus": id | "all"}}   camera on one thing   {{"highlight": id}}   {{"caption": "2-5 words"}} (sparingly)
 - drama (this sentence only): {{"slam": id}} {{"burst": id}} {{"stamp": id, "mark": "yes"|"no"}} {{"shake": id}} {{"glitch": id}}
   {{"spotlight": id}} {{"bigtext": "1-3 WORDS"}}
+- CINEMATOGRAPHY PER SENTENCE (beside "say" and "do"): {{"shot": "wide"|"two-shot"|"close"|"insert", "on": id}}
+  Wide establishes the whole set; two-shot makes both actors large; close fills the frame with one face/upper body;
+  insert fills it with one object or word tile. Add {{"cut": "hard"|"whip-pan"|"smash-zoom"|"glitch-cut"}} between
+  sentences and {{"split": ["a", "b"]}} (or three ids) for a comparison. Use {{"scene": "a new place"}} or
+  {{"backdrop": "a new place"}} for a fresh set. Vary the shot every sentence, close reaction every ~3 sentences,
+  and a scene change every ~4-5 sentences in longer scripts; examples: {{"shot":"close","on":"bot_a","cut":"smash-zoom"}},
+  {{"shot":"two-shot","cut":"whip-pan"}}, {{"shot":"insert","on":"words","split":["code","glitch"]}}.
 - {{"mood": "danger"|"success"|"calm"}} (screen tint, lasts)
 - {{"backdrop": "the PLACE this happens, a few words"}} e.g. "a cosy kitchen at night", "a bank vault", "a rocket launch
   pad": drawn for this story; change it when the story moves somewhere else. {{"pan": true, "keep": [ids],
@@ -822,6 +1018,18 @@ Characters act by themselves around sends and checks (strain, inspect, look at t
 
 ACTIONS (the heart of every sentence: they combine freely, several per sentence, each optionally timed with "at"/"dur"):
 {motions.menu()}
+CHOREOGRAPHY FIRST: plan a tiny silent movie, not a slide. Every important sentence has a subject, an intention,
+an interruption/contact, and a reaction. Use 2-4 timed actions that overlap: walk/run -> reach/point -> hold/give/
+throw -> recoil/celebrate/slump. Put the receiver in the action, not merely beside the sender. For a relationship,
+use a persistent link plus talk/send/emit; for a concept changing, use scramble -> split/merge/transform -> a visible
+reaction. Use think for an idea inside a bubble, talk for a bubble that travels, throw for a physical handoff, and
+explode/split/merge for state changes. Use real example words or glyphs in text; never explain an interaction with a
+bigtext card. At most two bigtext punches in the whole Short; captions carry the narration.
+VISUAL DEVICE VOCABULARY: morph text, scramble glyphs, RGB glitch, scan/x-ray peek, split-screen compare, before/after
+wipe, zoom into a detail, magnify, counter/meter, map/route, timeline, scale comparison, beam with packets, speech
+bubble relay, and particle burst. Pick the device that makes the sentence's idea physically legible. Change place or
+camera target every 2-4 sentences and use pan/backdrop for a genuine scene transition. Keep three focal subjects,
+but let them act continuously: anticipation before contact, squash/stretch at contact, and follow-through afterward.
 Example, "she pours coffee into her mug and spills it everywhere": {{"hold": "pot", "by": "her"}},
 {{"pour": "pot", "into": "mug", "stuff": "drops", "color": "#6b4423"}}, {{"emit": "mug", "stuff": "drops", "at": 0.7}},
 {{"set": "her", "mood": "shocked"}}. Only a container pours (a pot, jug, bucket, bottle): a person or robot holds one

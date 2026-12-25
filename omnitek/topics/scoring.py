@@ -18,7 +18,22 @@ OFF_LIMITS = ("politics or elections; medical or health advice; financial or inv
               "legal advice; crime, war or tragedies; weapons; adult content; rumours or leaks "
               "with no primary source; anything about a private individual")
 
-WEIGHTS = {"trend": 0.35, "explainable": 0.30, "novelty": 0.20, "evergreen": 0.15}
+# owner, 2026-12-22 (channel analysis): what decides a Short is whether a scroller stops. The winners were strange
+# science with a picture (a satellite eating air 1,061 views, watching an atom stops its decay 839, data in DNA 346);
+# abstract AI-industry topics stalled under 100 (bottlenecks, on-device AI, speculative decoding, encryption policy).
+# "wow" scores that picture; AI-industry talk without one loses points in code.
+WEIGHTS = {"wow": 0.30, "trend": 0.25, "explainable": 0.20, "novelty": 0.15, "evergreen": 0.10}
+INDUSTRY_PENALTY = 1.5
+_AI = re.compile(r"\b(?:ai|llms?|chatbots?|gpt|models?|agents?|ml)\b", re.I)
+_INDUSTRY = re.compile(r"\b(?:bottlenecks?|industry|market|enterprises?|business|strateg\w*|policy|regulat\w*|"
+                       r"investments?|funding|trending|landscape|ecosystem|adoption|standard|framework|benchmark|"
+                       r"infrastructure|decoding|inference|deployment)\b", re.I)
+
+
+def industry_talk(title: str, pitch: str = "") -> bool:
+    """An AI topic told as industry or jargon (no picture a non-tech viewer would stop for)."""
+    text = f"{title} {pitch}"
+    return bool(_AI.search(text) and _INDUSTRY.search(text))
 REPEAT_SIMILARITY = 0.5
 PER_SOURCE = {"Hacker News": 25, "Hugging Face papers": 15, "GitHub": 15}
 PER_FEED = 6
@@ -36,9 +51,10 @@ _SCHEMA = {
             "explainable": {"type": "INTEGER"},
             "novelty": {"type": "INTEGER"},
             "evergreen": {"type": "INTEGER"},
+            "wow": {"type": "INTEGER"},
             "off_limits": {"type": "BOOLEAN"},
         },
-        "required": ["title", "pitch", "why_now", "candidate_ids", "trend", "explainable",
+        "required": ["title", "pitch", "why_now", "candidate_ids", "wow", "trend", "explainable",
                      "novelty", "evergreen", "off_limits"],
     }}},
     "required": ["topics"],
@@ -100,6 +116,11 @@ be explained (a technology, model, product, technique or standard), not a news e
 Several candidates about the same thing make ONE topic; list all of their ids.
 
 Score each 0-10:
+- wow: would ANYONE scrolling (not a tech fan) stop for it? High for a concrete thing doing something that sounds
+  impossible or absurd, something you can picture (a satellite that eats air, an atom that won't decay while you
+  watch, data stored in DNA, a robot that can't fold a towel); space, physics, biology and strange machines score
+  high. Low for abstract AI-industry talk (bottlenecks, markets, benchmarks, standards, on-device AI, decoding tricks)
+  and for anything you can't picture;
 - trend: how much attention it's getting right now (points, upvotes, stars, several sources);
 - explainable: is there a real "what is it and how does it work" story with substance;
 - novelty: how different it is from the covered topics listed below;
@@ -109,8 +130,9 @@ Never pick a little-known GitHub repo or download as a topic just because of its
 generic tool names with sudden star counts are a known malware-lure pattern. A project is a topic
 only if a reputable source is actually discussing what it does.
 
-Write the title as a viewer would search it (e.g. "What is a vector database?"), the pitch as one
-plain sentence, and why_now as one sentence on why it's relevant this week.
+Write the title as a picture plus a twist, the way it would make a scroller stop (e.g. "The Satellite That
+Eats The Atmosphere", never "What is a vector database?" or "X Explained"), the pitch as one plain sentence,
+and why_now as one sentence on why it's relevant this week.
 
 COVERED ALREADY (don't repeat these):
 {covered}
@@ -133,7 +155,8 @@ Return ONLY JSON: {{"topics": [...]}}"""
             "pitch": " ".join(str(t.get("pitch", "")).split())[:300],
             "why_now": " ".join(str(t.get("why_now", "")).split())[:300],
             "scores": scores,
-            "score": round(sum(scores[k] * w for k, w in WEIGHTS.items()), 2),
+            "score": round(sum(scores[k] * w for k, w in WEIGHTS.items())
+                           - (INDUSTRY_PENALTY if industry_talk(title, str(t.get("pitch", ""))) else 0), 2),
             "sources": [{"title": by_id[i]["title"], "url": by_id[i]["url"], "source": by_id[i]["source"]}
                         for i in ids],
         })

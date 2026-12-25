@@ -61,6 +61,9 @@ SETTINGS = {s.name: s for s in [
     Setting("search_grounding", "OMNITEK_SEARCH_GROUNDING", "off", "onoff",
             "Let research use Google Search (through Gemini) to find more sources. Off: the free Gemini tier always "
             "refuses it (a wasted call per video); turn on with a billed key."),
+    Setting("video_style", "OMNITEK_VIDEO_STYLE", "3d", "choice",
+            "How Shorts are made: 3d (the Blender film with OMNI, owner 2026-12-18) or 2d (the old drawn reels).",
+            options=("3d", "2d")),
     Setting("voice", "OMNITEK_VOICE", "gemini", "choice",
             "Narrator voice: gemini (the Mad Scientist, a saved Gemini voice: free, the same every video), british "
             "(the old calm narrator, locked), ryan (energetic), aiden (warm), designed (described voice), indian "

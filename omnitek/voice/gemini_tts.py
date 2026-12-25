@@ -65,13 +65,51 @@ def style(note: str, joke: bool, mode: str = "dry") -> str:
     return f"{feel}, {JOKE_STYLE}" if joke else f"{feel}, {BASE_STYLE}"
 
 
+# Pacing (owner, 2026-12-18: "some sentences sound rushed"): the narrator read faster and faster through a take.
+# Every line now carries a pace direction only (the voice's own character is untouched in mode "none"): unhurried
+# with a beat after it, the closing question slower so it lands, and a short pause before "Subscribe for more!".
+PACE = "unhurried natural pace, a short beat after the sentence"
+PACE_QUESTION = "slower, curious, letting the question land, then a pause"
+PACE_CTA = "after a short pause, warm and friendly"
+MAX_RATE, MAX_SLOW = 3.1, 0.85           # words a second above which a line is rushed; at most 15% slower
+
+
+def pace_of(lines: list[dict], i: int) -> str:
+    text = str(lines[i].get("text", "")).strip()
+    if re.fullmatch(r"(?:and\s+)?subscribe\b[^.!?]*[.!?]*", text, re.I):
+        return PACE_CTA
+    if text.endswith("?") and i >= len(lines) - 2:
+        return PACE_QUESTION
+    return PACE
+
+
+def pace_factors(words: list[int], seconds: list[float]) -> list[float]:
+    """How much to slow each line of a take (1.0 = as read): a line much faster than the take's typical pace (or
+    over MAX_RATE words a second) is brought down to that pace, by at most MAX_SLOW. Short lines are left alone."""
+    rates = [w / s if s > 0.3 and w >= 4 else None for w, s in zip(words, seconds)]
+    known = sorted(r for r in rates if r)
+    if not known:
+        return [1.0] * len(words)
+    typical = known[len(known) // 2]
+    target = min(max(typical, 2.3), MAX_RATE - 0.3)
+    out = []
+    for r in rates:
+        if r and (r > MAX_RATE or r > typical * 1.2):
+            out.append(max(MAX_SLOW, target / r))
+        else:
+            out.append(1.0)
+    return out
+
+
 def items(lines: list[dict], mode: str = "dry") -> list[dict]:
-    """The whole script as ONE request (one voice), one text item per sentence with its own delivery."""
-    if mode == "none":
-        return [{"type": "text", "text": l["text"]} for l in lines]
-    return [{"type": "text", "text": l["text"],
-             "annotations": [{"type": "speech_metadata", "style": style(l.get("note"), bool(l.get("joke")), mode)}]}
-            for l in lines]
+    """The whole script as ONE request (one voice), one text item per sentence with its own delivery (in mode
+    "none" only its pace)."""
+    out = []
+    for i, l in enumerate(lines):
+        pace = pace_of(lines, i)
+        st = pace if mode == "none" else f"{style(l.get('note'), bool(l.get('joke')), mode)}, {pace}"
+        out.append({"type": "text", "text": l["text"], "annotations": [{"type": "speech_metadata", "style": st}]})
+    return out
 
 
 # The channel narrator (owner, 2026-12-09: "Yes mad scientist original one"): AI Studio's "The Mad Scientist" Voice

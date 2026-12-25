@@ -113,6 +113,41 @@ class Build(unittest.TestCase):
         self.assertEqual((new["title"], new["question"], new["yours"]), ("A Better Title", "Would you turn it off?", ["title"]))
         self.assertEqual(len(calls), 1)                                                 # the deleted line is made again
 
+    def test_a_full_3d_script_needs_no_gemini_and_round_trips(self):
+        """Owner, 2026-12-18: a manual script carrying its own 3D film skips Gemini (all but the voice)."""
+        import json
+        from script import reel_writer
+        world = {"places": [{"id": "hall", "kind": "room"}],
+                 "objects": [{"id": "rack", "place": "hall", "at": [0, 0, 0],
+                              "parts": [{"shape": "box", "size": [0.6, 1.0, 2.0], "at": [0, 0, 1], "color": "#334155"}]}],
+                 "cast": [{"id": "omni", "kind": "robot", "place": "hall", "at": [-1, -1]}]}
+        shot = lambda do: json.dumps({"place": "hall", "camera": {"shot": "medium", "on": ["rack"]},
+                                      "beats": [{"at": 0.2, "id": "rack", "do": do}]})
+        text = "\n".join([
+            "Title: Racks Run Hot", "Question: Would you work in a data hall?", "Hashtags: #AI #DataCenters",
+            "Music: tense", "Thumbnail: RACKS RUN HOT", "Series: behind-the-headline", "",
+            " 1. One AI rack pulls a hundred kilowatts.", "    feel: deadpan", f"    film: {shot('glow')}",
+            " 2. [joke] That's a small neighbourhood in one box.", "    feel: amused", f"    film: {shot('shake')}",
+            " 3. Would you work in a data hall?", "    feel: curious", f"    film: {shot('pulse')}",
+            "", "Film:", json.dumps(world)])
+
+        def no_gemini(*a, **k):
+            raise AssertionError("Gemini was asked")
+        s = custom.build(text, "Fallback", None, [], no_gemini, no_gemini)
+        self.assertEqual(s["film_world"]["objects"][0]["id"], "rack")
+        self.assertEqual(s["beats"][1]["film"]["beats"][0]["do"], "shake")
+        self.assertEqual((s["series"], s["beats"][-1]["say"], s["beats"][-1].get("cta")),
+                         ("behind-the-headline", reel_writer.CTA, True))        # the goodbye line, added once
+        again = custom.build(reel_writer.as_readable(s), "Fallback", s, [], no_gemini, no_gemini)
+        self.assertEqual([b["say"] for b in again["beats"]], [b["say"] for b in s["beats"]])
+        self.assertEqual([b.get("film") for b in again["beats"]], [b.get("film") for b in s["beats"]])
+        self.assertEqual(again["film_world"], s["film_world"])
+
+    def test_a_broken_film_block_is_explained(self):
+        with self.assertRaises(ValueError) as e:
+            custom.parse("One. Two. Three.\nFilm:\n{broken")
+        self.assertIn("Film:", str(e.exception))
+
     def test_a_new_narration_keeps_the_title_you_set_but_not_geminis(self):
         old, _ = self.build("Your phone knows. It listens. It tells everyone.")
         old.update(title="Set with /title", yours=["title"], question="Old one?")

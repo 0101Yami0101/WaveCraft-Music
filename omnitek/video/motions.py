@@ -42,8 +42,19 @@ VERBS = {
     "break": ("cracks and shatters into pieces (then it's gone)", (), 0.45),
     "glow": ("glows and pulses", ("color",), 0.6),
     "hit": ("`by` lunges and hits the thing; it recoils with stars", ("by",), 0.3),
+    "collide": ("the thing rushes into `with` and both jolt on impact (use for two things meeting or clashing)", ("with", "color"), 0.45),
     "push": ("`by` shoves the thing; it slides and tips", ("by",), 0.35),
     "run": ("the character runs over to `to`", ("to",), 0.4),
+    "walk": ("the character walks deliberately to `to`, with visible footwork", ("to",), 0.45),
+    "reach": ("the character reaches toward `to` and grabs its attention", ("to",), 0.3),
+    "point": ("the character points at `to` and turns their body toward it", ("by", "to"), 0.3),
+    "talk": ("a character speaks; a bubble or glyph packet travels to `to`", ("to", "text", "style"), 0.5),
+    "think": ("a thought bubble appears with a visual idea inside", ("text", "stuff"), 0.6),
+    "throw": ("the character throws the thing to `to`; it arcs and the receiver recoils", ("by", "to", "stuff", "color"), 0.5),
+    "merge": ("two things rush together, fuse, and leave one glowing combined form", ("with", "into"), 0.55),
+    "split": ("the thing cracks open and separates into pieces", ("n", "stuff", "color"), 0.5),
+    "explode": ("the thing bursts into a readable cloud of particles", ("stuff", "color"), 0.45),
+    "scramble": ("letters or glyphs visibly reorder and glitch", ("text", "color"), 0.65),
     "transform": ("poof: the thing turns into `into` (an object name)", ("into",), 0.35),
     "bubble": ("a speech/thought bubble with `text` (1-4 words or an emoji) over the thing", ("text",), 0.55),
     "fly": ("the thing flies along in a direction (dir: left|right|up|down) with speed lines and a trail of `stuff`",
@@ -51,6 +62,7 @@ VERBS = {
     "orbit": ("the thing circles round `around` (turns: 1-3), like a moon or a satellite", ("around", "turns"), 0.7),
     "launch": ("the thing blasts off upwards on a flame trail and leaves", ("stuff", "color"), 0.5),
     "scan": ("a beam of light sweeps over the thing, top to bottom", ("color",), 0.5),
+    "ripple": ("concentric rings radiate from the thing, making its influence or signal visible", ("color",), 0.55),
     "force": ("a bold labelled arrow shows a force acting on the thing (dir: left|right|up|down; label: 1-2 words, e.g. "
               "drag, thrust, gravity, pressure, wind); the thing gives a little that way", ("dir", "label", "color"), 0.7),
 }
@@ -116,7 +128,7 @@ def clean(action: dict, verb: str) -> dict:
         if key not in action:
             continue
         v = action[key]
-        if key in ("by", "to", "into", "from", "on", "around"):
+        if key in ("by", "to", "into", "from", "on", "around", "with", "style"):
             m[key] = str(v)
         elif key == "dir":
             if str(v).lower() in DIRS:
@@ -136,6 +148,8 @@ def clean(action: dict, verb: str) -> dict:
             m[key] = " ".join(str(v).split()[:2])[:16]
         elif key == "level":
             m[key] = _num(v, 0, 1, 0.8)
+        elif key == "n":
+            m[key] = int(_num(v, 2, 12, 4))
         elif key == "by" and verb in ("grow", "shrink"):
             m[key] = _num(v, 0.3, 3, 1.5)
         elif key in ("turns", "times"):

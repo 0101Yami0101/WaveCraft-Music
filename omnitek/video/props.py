@@ -30,7 +30,17 @@ def build_reel(script: dict, timeline: dict, theme: dict, audio_name: str | None
     audio) for burned-in captions, placed on the timeline here."""
     from video import stage
 
-    states, notes = stage.compile_beats([{"say": s["narration"], "do": s.get("do", [])} for s in script["scenes"]], aspect,
+    # Keep authored cinematography on the compiler input.  The previous
+    # shorthand copied only narration/actions, so the renderer silently lost
+    # explicit close/two-shot/split decisions and re-inferred a different shot.
+    stage_beats = []
+    for s in script["scenes"]:
+        beat = {"say": s["narration"], "do": s.get("do", [])}
+        for key in ("shot", "on", "split", "cut", "scene", "focus"):
+            if key in s:
+                beat[key] = s[key]
+        stage_beats.append(beat)
+    states, notes = stage.compile_beats(stage_beats, aspect,
                                         seed=script.get("title", ""))
     placed = {s["id"]: s for s in timeline["scenes"]}
     beats = [{"id": s["id"], "say": s["narration"], "start_frame": placed[s["id"]]["start_frame"],

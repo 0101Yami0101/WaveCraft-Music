@@ -474,7 +474,8 @@ class ShortEpisodes(TempData):
 
     def script(self):
         from script import reel_writer
-        with mock.patch.object(gather, "gather", return_value=([{"id": "S1"}], [])),              mock.patch.object(factsheet, "build", return_value=SHEET),              mock.patch.object(reel_writer, "write_short", return_value=fake_short()):
+        from script import film_writer
+        with mock.patch.object(gather, "gather", return_value=([{"id": "S1"}], [])),              mock.patch.object(factsheet, "build", return_value=SHEET),              mock.patch.object(reel_writer, "write_short", return_value=fake_short()),              mock.patch.object(film_writer, "add_film", return_value=[]) as self.filmed:
             return runner.produce(self.KEY, fetch=None, now=1000, notify=bot.send_script)
 
     def make_video(self, key, script):
@@ -652,3 +653,31 @@ class ShortEpisodes(TempData):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRecords(TempData):
+    def test_test_records_never_count_as_the_latest_episode(self):
+        """A cloud test record (status "test", key sorting after any date) must not become /script's episode."""
+        store.write("episodes/2026-12-18.json", {"date": "2026-12-18", "status": "script_ready", "topic": TOPIC})
+        store.write("episodes/test-daily3d-1.json", {"date": "test-daily3d-1", "status": "test", "video": "x.mp4"})
+        self.assertEqual([e["date"] for e in runner.all_episodes()], ["2026-12-18"])
+        self.assertEqual(runner.latest_open()["date"], "2026-12-18")
+
+    def test_a_film_script_without_the_short_fields_still_has_a_summary(self):
+        """/script on a 3D film record (beats, but no format/structure) answers instead of failing."""
+        text, _ = bot.script_message({"date": "2026-12-18-3d", "status": "published", "topic": TOPIC},
+                                     {"title": "The Satellite", "beats": [{"say": "Hi."}, {"say": "Bye."}]})
+        self.assertIn("The Satellite", text)
+        self.assertIn("Hi.", text)
+
+    def test_script_command_without_the_readable_file_still_answers(self):
+        store.write("episodes/2026-12-18.json", {"date": "2026-12-18", "status": "script_ready", "topic": TOPIC})
+        store.write("episodes/2026-12-18/script.json", {"title": "T", "beats": []})
+        with mock.patch.object(bot, "script_message", return_value=("script", None)), \
+                mock.patch.object(telegram, "claim_owner", return_value=True), \
+                mock.patch.object(telegram, "owner_id", return_value=1), \
+                mock.patch.object(telegram, "send", return_value={}) as send, \
+                mock.patch.object(telegram, "send_document") as doc:
+            bot.handle_update({"message": {"from": {"id": 1}, "chat": {"id": 1}, "text": "/script"}})
+        self.assertTrue(send.called)
+        doc.assert_not_called()

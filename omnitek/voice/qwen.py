@@ -720,6 +720,7 @@ SEG_GAP = 0.12              # seconds of silence between two segments of the sam
 STACCATO_WORDS = 1          # one-word sentences ("The. Cat. Sat.").
 STACCATO_RUN = 3            # ...this many in a row are voiced on their own
 SNAP = 0.25                 # a cut moves to the quietest moment within this many seconds
+PAUSE = 0.12                # ...of a stretch at least this long (a pause, never a consonant's gap)
 
 
 def _sentences(text: str) -> list[str]:
@@ -870,10 +871,15 @@ def split_at_times(samples, sr: int, cuts: list[float]) -> list:
     win = max(1, int(sr * WINDOW))
     n = data.size // win
     rms = np.sqrt((data[:n * win].reshape(n, win) ** 2).mean(axis=1)) if n else np.zeros(0)
+    # the quietest STRETCH, not the quietest instant: a cut snapped into the tiny silence inside a word (the "p" of
+    # "Replit's", 2026-12-23: the voice dipped mid-word). Loudness is averaged over PAUSE seconds first, so only a
+    # real pause between words can win.
+    k = max(1, int(PAUSE / WINDOW))
+    calm = np.convolve(rms, np.ones(k) / k, mode="same") if n >= k else rms
     edges = [0]
     for c in cuts:
         lo, hi = max(0, int((c - SNAP) / WINDOW)), min(n, int((c + SNAP) / WINDOW) + 1)
-        frame = lo + int(np.argmin(rms[lo:hi])) if hi > lo else int(c / WINDOW)
+        frame = lo + int(np.argmin(calm[lo:hi])) if hi > lo else int(c / WINDOW)
         edges.append(max(edges[-1] + 1, min(data.size - 1, frame * win + win // 2)))
     edges.append(data.size)
     return [data[a:b] for a, b in zip(edges, edges[1:])]

@@ -12,8 +12,8 @@ import {Flow, kindOf, seedOf} from './flow';
 // Held things ride in their holder's hand (handPoint), placed by liveActors.
 
 export type Motion = {type: string; id: string; by?: string; to?: string; into?: string; stuff?: string; color?: string;
-                      text?: string; turns?: number; times?: number; around?: string; dir?: string; side?: string; level?: number;
-                      label?: string; ease?: string; again?: boolean; at: number; dur: number};
+                      text?: string; turns?: number; times?: number; around?: string; with?: string; dir?: string; side?: string; level?: number;
+                      label?: string; style?: string; n?: number; ease?: string; again?: boolean; at: number; dur: number};
 type Box = {x: number; y: number; w: number; h: number; kind: string; icon: string; color: string; facing?: number};
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -41,7 +41,7 @@ export const EASES: Record<string, (p: number) => number> = {
   elastic: (p) => { const q = clamp01(p); return q === 0 || q === 1 ? q : Math.pow(2, -10 * q) * Math.sin((q * 10 - 0.75) * (2 * Math.PI) / 3) + 1; },
 };
 const VERB_EASE: Record<string, string> = {spin: 'smooth', float: 'slow', fly: 'decelerate', orbit: 'linear', open: 'decelerate',
-  close: 'snap', push: 'decelerate', launch: 'accelerate', force: 'decelerate', scan: 'linear'};
+  close: 'snap', push: 'decelerate', launch: 'accelerate', force: 'decelerate', scan: 'linear', walk: 'smooth', throw: 'accelerate'};
 const easeOf = (m: Motion) => EASES[m.ease || ''] || EASES[VERB_EASE[m.type] || 'smooth'];
 const unit = (dir?: string): [number, number] => (dir === 'left' ? [-1, 0] : dir === 'up' ? [0, -1] : dir === 'down' ? [0, 1] : [1, 0]);
 
@@ -139,6 +139,40 @@ export const bodyMotion = (motions: Motion[], id: string, local: number, frames:
             const k = p > 0.4 ? easeOf(m)((p - 0.4) / 0.6) : 0;
             out.dx += dir * 260 * k; out.rot += dir * 10 * Math.sin(Math.PI * k);
             out.turn += dir * 260 * k * 1.4;                 // pushed along: its wheels roll as far as it slides
+          }
+          break;
+        }
+        case 'walk': case 'run': {
+          const target = m.to && live[m.to];
+          if (target) {
+            const dir = Math.sign(target.x - me.x) || 1;
+            const k = easeOf(m)(p);
+            out.dx += dir * Math.min(760, Math.abs(target.x - me.x) * 0.92) * k;
+            out.rot += dir * 5 * Math.sin(Math.PI * p);
+            out.sx *= 1 + 0.045 * Math.sin(local * 2.2);
+            out.sy *= 1 - 0.06 * Math.sin(local * 2.2);
+            out.dy += -Math.abs(Math.sin(local * 2.2)) * 18;
+          }
+          out.pose = 'walk';
+          break;
+        }
+        case 'reach': out.pose = 'point'; out.dx += Math.sin(Math.PI * p) * 22; break;
+        case 'point': out.pose = 'point'; break;
+        case 'talk': out.pose = 'talk'; out.sx *= 1 + 0.025 * Math.sin(local * 2.8); break;
+        case 'think': out.pose = 'think'; break;
+        case 'throw': out.pose = 'throw'; out.rot += Math.sin(Math.PI * p) * 8; break;
+        case 'merge': out.sx *= 1 + 0.12 * Math.sin(Math.PI * p); out.sy *= 1 - 0.1 * Math.sin(Math.PI * p); break;
+        case 'split': out.sx *= 1 + 0.08 * Math.sin(Math.PI * p); out.sy *= 1 - 0.08 * Math.sin(Math.PI * p); break;
+        case 'explode': out.sx *= 1 + 0.25 * Math.sin(Math.PI * p); out.sy *= 1 + 0.25 * Math.sin(Math.PI * p); break;
+        case 'scramble': out.rot += Math.sin(local * 4.5) * 3; out.sx *= 1 + 0.06 * Math.sin(local * 5.1); break;
+        case 'collide': {
+          const other = m.with && live[m.with];
+          if (other && me) {
+            const dx = other.x - me.x, dy = other.y - me.y;
+            const k = easeOf(m)(Math.min(1, p * 1.45)) * (p < 0.82 ? 1 : (1 - p) / 0.18);
+            out.dx += dx * 0.18 * k; out.dy += dy * 0.12 * k;
+            out.rot += Math.sin(p * Math.PI) * (dx < 0 ? -10 : 10);
+            out.sx *= 1 + 0.08 * Math.sin(p * Math.PI); out.sy *= 1 - 0.08 * Math.sin(p * Math.PI);
           }
           break;
         }
@@ -324,6 +358,20 @@ const ImpactStars: React.FC<{at: {x: number; y: number}; age: number}> = ({at, a
   })}</>
 );
 
+// A readable visual metaphor for influence: one pulse becomes a few expanding rings instead of a static glow.
+const Ripple: React.FC<{at: {x: number; y: number}; m: Motion; local: number; frames: number}> = ({at, m, local, frames}) => {
+  const p = progress(m, local, frames);
+  if (p <= 0 || p >= 1) return null;
+  const color = m.color || '#00e5ff';
+  return <>{[0, 1, 2].map((i) => {
+    const q = Math.max(0, Math.min(1, p * 1.35 - i * 0.22));
+    const r = 35 + q * 260;
+    return <div key={i} style={{position: 'absolute', left: at.x - r, top: at.y - r * 0.46, width: r * 2, height: r * 0.92,
+      border: `${Math.max(2, 10 - q * 6)}px solid ${color}`, borderRadius: '50%', opacity: (1 - q) * 0.75,
+      boxShadow: `0 0 22px ${color}88`, transform: `scale(${0.7 + q * 0.3})`}} />;
+  })}</>;
+};
+
 const Poof: React.FC<{at: {x: number; y: number}; age: number}> = ({at, age}) => (
   age < 0 || age > 20 ? null : <>{Array.from({length: 9}).map((_, i) => {
     const a = (i / 9) * Math.PI * 2;
@@ -351,13 +399,23 @@ const Shards: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b
     {age < 0.3 ? <Particle x={c.x} y={c.y} stuff="sparks" size={60} seed={1} age={0} opacity={1 - age / 0.3} /> : null}</>;
 };
 
-const Bubble: React.FC<{b: Box; m: Motion; local: number; frames: number; t: Theme}> = ({b, m, local, frames, t}) => {
+type FrameBounds = {x: number; y: number; w: number; h: number};
+const Bubble: React.FC<{b: Box; m: Motion; local: number; frames: number; t: Theme; frameBounds?: FrameBounds}> = ({b, m, local, frames, t, frameBounds}) => {
   const p = progress(m, local, frames);
   if (p <= 0 || p >= 1 || !m.text) return null;
   const pop = Math.min(1, p * 8) * (p > 0.9 ? (1 - p) * 10 : 1);
   const tp = top(b);
+  // Match the actual 52px display font closely enough for the clamp to leave
+  // the whole bubble on-screen.  The old 30px estimate under-measured long
+  // repeated-word bubbles, especially in a close shot.
+  const bubbleW = Math.max(180, (m.text || '').length * 34 + 60);
+  const bubbleH = 112;
+  const rawLeft = tp.x + 30 - bubbleW * 0.2;
+  const rawTop = tp.y - 150;
+  const left = frameBounds ? Math.max(frameBounds.x + 18, Math.min(rawLeft, frameBounds.x + frameBounds.w - bubbleW - 18)) : rawLeft;
+  const topY = frameBounds ? Math.max(frameBounds.y + 18, Math.min(rawTop, frameBounds.y + frameBounds.h - bubbleH - 18)) : rawTop;
   return (
-    <div style={{position: 'absolute', left: tp.x + 30, top: tp.y - 150, transform: `translate(-20%, 0) scale(${pop})`, transformOrigin: '10% 100%',
+    <div style={{position: 'absolute', left: left + bubbleW * 0.2, top: topY, transform: `translate(-20%, 0) scale(${pop})`, transformOrigin: '10% 100%',
                  background: '#ffffff', color: '#141a2a', borderRadius: 34, padding: '18px 30px', fontFamily: t.display, fontSize: 52,
                  fontWeight: 700, whiteSpace: 'nowrap', boxShadow: '0 14px 30px rgba(0,0,0,0.4)'}}>
       {m.text}
@@ -417,8 +475,8 @@ const Rays: React.FC<{b: Box; m: Motion; local: number; frames: number}> = ({b, 
                       filter: 'blur(2px)'}} />;
 };
 
-export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>; local: number; frames: number; t: Theme; seed?: string}> =
-  ({motions, live, local, frames, t, seed = ''}) => (
+export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>; local: number; frames: number; t: Theme; seed?: string; frameBounds?: FrameBounds}> =
+  ({motions, live, local, frames, t, seed = '', frameBounds}) => (
   <>{motions.map((m, i) => {
     const b = live[m.id];
     if (!b) return null;
@@ -470,10 +528,37 @@ export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>
                            seed={seed} guide={false} converge />;
       }
       case 'hit': return <ImpactStars key={i} at={middle(b)} age={local - (start + (end - start) * 0.45)} />;
+      case 'throw': {
+        const target = m.to ? live[m.to] : null;
+        const from = m.by && live[m.by] ? handPoint(live[m.by]) : middle(b);
+        return target ? <React.Fragment key={i}><MotionFlow m={{...m, stuff: m.stuff || 'sparks'}} a={from} b={middle(target)} local={local} frames={frames} seed={seed} /><ImpactStars at={middle(target)} age={local - (start + (end - start) * 0.78)} /></React.Fragment> : null;
+      }
+      case 'talk': {
+        const text = m.text || '...';
+        const target = m.to ? live[m.to] : null;
+        return <React.Fragment key={i}>
+          <Bubble b={b} m={{...m, type: 'bubble', text}} local={local} frames={frames} t={t} frameBounds={frameBounds} />
+          {target ? <MotionFlow m={{...m, stuff: 'waves'}} a={edge(b, middle(target))} b={edge(target, middle(b))}
+                         local={local} frames={frames} seed={seed} /> : null}
+        </React.Fragment>;
+      }
+      case 'think': {
+        const text = m.text || m.stuff?.replace('obj:', '') || '?';
+        return <Bubble key={i} b={b} m={{...m, type: 'bubble', text}} local={local} frames={frames} t={t} frameBounds={frameBounds} />;
+      }
+      case 'merge': return <Poof key={i} at={middle(b)} age={local - (start + (end - start) * 0.45)} />;
+      case 'split': case 'explode': return <Shards key={i} b={b} m={{...m, type: 'break'}} local={local} frames={frames} />;
+      case 'scramble': return <Bubble key={i} b={b} m={{...m, type: 'bubble', text: m.text || 'A B → ⟟ ⌁'}} local={local} frames={frames} t={t} />;
+      case 'collide': {
+        const other = m.with ? live[m.with] : null;
+        const at = other ? {x: (middle(b).x + middle(other).x) / 2, y: (middle(b).y + middle(other).y) / 2} : middle(b);
+        return <ImpactStars key={i} at={at} age={local - (start + (end - start) * 0.72)} />;
+      }
+      case 'ripple': return <Ripple key={i} at={middle(b)} m={m} local={local} frames={frames} />;
       case 'force': return <ForceArrow key={i} b={b} m={m} local={local} frames={frames} />;
       case 'transform': return <Poof key={i} at={middle(b)} age={local - (start + (end - start) * 0.3)} />;
       case 'break': return <Shards key={i} b={b} m={m} local={local} frames={frames} />;
-      case 'bubble': return <Bubble key={i} b={b} m={m} local={local} frames={frames} t={t} />;
+      case 'bubble': return <Bubble key={i} b={b} m={m} local={local} frames={frames} t={t} frameBounds={frameBounds} />;
       case 'open': return b.icon.startsWith('obj:') ? null : <Rays key={i} b={b} m={m} local={local} frames={frames} />;
       case 'fly': {
         const p = progress(m, local, frames);
@@ -525,7 +610,7 @@ export const MotionLayer: React.FC<{motions: Motion[]; live: Record<string, Box>
                    strokeWidth={4} strokeDasharray="12 14" />
         </svg>;
       }
-      case 'run': {
+      case 'run': case 'walk': {
         const p = progress(m, local, frames);
         return p > 0 && p < 1 ? <Spray key={i} at={{x: b.x, y: b.y + b.h / 2 - 20}} m={{...m, stuff: 'dust'}} local={local} frames={frames} /> : null;
       }

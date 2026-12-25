@@ -201,8 +201,8 @@ def handle_update(update: dict, hooks: dict | None = None, now: float | None = N
             if not script:
                 telegram.send(chat, f"Episode {ep['date']}: {ep['status'].replace('_', ' ')}. No script yet.")
             else:
-                send_script(ep, script, store.path(f"episodes/{ep['date']}/script.txt").read_text(encoding="utf-8"),
-                            chat=chat)
+                saved = store.path(f"episodes/{ep['date']}/script.txt")
+                send_script(ep, script, saved.read_text(encoding="utf-8") if saved.is_file() else None, chat=chat)
     elif cmd == "status":
         telegram.send(chat, status_text(now))
     elif cmd == "settings":
@@ -221,14 +221,14 @@ def script_message(ep: dict, script: dict | None) -> tuple[str, dict | None]:
     if script is None:
         return (f"⚠️ Episode {ep['date']} ({ep['topic']['title']}) failed: {ep.get('error', 'unknown error')}\n"
                 f"Attempt {ep.get('attempts', 1)}; it's retried automatically in an hour. /retry to try now."), None
-    if script.get("format") == "short":
+    if script.get("format") == "short" or "beats" in script:       # a Short (2D or 3D film); "scenes" = long video
         beats = script["beats"]
         own, yours = script.get("custom"), script.get("yours") or []
         mark = lambda name: " (yours)" if name in yours else ""        # noqa: E731
         lines = [f"📝 {'Your script is' if own else 'Short script'} ready: {script['title']}{mark('title')}",
-                 f"{len(beats)} beats · {script['words']} words · ~{script['est_seconds']} s · "
+                 f"{len(beats)} beats · {script.get('words', 0)} words · ~{script.get('est_seconds', '?')} s · "
                  f"{sum(1 for b in beats if b.get('joke'))} jokes · "
-                 + ("spoken word for word" if own else f"{len(script['sources'])} sources"),
+                 + ("spoken word for word" if own else f"{len(script.get('sources') or [])} sources"),
                  "", "Opens with:"] + [f"  {b['say']}" for b in beats[:2]]
         if script.get("thumb"):
             lines += ["", f"🖼 Thumbnail: {script['thumb']['text']}{mark('thumb')}"]
@@ -244,7 +244,7 @@ def script_message(ep: dict, script: dict | None) -> tuple[str, dict | None]:
                  f"{len(script['scenes'])} scenes · {len(script['sources'])} sources",
                  "", f"Hook: {script['hook']}", "", "Chapters:"]
         lines += [f"  {i}. {c}" for i, c in enumerate(script["chapters"], 1)]
-    if script["issues"]:
+    if script.get("issues"):
         lines += ["", "⚠️ Check:"] + [f"  {i}" for i in script["issues"][:8]]
     if ep["status"] == "script_ready":
         lines.append(f"\nApprove, or it's approved automatically at {picker.clock(ep['deadline'])}. "

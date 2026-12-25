@@ -19,14 +19,20 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-CLIENT = os.path.join(ROOT, "..", "wavecraft", "upload", "client_secrets.json")
-MODAL = os.path.join(ROOT, "venv", "Scripts", "modal.exe")
+MAIN = os.path.join(ROOT, "..", "..", "YTAuto")                  # the main checkout (a worktree has no venv/wavecraft)
+CLIENT = next((p for p in (os.path.join(ROOT, "..", "wavecraft", "upload", "client_secrets.json"),
+                           os.path.join(MAIN, "wavecraft", "upload", "client_secrets.json")) if os.path.isfile(p)),
+              os.path.join(ROOT, "..", "wavecraft", "upload", "client_secrets.json"))
+MODAL = next((p for p in (os.path.join(ROOT, "venv", "Scripts", "modal.exe"),
+                          os.path.join(MAIN, "omnitek", "venv", "Scripts", "modal.exe")) if os.path.isfile(p)),
+             os.path.join(ROOT, "venv", "Scripts", "modal.exe"))
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",            # upload videos
     "https://www.googleapis.com/auth/youtube.readonly",          # check the channel name; later, read comments/stats
     "https://www.googleapis.com/auth/yt-analytics.readonly",     # later: which Shorts perform (analytics phase)
 ]
-SECRET = "omnitek-youtube"
+NS = os.environ.get("OMNITEK_NS", "")                            # the moved workspace's names (yami-*), if set
+SECRET = f"{NS}-youtube" if NS else "omnitek-youtube"
 
 
 def main() -> int:
@@ -54,7 +60,7 @@ def main() -> int:
         return 1
     token = creds.to_json()
     json.loads(token)                                             # it's valid JSON before it's stored
-    done = subprocess.run([MODAL, "secret", "create", SECRET, "--force", f"OMNITEK_SECRET_YOUTUBE_TOKEN_JSON={token}"],
+    done = subprocess.run([MODAL, "secret", "create", SECRET, "--force", f"OMNITEK_SECRET_YOUTUBE_TOKEN_JSON={token}"] + ([f"OMNITEK_NS={NS}"] if NS else []),
                           capture_output=True, text=True)
     if done.returncode != 0:
         print("Couldn't save it to Modal: " + (done.stderr or done.stdout).replace(token, "***")[-300:])

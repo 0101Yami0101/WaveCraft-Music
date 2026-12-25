@@ -76,6 +76,83 @@ class InstagramRetry(unittest.TestCase):
         self.assertEqual(out["url"], "https://ig/reel/x")
 
 
+class Covers(unittest.TestCase):
+    """Owner, 2026-12-18: YouTube won't take our custom thumbnail yet; Facebook and Instagram get it as the cover."""
+
+    def fake(self, calls):
+        def fake_call(method, url, **kw):
+            calls.append((method, url, kw))
+            f = (kw.get("params") or {}).get("fields", "")
+            if url.endswith("/photos"):
+                return {"id": "ph1"}
+            if "images" in f:
+                return {"images": [{"width": 100, "height": 100, "source": "https://cdn/small.jpg"},
+                                   {"width": 1080, "height": 1920, "source": "https://cdn/cover.jpg"}]}
+            if "instagram" in f:
+                return {"instagram_business_account": {"id": "ig"}}
+            if "status_code" in f:
+                return {"status_code": "FINISHED"}
+            if "permalink" in f:
+                return {"permalink": "https://ig/reel/x"}
+            if "status" in f:
+                return {"status": {"publishing_phase": {"status": "complete"}}}
+            if url.endswith("/video_reels") and kw["data"].get("upload_phase") == "start":
+                return {"video_id": "v1", "upload_url": "https://up"}
+            if url.endswith("/media") and "media_type" in (kw.get("data") or {}):
+                return {"id": "c1", "uri": "https://up"}
+            if url.endswith("/media_publish"):
+                return {"id": "m1"}
+            return {}
+        return fake_call
+
+    def patched(self, calls):
+        return [mock.patch.dict("os.environ", {social.TOKEN_ENV: "t"}), mock.patch.object(social, "_call", self.fake(calls)),
+                mock.patch.object(social, "_upload", lambda url, tok, data: {"success": True}),
+                mock.patch.object(social, "UPLOAD_WAIT", 0), mock.patch.object(social.time, "sleep", lambda s: None)]
+
+    def test_instagram_gets_the_cover_by_link_and_facebook_as_its_thumbnail(self):
+        calls = []
+        ctx = self.patched(calls)
+        for c in ctx:
+            c.start()
+        try:
+            social.post_instagram("page", b"video", "caption", cover=b"jpg")
+            box = next(kw["data"] for m, u, kw in calls if u.endswith("/media") and "media_type" in (kw.get("data") or {}))
+            self.assertEqual(box["cover_url"], "https://cdn/cover.jpg")              # the biggest copy
+            photo = next(kw for m, u, kw in calls if u.endswith("/photos"))
+            self.assertEqual(photo["data"]["published"], "false")                    # never shown on the Page
+            calls.clear()
+            out = social.post_facebook("page", b"video", "text", cover=b"jpg")
+            thumb = next(kw for m, u, kw in calls if u.endswith("/v1/thumbnails"))
+            self.assertEqual(thumb["data"]["is_preferred"], "true")
+            self.assertEqual(out["note"], "")
+        finally:
+            for c in ctx:
+                c.stop()
+
+    def test_a_refused_cover_never_stops_the_reel(self):
+        calls = []
+        ctx = self.patched(calls)
+        for c in ctx:
+            c.start()
+        real = social._call
+
+        def refuse_photos(method, url, **kw):
+            if url.endswith(("/photos", "/thumbnails")):
+                raise social.SocialError("Meta said 403: no")
+            return real(method, url, **kw)
+        try:
+            with mock.patch.object(social, "_call", refuse_photos):
+                ig = social.post_instagram("page", b"video", "caption", cover=b"jpg")
+                fb = social.post_facebook("page", b"video", "text", cover=b"jpg")
+            self.assertEqual(ig["url"], "https://ig/reel/x")
+            self.assertIn("own cover", ig["note"])
+            self.assertIn("cover wasn't set", fb["note"])
+        finally:
+            for c in ctx:
+                c.stop()
+
+
 class ShareCommand(unittest.TestCase):
     def test_share_all_queues_every_unshared_short(self):
         import config

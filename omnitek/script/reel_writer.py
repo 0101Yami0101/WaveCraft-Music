@@ -24,17 +24,28 @@ from script.writer import BANNED, _sheet_block, description, unsupported_numbers
 from services import llm
 
 WORDS_PER_SECOND = 2.4          # the narrator's natural pace (100%)
+# Gemini's narrator (every 3D film) measured on the finished films of 2026-12-18: 134 words in 66.9 s, 143 in 71.0 s,
+# 162 in 79.1 s, pauses included: 2.0 words a second, so a 3D script sized at 2.4 ran a minute and more
+FILM_WORDS_PER_SECOND = 2.0
+REPAIR_ROUNDS = 3               # the writer fixes what the code found until it's clean or stops helping
+
+
+def _pace(film: bool = False) -> float:
+    return FILM_WORDS_PER_SECOND if film else WORDS_PER_SECOND
 # Length (owner, 2026-12-09): YouTube's analysis said 35-45 s, but a strict 40 s squished the narration ("feels sped
 # up ... don't make it strict ... normal speed ... just try stay under 1 min"). Aim at ~50 s; only over a minute is
 # a problem. Tightness comes from cutting dates and acronyms, never from cramming.
 # ...and never short (owner, 2026-12-10: "now script is too short - about 30s. Need 40+ at least"): 42-58 s.
-SHORT_SECONDS = 52
-SHORT_MIN_SECONDS = 42
-SHORT_MAX_SECONDS = 58
-MIN_BEATS, MAX_BEATS = 10, 16
+# ...and tighter again (owner, 2026-12-22, channel analysis): the 68 s Short was the channel's longest and stalled;
+# the winners ran 42-56 s. 40-52 s, about 11 lines.
+SHORT_SECONDS = 46
+SHORT_MIN_SECONDS = 40
+SHORT_MAX_SECONDS = 52
+MIN_BEATS, MAX_BEATS = 9, 13
 MAX_YEARS = 1                   # dates the story doesn't need lose viewers: at most one year in a Short...
 MAX_ACRONYMS = 2                # ...and at most two acronyms (AI, OK and the like don't count)
-BEAT_WORDS = 18                 # one short sentence per beat (owner, 2026-12-09: simpler explanations overall)
+BEAT_WORDS = 14                 # one short sentence per beat (owner, 2026-12-09: simpler explanations overall;
+                                # 2026-12-18: long lines made the narrator rush)
 JOKE_SHARE = 0.25               # at least this share of beats are real jokes (judged funny, not forced)
 JUDGE_PASS = 7                  # the comedy judge's score (1-10) a joke needs to stay a joke
 
@@ -82,19 +93,16 @@ TONE REFERENCE (our first Short; match the dryness, NEVER reuse these lines, pun
 def _already_used(history: list) -> str:
     from script import freshness
     jokes = freshness.used_jokes(history)
-    loops = freshness.used_loops(history)
-    out = ("ALREADY USED in earlier videos (never reuse these jokes, punchlines, formats or phrasings):\n"
-           + "\n".join(f"  - {j}" for j in jokes)) if jokes else ""
-    if loops:
-        out += ("\nLOOP LINES OF THE LAST SHORTS (write a NEW one made for THIS hook; never reuse or echo these):\n"
-                + "\n".join(f"  - {l}" for l in loops))
-    return out
+    return ("ALREADY USED in earlier videos (never reuse these jokes, punchlines, formats or phrasings):\n"
+            + "\n".join(f"  - {j}" for j in jokes)) if jokes else ""
 
 
 _BEATS_SCHEMA = {"type": "OBJECT", "properties": {
     "title": {"type": "STRING"},
     "beats": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
         "say": {"type": "STRING"}, "note": {"type": "STRING"}, "do_json": {"type": "STRING"},
+        "shot": {"type": "STRING"}, "on": {"type": "STRING"}, "cut": {"type": "STRING"},
+        "split": {"type": "ARRAY", "items": {"type": "STRING"}}, "scene": {"type": "STRING"},
         "facts": {"type": "ARRAY", "items": {"type": "STRING"}}, "joke": {"type": "BOOLEAN"}, "key": {"type": "STRING"}},
         "required": ["say", "note", "do_json", "facts", "joke"]}},
     "notes": {"type": "ARRAY", "items": {"type": "STRING"}},
@@ -123,15 +131,28 @@ def _parse(reply: dict) -> list[dict]:
             do = []
         if isinstance(do, dict):
             do = [do]
-        out.append({"say": say, "note": str(b.get("note", "")).strip(), "do": [a for a in do if isinstance(a, dict)],
-                    "facts": [str(f) for f in b.get("facts", []) or []], "joke": bool(b.get("joke")),
-                    "key": " ".join(str(b.get("key") or "").split()[:1])})
+        item = {"say": say, "note": str(b.get("note", "")).strip(), "do": [a for a in do if isinstance(a, dict)],
+                "facts": [str(f) for f in b.get("facts", []) or []], "joke": bool(b.get("joke")),
+                "key": " ".join(str(b.get("key") or "").split()[:1])}
+        if b.get("shot") in ("wide", "two-shot", "close", "insert"):
+            item["shot"] = b["shot"]
+        for key in ("on", "cut", "split", "scene"):
+            if b.get(key) is not None:
+                item[key] = b[key]
+        out.append(item)
     return out
 
 
 def _as_json(beats: list[dict]) -> str:
-    return json.dumps([{"say": b["say"], "note": b["note"], "do_json": json.dumps(b["do"]), "facts": b["facts"],
-                        "joke": b.get("joke", False), "key": b.get("key", "")} for b in beats], ensure_ascii=False, indent=1)
+    out = []
+    for b in beats:
+        item = {"say": b["say"], "note": b["note"], "do_json": json.dumps(b["do"]), "facts": b["facts"],
+                "joke": b.get("joke", False), "key": b.get("key", "")}
+        for key in ("shot", "on", "cut", "split", "scene"):
+            if b.get(key) is not None:
+                item[key] = b[key]
+        out.append(item)
+    return json.dumps(out, ensure_ascii=False, indent=1)
 
 
 def _plain_words(text: str) -> list[str]:
@@ -218,7 +239,7 @@ _REINTRO = re.compile(r"\b(?:enter|meet|introducing|say hello to|here comes|beho
                       r"([a-z][\w'-]*(?:\s+[a-z][\w'-]*)?)", re.I)
 
 
-def _story_problems(beats: list[dict]) -> list[str]:
+def _story_problems(beats: list[dict], film: bool = False) -> list[str]:
     """How the Short reads as a whole (owner, 2026-12-07): the solution is named once, at the reveal; word tiles
     stay the example text being processed; decorative moves are rare; sentences aren't overloaded with actions."""
     from video.motions import is_motion
@@ -265,7 +286,8 @@ def _story_problems(beats: list[dict]) -> list[str]:
         n = sum(1 for a in b["do"] if is_motion(a))
         if n > MAX_ACTIONS:
             found.append(f"sentence {i}: {n} actions at once is busy; keep the ones that show what it says")
-    found += _pacing_problems(beats)
+    if not film:                                     # a 3D film's lines carry no 2D stage to pace
+        found += _pacing_problems(beats)
     found += hook_problems(beats)
     found += reading_problems(beats)
     found += tight_problems(beats)
@@ -277,6 +299,13 @@ def _story_problems(beats: list[dict]) -> list[str]:
     return found
 
 
+# Comments (owner, 2026-12-22): 18 Shorts, 0 comments. Thoughtful questions ("Would you trust a satellite that runs on
+# the very thing trying to kill it?") get scrolled past; an easy pick between two answers in a word gets typed.
+QUESTION_RULE = """It must be answerable in ONE word, ideally a pick between two: "Fusion or solar: which wins?",
+  "Robot butler: yes or no?", "Would you ride in it: yes or no?", "Which dies first: your phone or your laptop?". At
+  most 10 words, about the viewer, everyday words; never a long or thoughtful question, never a yes-man question
+  ("Did you like this?")."""
+QUESTION_MAX_WORDS = 12
 _WEAK_START = re.compile(r"^\s*(?:so|today|now|well|okay|ok|let's|lets|have you ever|in this video|hey|hi|welcome)\b", re.I)
 # An ending that stops mid-sentence sounds like the video was cut off (owner, 2026-12-09: "videos are ending
 # midway ... no closure"), so the last line must be a complete sentence: a statement or a question.
@@ -284,15 +313,13 @@ _DANGLING = re.compile(r"(?:\.\.\.|…|:|—|-|,)\s*$|\b(?:why|because|that's|th
                        r"to|in|on|for|with|from|by|every|its|their|your|is|was|when|where|which|who|what|until|unless)\W*$",
                        re.I)
 _COMPLETE = re.compile(r"[.!?]['\")]*\s*$")
-# The last line is a BRIDGE back into the hook (owner, 2026-12-09: "the last and first sentence aren't looping
-# anymore"): a question the hook answers, or a short hand-off ("Here's the catch.") that the hook completes.
-# ...or the classic lead-in the hook completes ("...and that's exactly why" -> the hook), owner 2026-12-10: "saying
-# something like '..and that is why..' -> loops to start". It comes AFTER the payoff, so the story is already closed;
-# the earlier cut-off ending ("every attempt at") replaced the payoff and led nowhere.
-_LOOP_LEAD = re.compile(r"\b(?:that's|that is|thats|which is|this is|and that's|and this is|so that's)\s+"
-                        r"(?:exactly\s+|precisely\s+|literally\s+)?(?:why|how)\W*$|\w[\w')]*\s*:\s*$", re.I)
-_HANDOFF = re.compile(r"\b(?:here's|here is|this is|that's|meet|picture this|think about (?:it|this)|guess what|"
-                      r"wait for it|watch this|and then)\b[^.!?]{0,40}[.!]['\")]*\s*$", re.I)
+# The Short no longer loops back into its hook (owner, 2026-12-17: "Remove the looping end ... at the end we will
+# simply ask a question and ask to subscribe for more"): the payoff closes the explanation, then the last line asks
+# the viewer one question about the topic (answered in the comments) and the narrator says CTA.
+# owner, 2026-12-19: after the question, "Tell us in the comments, and subscribe for more!" (not just "Subscribe")
+CTA = "Tell us in the comments, and subscribe for more!"
+_CTA = re.compile(r"\s*(?:(?:tell us|let us know|comment)\b[^.!?]*?(?:comments?\b)?[,\s]*)?(?:and\s+)?subscribe\b[^.!?]*"
+                  r"[.!?]*\s*$", re.I)
 _PLAIN = set("""the a an and or but so to of in on at for with from by is are was were be been it its this that these
 those your you we they he she his her their our not no yes just very really what which who how why when where then
 than as into over under up down out about after before because can could will would should do does did have has had
@@ -343,6 +370,8 @@ _HISTORY = re.compile(r"\b(?:back in|years ago|decades ago|centur(?:y|ies) ago|i
                       r"once upon a time|long ago)\b", re.I)
 _ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{1,5}s?\b")
 _COMMON_ACRONYMS = {"AI", "OK", "TV", "PC", "US", "UK", "USA", "EU", "ID", "PIN", "GPS", "WIFI", "USB", "CEO", "NASA"}
+_NEGATION_HOOK = re.compile(r"\b(?:isn't|aren't|is\s+not|are\s+not|wasn't)\b[^.?!]*,\s*(?:it's|they're|it\s+is)\b"
+                            r"|\brarely\b|\bnot\s+(?:about|because)\b", re.I)
 _WRAP_UP = re.compile(r"^\W*(?:and\s+|so\s+)?(?:that's how|that is how|that's the story|that's it|now you know|"
                       r"next time you|so next time|pretty cool|cool,? right|in short|in the end|bottom line|"
                       r"long story short|and there you have it|the end)\b", re.I)
@@ -379,32 +408,71 @@ def hook_problems(beats: list[dict]) -> list[str]:
                      f"{HOOK_WORDS} words with the grab first")
     if _WEAK_START.search(first):
         found.append(f"sentence 1 starts with a warm-up word (\"{first.split()[0]}\"): start with the grab itself")
+    if _NEGATION_HOOK.search(first):
+        # owner, 2026-12-22: "AI's biggest problem isn't chips, it's electricity" opened the 86-view Short; the 1,061
+        # one opened on a picture: "What if satellites just ate air instead?"
+        found.append("sentence 1 is a correction (\"X isn't Y\"): open on a picture of the strangest concrete fact, a "
+                     "what-if or a you-moment instead")
+    if len(beats) > 2 and _is_cta(beats[-1]):
+        beats = beats[:-1]                                  # the checks below are about the question and the payoff
     if len(beats) > 2:
-        last = beats[-1]["say"].strip()
-        hook_words = {w for w in re.findall(r"[a-z']+", first.lower()) if w not in _PLAIN and len(w) > 2}
-        last_words = set(re.findall(r"[a-z']+", last.lower()))
-        lead_in = bool(_LOOP_LEAD.search(last))
-        if lead_in and len(beats) > 3 and not _COMPLETE.search(beats[-2]["say"].strip()):
-            found.append("the \"...and that's why\" loop line must come AFTER a complete payoff sentence that closes "
-                         "the explanation")
-        if not lead_in and (_DANGLING.search(last) or not _COMPLETE.search(last)):
-            found.append("the last line stops mid-sentence, so the video sounds cut off: end on a COMPLETE sentence "
-                         "that closes the explanation (the takeaway) and leads back into the hook")
-        elif _WRAP_UP.search(last):
-            found.append("the last line is a wrap-up that signals the end (viewers swipe away): end ON the sharpest "
-                         "takeaway, flowing straight back into the hook")
-        hook_asks = first.rstrip().endswith("?")
-        colon = last.rstrip().endswith(":")
-        if hook_asks and (last.endswith("?") or (lead_in and not colon)):
-            # a question can't answer a question, and "...that's why" can't run into "What if...?"
-            found.append(f"the hook is a question (\"{' '.join(first.split()[:6])}...\"), so the last line can't be a "
-                         "question or a \"that's why\" lead-in: end on a hand-off that makes the hook's question the "
-                         "next thing said, e.g. \"But until then, ask yourself:\" or \"Which leaves one question:\"")
-        elif not lead_in and not last.endswith("?") and not _HANDOFF.search(last):
-            found.append(f"the last line doesn't loop back into the hook (\"{' '.join(first.split()[:6])}...\"): after "
-                         "the payoff line, end on a lead-in the hook completes (\"...and that's exactly why\"), a "
-                         "question the hook answers, or a short hand-off (\"Here's the catch.\")")
+        ask = ending_question(beats[-1]["say"])
+        if not ask:
+            found.append("the last line must ASK THE VIEWER one question about this topic, answered in a word or two "
+                         "in the comments (a guess, a choice or an opinion: \"Would you trust a satellite that eats "
+                         "air?\"), never a statement or a loop back into the hook")
+        elif _WRAP_UP.search(ask):
+            found.append(f"the closing question \"{ask}\" is a lazy wrap-up: ask something about THIS topic")
+        elif len(ask.split()) > QUESTION_MAX_WORDS:
+            found.append(f"the closing question is {len(ask.split())} words: make it an easy one-word pick between two "
+                         f"(at most {QUESTION_MAX_WORDS - 2} words), e.g. \"Fusion or solar: which wins?\"")
+        payoff = beats[-2]["say"].strip()
+        if len(beats) > 3 and (_DANGLING.search(payoff) or not _COMPLETE.search(payoff)):
+            found.append("the line before the closing question is the PAYOFF: a complete sentence that closes the "
+                         "explanation (what it means for the viewer)")
     return found
+
+
+def ending_question(say: str) -> str:
+    """The question to the viewer a Short ends on (its spoken "Subscribe for more!" left off), else ""."""
+    s = _CTA.sub("", str(say or "")).strip()
+    if not s.endswith("?"):
+        return ""
+    return re.split(r"(?<=[.!])\s+", s)[-1].strip()
+
+
+def _is_cta(b: dict) -> bool:
+    return bool(b.get("cta")) or _CTA.sub("", str(b.get("say", ""))).strip() == ""
+
+
+def question_line(beats: list[dict]) -> dict | None:
+    """The line holding the closing question (the one before the "Subscribe for more!" line, if it has its own)."""
+    if not beats:
+        return None
+    return beats[-2] if len(beats) > 1 and _is_cta(beats[-1]) else beats[-1]
+
+
+def close_with_question(beats: list[dict], question: str = "") -> list[str]:
+    """Every Short ends on a question to the viewer, then the narrator's "Subscribe for more!" (owner, 2026-12-17),
+    as its OWN short line after a pause (2026-12-18: said in the same breath as the question, the last line was 18
+    words in 4 s and sounded rushed). The writer writes the question as its last line; when it didn't, the judge's
+    comment question is added as a new last line. Returns notes."""
+    if not beats:
+        return []
+    notes = []
+    if _is_cta(beats[-1]) and len(beats) > 1:            # already closed: never twice
+        return notes
+    last = beats[-1]
+    ask = ending_question(last["say"])
+    if not ask and question.strip().endswith("?"):
+        beats.append({"say": question.strip(), "note": last.get("note") or "", "do": [], "facts": [], "joke": False,
+                      "key": ""})
+        last, ask = beats[-1], question.strip()
+        notes.append("ending: the comment question was added as the last line")
+    if ask:
+        last["say"] = _CTA.sub("", last["say"]).strip()
+        beats.append({"say": CTA, "note": "warm, friendly", "do": [], "facts": [], "joke": False, "key": "", "cta": True})
+    return notes
 
 
 def still_seconds(say: str, do: list) -> float:
@@ -460,17 +528,14 @@ def _staging_problems(i: int, do: list, first: bool = False) -> list[str]:
     return found
 
 
-def _problems(beats: list[dict], sheet: dict, target: int) -> list[str]:
-    """What the code found wrong (before its own fixes), in words the model can act on."""
+def _problems(beats: list[dict], sheet: dict, target: int, film: bool = False) -> list[str]:
+    """What the code found wrong (before its own fixes), in words the model can act on. film=True: lines for the 3D
+    film, so nothing about the 2D stage (script/film_writer.py films them and checks the film)."""
     from script import freshness
     from video import stage
     history = freshness.recent()
     found = freshness.stale(beats, history)                       # lines and joke formats from earlier videos
-    copied = freshness.loop_repeat(beats[-1]["say"], history) if len(beats) > 2 else ""
-    if copied:
-        found.append(f"the loop line copies an earlier Short's (\"{copied[:60]}\"): write one made for THIS hook, so "
-                     "last + first read as one natural sentence about this topic")
-    found += _story_problems(beats)
+    found += _story_problems(beats, film)
     if not MIN_BEATS <= len(beats) <= MAX_BEATS:
         found.append(f"{len(beats)} sentences; write {MIN_BEATS}-{MAX_BEATS}")
     for i, b in enumerate(beats, 1):                    # a joke lifted from the examples (any 4 words in a row)
@@ -481,7 +546,7 @@ def _problems(beats: list[dict], sheet: dict, target: int) -> list[str]:
     if beats and jokes < jokes_needed(beats):
         found.append(f"only {jokes} joke/roast line(s); a Short needs at least {jokes_needed(beats)} (about every second beat)")
     words = _words(beats)
-    least, most = _word_range(target)
+    least, most = _word_range(target, _pace(film))
     if not least <= words <= most:
         found.append(f"{words} words spoken; aim for about {target} (under {most}, so the Short stays under a minute "
                      "at a natural pace)")
@@ -492,10 +557,13 @@ def _problems(beats: list[dict], sheet: dict, target: int) -> list[str]:
         shown = unsupported_numbers(_shown_text(b["do"]), sheet)
         if shown:
             found.append(f"sentence {i}: number(s) shown on screen but not in the fact sheet: {', '.join(sorted(shown))}")
-        if not b["do"]:
+        if not film and not b["do"] and not b.get("cta"):
             found.append(f"sentence {i}: nothing happens on stage; give it at least one action")
-        found += _staging_problems(i, b["do"], first=i == 1)
-        if len(b["say"].split()) > BEAT_WORDS + 6:
+        if not film:
+            found += _staging_problems(i, b["do"], first=i == 1)
+        if b.get("cta"):
+            continue
+        if len(b["say"].split()) > BEAT_WORDS + 2:
             found.append(f"sentence {i}: too long to say in one beat; split it")
         hits = [w for w in BANNED if w in b["say"].lower()]
         if hits:
@@ -503,17 +571,18 @@ def _problems(beats: list[dict], sheet: dict, target: int) -> list[str]:
     things = {str(a["add"]) for b in beats for a in b["do"] if isinstance(a, dict) and "add" in a}
     if len(things) > MAX_THINGS:
         found.append(f"{len(things)} different things over the Short; use at most {MAX_THINGS}")
-    if beats and not any("add" in a for a in beats[0]["do"]):
+    if not film and beats and not any("add" in a for a in beats[0]["do"]):
         found.append("sentence 1 must put something on stage immediately (the video opens on it)")
-    _, notes = stage.compile_beats(beats)
-    found += [f"stage: {n}" for n in notes[:8]]
+    if not film:
+        _, notes = stage.compile_beats(beats)
+        found += [f"stage: {n}" for n in notes[:8]]
     found += [f"opening: {n}" for n in style.check_hook([{"narration": b["say"]} for b in beats])]
     return found
 
 
-def _good_shape(beats: list[dict], target: int) -> bool:
+def _good_shape(beats: list[dict], target: int, film: bool = False) -> bool:
     """Enough beats and roughly the right length (the code can't fix the shape; another draft can)."""
-    least, most = _word_range(target)
+    least, most = _word_range(target, _pace(film))
     return MIN_BEATS <= len(beats) <= MAX_BEATS and least <= _words(beats) <= most
 
 
@@ -569,11 +638,9 @@ _JUDGE_SCHEMA = {"type": "OBJECT", "properties": {
               "required": ["text", "highlight", "icon", "mood"]},
     "hook": {"type": "OBJECT", "properties": {"pick": {"type": "INTEGER"}, "words": {"type": "STRING"},
                                               "why": {"type": "STRING"}}, "required": ["pick", "words", "why"]},
-    "loop": {"type": "OBJECT", "properties": {"ok": {"type": "BOOLEAN"}, "last": {"type": "STRING"},
-                                              "last_is_joke": {"type": "BOOLEAN"}}, "required": ["ok", "last", "last_is_joke"]},
     "music": {"type": "STRING"}, "question": {"type": "STRING"}, "hashtags": {"type": "ARRAY", "items": {"type": "STRING"}},
-    "title": {"type": "STRING"}},
-    "required": ["items", "thumb", "hook", "loop", "music", "question", "hashtags", "title"]}
+    "titles": {"type": "ARRAY", "items": {"type": "STRING"}}},
+    "required": ["items", "thumb", "hook", "music", "question", "hashtags", "titles"]}
 
 
 class Judged(list):
@@ -602,7 +669,7 @@ def judge_jokes(beats: list[dict], chat_json, history: list | None = None, title
     from script.scenes import ICONS
     out = Judged()
     listing = "\n".join(f"{i}. {b['say']}" for i, b in enumerate(beats, 1))
-    used = freshness.used_jokes(history or []) + [f"loop line: {l}" for l in freshness.used_loops(history or [])]
+    used = freshness.used_jokes(history or [])
     options = [" ".join(str(h).split()) for h in (hooks or []) if str(h).strip()][:3]
     option_list = "\n".join(f"{n}. {h}" for n, h in enumerate(options, 1)) or "(none)"
     try:
@@ -627,36 +694,17 @@ gripping (a what-if, an impossible-sounding fact, a you-moment, a contradiction,
 from)? Everyday words, at most {HOOK_WORDS} words, the solution NOT named. "pick": 0 keeps line 1, or the option's
 number. "words": the 1-3 most striking words of the chosen opening, for big text on screen. "why": a few words.
 
-LOOP ("loop"): the Short replays straight away. The hook comes first and is never weakened: mold the LAST line
-around the opening you just chose in HOOK (the option, or line 1), so the replay flows into it as one continuous
-thought. The line BEFORE it is the payoff that closes the explanation. The LAST line hands back to the hook:
-written FOR THIS HOOK in the topic's own words (not a stock tail): a lead-in the hook completes ("It sips the
-thin air it flies through, and that's how" -> "this satellite never runs out of fuel."), a question the hook answers
-("So what keeps a satellite up for years?"), a colon hand-off ("Until someone fixes that, remember this:"), or a
-hand-off ("And that's the scary part."). Never reuse a loop line from ALREADY USED; avoid the stock "and that's
-exactly why". If the opening is a QUESTION ("What if...?"), the last line can't be another question or a "that's why"
-lead-in: use a colon hand-off that asks it again ("But until then, ask yourself:"). SENSE CHECK: join last + first
-into ONE sentence (or question + answer): it must be TRUE to the lines
-and make sense ("...crawl out word by word, and that's why the fastest chips wait on memory" is false). If it isn't,
-"ok" is false and "last" is a better loop line, usually a question the hook answers. Never a random fragment ("...every attempt at")
-and never a wrap-up that sounds like the end ("Now you know").
-"ok": does the last line already flow into the chosen opening? If not, "last": the last
-line rewritten to do it, same meaning and facts, no new numbers, at most {BEAT_WORDS} words, plain words;
-"last_is_joke" if it's still a joke. If it does, "last" "".
-
-TITLE ("title"): the title is "{title}". If it reads like a lecture or a definition ("What Is X", "X Explained"),
-rewrite it around impact or tension, why it matters to the viewer (e.g. "Why Big Tech Just Replaced Your
-Encryption"), keeping the words people would search, under 60 characters, true to the lines, no clickbait. If it
-already does that, "".
+TITLES ("titles"): the title is "{title}". Write 5 candidate titles for this Short, best first, each following:
+{TITLE_RULE}
+Keep "{title}" among them only if it already follows the rule.
 
 MUSIC ("music"): the background music's mood for this Short, one of: curious, playful, upbeat, tense, calm.
 
 HASHTAGS ("hashtags"): 3-5 hashtags specific to THIS topic (the technology, the product or company, the field),
 e.g. ["#Satellites", "#SpaceTech", "#ESA"]; one word each, no spaces; never generic ones (#tech, #viral, #fyp).
 
-QUESTION ("question"): one question for the comments that viewers can answer in a word or two (a guess, a choice
-or an opinion about THIS topic, e.g. "Would you ride in a car with no steering wheel?"), under 80 characters, no
-yes-man questions like "Did you like this video?".
+QUESTION ("question"): the Short ENDS by asking the viewer one question for the comments. {QUESTION_RULE} If the last
+line already asks such a question about THIS topic, copy it here word for word; otherwise write one.
 
 ALREADY USED: {"; ".join(used) or "(nothing yet)"}
 
@@ -668,8 +716,8 @@ OPTIONS for line 1:
 
 Return ONLY JSON: {{"items": [{{"n": 1, "trying": true, "score": 6, "why": "...", "better": "...",
 "better_is_joke": false}}], "thumb": {{"text": "...", "highlight": "...", "icon": "...", "mood": "..."}},
-"hook": {{"pick": 0, "words": "...", "why": "..."}}, "loop": {{"ok": true, "last": "", "last_is_joke": false}},
-"title": "", "music": "curious", "question": "...", "hashtags": ["#...", "#..."]}}""",
+"hook": {{"pick": 0, "words": "...", "why": "..."}},
+"titles": ["...", "...", "...", "...", "..."], "music": "curious", "question": "...", "hashtags": ["#...", "#..."]}}""",
                           temperature=0.4, schema=_JUDGE_SCHEMA)
     except Exception:
         return out
@@ -682,8 +730,9 @@ Return ONLY JSON: {{"items": [{{"n": 1, "trying": true, "score": 6, "why": "..."
     out.hashtags = [str(h).strip() for h in ((reply or {}).get("hashtags") or []) if str(h).strip()][:5]
     q = " ".join(str((reply or {}).get("question") or "").split())
     out.question = q[:100] if q.endswith("?") and 8 <= len(q) else ""
-    t = " ".join(str((reply or {}).get("title") or "").split()).strip('"')
-    out.title = t if t and len(t) <= 70 and not _LECTURE_TITLE.search(t) else ""
+    cands = (reply or {}).get("titles") or [(reply or {}).get("title")]
+    t = best_title([c for c in cands if c], title)
+    out.title = t if t and t != title else ""
     for item in items:
         try:
             i = int(item["n"]) - 1
@@ -701,14 +750,14 @@ Return ONLY JSON: {{"items": [{{"n": 1, "trying": true, "score": 6, "why": "..."
             continue
         better = " ".join(str(item.get("better") or "").split())
         new_numbers = set(re.findall(r"\d[\d.,]*", better)) - set(re.findall(r"\d[\d.,]*", b["say"]))
-        if better and not new_numbers and len(better.split()) <= BEAT_WORDS + 6:
+        if better and not new_numbers and len(better.split()) <= BEAT_WORDS + 2:
             out.append(f"sentence {i + 1}: joke scored {score}/10 ({item.get('why', '')[:60]}), rewritten")
             b["say"] = better
             b["joke"] = bool(item.get("better_is_joke"))
         else:
             out.append(f"sentence {i + 1}: joke scored {score}/10, kept as written (no usable rewrite)")
             b["joke"] = False
-    out += _apply_hook_and_loop(beats, (reply or {}).get("hook") or {}, (reply or {}).get("loop") or {}, options)
+    out += _apply_hook(beats, (reply or {}).get("hook") or {}, options)
     out.hook_words = next((a["bigtext"] for a in beats[0].get("do") or [] if isinstance(a, dict) and a.get("bigtext")),
                           "") if beats else ""
     return out
@@ -716,12 +765,62 @@ Return ONLY JSON: {{"items": [{{"n": 1, "trying": true, "score": 6, "why": "..."
 
 _LECTURE_TITLE = re.compile(r"^\s*(?:what\s+(?:is|are)\b|.*\bexplained\s*$)", re.I)
 
+# Titles (owner, 2026-12-22, channel analysis): the same topic got 13 views as "Air-Breathing Satellites Explained"
+# and 1,061 as "The Satellite That Eats The Atmosphere". The winners (satellite 1,061; atom 839; watermark 464; DNA 346)
+# are a concrete THING doing something that sounds impossible; the losers are lectures, jargon and abstract industry
+# talk ("AI's Real Bottleneck Isn't Chips" 86, "What Is On-Device AI" 28, "Speculative Decoding" 21).
+TITLE_RULE = """TITLE: a PICTURE plus a TWIST. Name one concrete thing people can see (a satellite, an atom, a robot, a
+  fridge, your phone) doing something that sounds impossible or wrong, so the title alone raises a question:
+  "The Satellite That Eats The Atmosphere", "How Watching an Atom Can Stop It From Decaying", "The Robot That Can't
+  Fold a Towel", "Why Big Tech Is Storing Your Data in DNA". About 7 words (9 at most), 50 characters, everyday words, true
+  to the lines, no clickbait. NEVER: a lecture ("What Is X", "X Explained", "How X Works"), a trend line ("Why X Is
+  Trending"), a negation ("X Isn't Y", "Not What You Think"), abstract industry words (bottleneck, landscape,
+  ecosystem, market, enterprise, strategy, race, future of), jargon or acronyms a non-tech viewer wouldn't know."""
+TITLE_MAX_WORDS, TITLE_MAX_CHARS = 9, 55
+_TREND_TITLE = re.compile(r"\b(?:is|are)\s+trending\b|\bhow\s+\w+(?:\s+\w+)?\s+works?\s*$", re.I)
+_NEGATION_TITLE = re.compile(r"\b(?:isn't|aren't|is\s+not|are\s+not|not\s+what\s+you)\b", re.I)
+_ABSTRACT = re.compile(r"\b(?:bottlenecks?|landscape|ecosystem|markets?|enterprises?|strateg(?:y|ies)|industry|"
+                       r"paradigm|future\s+of|race\s+for|era\s+of|trending)\b", re.I)
+_ACRONYM = re.compile(r"\b[A-Z]{2,}[a-z]?\b|\b[A-Za-z]*[a-z][A-Z]{2,}\w*")
+_OK_ACRONYMS = {"AI", "TV", "US", "UK", "EU", "DNA", "GPS", "USB", "CPU", "GPU", "NASA", "OK", "ID", "PC", "VR", "3D"}
 
-def _word_range(target: int) -> tuple[int, int]:
+
+def title_problems(title: str) -> list[str]:
+    """What breaks the title rule, checked in code (empty when it's fine)."""
+    t = " ".join(str(title or "").replace("#Shorts", "").split())
+    if not t:
+        return ["no title"]
+    found = []
+    if _LECTURE_TITLE.search(t) or _TREND_TITLE.search(t):
+        found.append("reads like a lecture")
+    if _NEGATION_TITLE.search(t):
+        found.append("a negation (\"X isn't Y\")")
+    if _ABSTRACT.search(t):
+        found.append(f"abstract word \"{_ABSTRACT.search(t).group(0)}\"")
+    bad = [a for a in _ACRONYM.findall(t) if a.rstrip("s") not in _OK_ACRONYMS]
+    if bad:
+        found.append("jargon " + ", ".join(bad))
+    if len(t.split()) > TITLE_MAX_WORDS or len(t) > TITLE_MAX_CHARS:
+        found.append(f"too long ({len(t.split())} words, {len(t)} characters)")
+    return found
+
+
+def best_title(candidates: list, fallback: str) -> str:
+    """The first candidate that keeps the title rule; else the fallback if it does; else the candidate breaking it
+    the least."""
+    pool = [" ".join(str(c or "").split()).strip('"') for c in candidates]
+    pool = [c for c in pool if c and len(c) <= 70]
+    for c in pool + [fallback]:
+        if c and not title_problems(c):
+            return c
+    return min(pool + [fallback], key=lambda c: (len(title_problems(c)), len(c))) if (pool or fallback) else fallback
+
+
+def _word_range(target: int, pace: float = WORDS_PER_SECOND) -> tuple[int, int]:
     """Spoken words a Short may have: 42-58 s at the narrator's pace for a real Short; around the target for the
     tiny scripts the tests use."""
     if target >= 60:
-        return round(SHORT_MIN_SECONDS * WORDS_PER_SECOND), round(SHORT_MAX_SECONDS * WORDS_PER_SECOND)
+        return round(SHORT_MIN_SECONDS * pace), round(SHORT_MAX_SECONDS * pace)
     return round(0.8 * target), round(1.3 * target)
 
 
@@ -729,8 +828,8 @@ def _numbers(text: str) -> set:
     return set(re.findall(r"\d[\d.,]*", text))
 
 
-def _apply_hook_and_loop(beats: list[dict], hook: dict, loop: dict, options: list[str]) -> list[str]:
-    """The judge's hook pick (and its big on-screen words) and loop ending, applied to the beats. Returns notes."""
+def _apply_hook(beats: list[dict], hook: dict, options: list[str]) -> list[str]:
+    """The judge's hook pick (and its big on-screen words), applied to the beats. Returns notes."""
     notes = []
     if not beats:
         return notes
@@ -744,21 +843,42 @@ def _apply_hook_and_loop(beats: list[dict], hook: dict, loop: dict, options: lis
     words = " ".join(re.findall(r"[A-Za-z0-9$%'.,!?-]+", str(hook.get("words") or "")))[:28].strip()
     if words and not any(isinstance(a, dict) and "bigtext" in a for a in beats[0].get("do") or []):
         beats[0]["do"] = list(beats[0].get("do") or []) + [{"bigtext": " ".join(words.split()[:3])}]
-    last = " ".join(str(loop.get("last") or "").split())
-    if loop and not loop.get("ok") and last and len(beats) > 2:
-        allowed = _numbers(beats[-1]["say"]) | _numbers(beats[0]["say"])
-        lead_in = bool(_LOOP_LEAD.search(last))
-        if (len(last.split()) <= BEAT_WORDS + 6 and _numbers(last) <= allowed
-                and (lead_in or (_COMPLETE.search(last) and not _DANGLING.search(last)   # never a random fragment
-                                 and (last.endswith("?") or _HANDOFF.search(last))))):   # it hands back to the hook
-            beats[-1]["say"], beats[-1]["joke"] = last, bool(loop.get("last_is_joke"))
-            notes.append("ending: rewritten to loop back into the opening")
     return notes
 
 
+INTRO_2D = """animated story on a stage of drawn characters and things, narrated by one voice. The picture SHOWS each idea while
+the voice explains it: every sentence makes something visibly happen."""
+INTRO_FILM = """3D animated film of real things in real places, narrated by one voice. The film SHOWS each idea while the voice
+explains it: every sentence is a shot of something real visibly happening."""
+# The 3D films (owner, 2026-12-18: "make Gemini write exactly like ours"): the Claude-written film that worked was
+# written film-first, every line something a camera can film. Gemini's lines about "software programs", "discrete bins"
+# and "flow decoders" could only be filmed as glowing blobs in abstract spaces. These rules replace the 2D staging.
+FILM_PICTURE = """THE PICTURE: a 3D animated film is made from your lines afterwards (real objects, real places, real
+physics). So every sentence must be something a camera can FILM in the real world:
+- Name the real thing and what it does: "a server rack heats up", "a robot shoves the fridge aside to grab the
+  socket", "the transformer overheats", "three new data centres wait in line at the substation".
+- An abstract idea is said through ONE real thing a viewer has seen, kept through the Short (memory = a crowded
+  desk; a model learning = a robot arm practising on a towel; network lag = a delivery truck stuck in traffic).
+- Never lines only a diagram could show: software modules, layers, vectors, tokens, "bins", pipelines, architectures.
+  Say what they DO to a real thing instead ("the old robot saw late, so it grabbed where the cup had been").
+- Few places, each real (a lab, a kitchen, a street, a power plant, orbit), and the story returns to them.
+- "do_json" is always "[]": the film is staged separately, from your words."""
+
+
+def _for_film(prompt: str, facts: str) -> str:
+    """A writer prompt with its 2D stage parts swapped for the film rules."""
+    from video import stage
+    prompt = prompt.replace(INTRO_2D, INTRO_FILM)
+    if "STAGING:\n" in prompt and facts in prompt:
+        start = prompt.index("STAGING:\n")
+        prompt = prompt[:start] + FILM_PICTURE + "\n\n" + prompt[prompt.index(facts, start):]
+    return prompt.replace(stage.prompt_menu(), FILM_PICTURE)
+
+
 def write_short(topic: dict, sheet: dict, seconds: int = SHORT_SECONDS, tone: str = "deadpan", note: str = "",
-                chat_json=None) -> dict:
-    """{"title", "beats": [{"say", "note", "do", "facts"}], "issues", "words", "description", "sources"}."""
+                chat_json=None, film: bool = False) -> dict:
+    """{"title", "beats": [{"say", "note", "do", "facts"}], "issues", "words", "description", "sources"}.
+    film=True: lines written for the 3D film (FILM_PICTURE), no 2D staging; script/film_writer.py films them."""
     from video import stage
     from voice import qwen
 
@@ -766,9 +886,12 @@ def write_short(topic: dict, sheet: dict, seconds: int = SHORT_SECONDS, tone: st
 
     own = chat_json                          # a test's fake, or None: each pass picks its models
     chat_json = chat_json or llm.tiered("write")
+    if film:                                  # every prompt shows the film rules instead of the 2D stage
+        ask, facts_text = chat_json, _sheet_block(sheet)
+        chat_json = lambda prompt, **kw: ask(_for_film(prompt, facts_text), **kw)   # noqa: E731
     history = freshness.recent()             # earlier videos' lines: their jokes and phrasings must not come back
     used = _already_used(history)
-    target = round(seconds * WORDS_PER_SECOND)
+    target = round(seconds * _pace(film))
     facts = _sheet_block(sheet)
     from script import series as series_lib
     from services import store
@@ -777,8 +900,7 @@ def write_short(topic: dict, sheet: dict, seconds: int = SHORT_SECONDS, tone: st
 
     # 1. write (a second draft if the first misses the shape badly: too few beats or far too short/long)
     write_prompt = f"""You write YouTube Shorts for OmniteK: one tech idea explained in under a minute as an
-animated story on a stage of drawn characters and things, narrated by one voice. The picture SHOWS each idea while
-the voice explains it: every sentence makes something visibly happen.
+{INTRO_2D}
 {UNTRUSTED_RULE}
 {extra}
 TOPIC: {topic['title']}
@@ -799,7 +921,7 @@ and follow its hook, ending and title pattern (the title must still be what peop
 {series_lib.menu(recent_series)}
 
 SHORT RULES:
-- LENGTH: about {target} words spoken (at least {_word_range(target)[0]}, at most {_word_range(target)[1]}: the
+- LENGTH: about {target} words spoken (at least {_word_range(target, _pace(film))[0]}, at most {_word_range(target, _pace(film))[1]}: the
   Short runs {SHORT_MIN_SECONDS}-{SHORT_MAX_SECONDS} seconds at a natural pace; under {SHORT_MIN_SECONDS} s is too
   short to explain anything) in {MIN_BEATS}-{MAX_BEATS} beats. ONE sentence per beat (a second sentence only for a
   2-4 word punchline), at most {BEAT_WORDS} words: the picture changes with every beat, so short beats = a lively Short.
@@ -809,29 +931,11 @@ SHORT RULES:
   SHORTER NEVER MEANS DENSER: cut dates, labels and side details, never the everyday examples or the plain-word
   explanations (owner, 2026-12-09: the simpler explanations stay); still ONE idea per sentence.
 - Structure: hook (2-3 sentences), the problem, the idea or trick, how it works (shown!), the payoff (what it
-  means for the viewer: the explanation is FINISHED here), then ONE short loop bridge as the last line.
-- LOOP ENDING, MOLDED AROUND THE HOOK: write the HOOK first, as gripping as it can be, and never weaken it to make
-  a loop. The second-to-last line is the PAYOFF that closes the explanation. THEN the LAST line hands back to the
-  hook, so on replay last + first read as ONE continuous sentence or thought:
-  WRITE IT FOR THIS HOOK, in this topic's own words, so last + first read as ONE natural sentence or a question and
-  its answer. Different every Short; never the same stock tail as the LOOP LINES OF THE LAST SHORTS. Shapes:
-  (a) a lead-in the hook completes: "It sips the thin air it flies through, and that's how" -> "this satellite
-      never runs out of fuel.";
-  (b) a question the hook answers: "So what keeps a satellite up for years?" -> "This satellite never runs out of fuel.";
-  (c) a colon hand-off: "Until someone fixes that, remember this:" -> "Teaching an AI something new can erase
-      what it knows.";
-  (d) a hand-off sentence: "And that's the scary part." -> "Your phone just heard everything you said."
-  MATCH THE HOOK'S SHAPE: a statement hook takes a lead-in or a question it answers; a QUESTION hook ("What
-  if...?") takes a colon hand-off that asks it again ("But until then, ask yourself:" -> "What if...?"), never
-  another question or a "that's why" lead-in (two questions in a row don't loop).
-  SENSE CHECK before you finish: write the last line and the hook out as ONE sentence (or question + answer). It must
-  be TRUE to the facts and make sense on its own ("...crawl out word by word, and that's why the fastest chips wait
-  on memory" is false: the shortcut doesn't cause the waiting). If a lead-in doesn't make a true sentence, use a
-  question the hook answers instead. Avoid the stock tail "and that's exactly why".
-  The payoff ALWAYS comes first, and the loop line is never a random fragment ("...every attempt at"): that sounds
-  cut off, with no closure. Whatever the hook is (a what-if, a you-moment, a contradiction...), bend the ending to it.
-  End ON the sharpest takeaway. NEVER a wrap-up that sounds like the end ("And that's how...", "So next time...",
-  "Now you know", "Pretty cool, right?"): that tells viewers to swipe away instead of watching again.
+  means for the viewer: the explanation is FINISHED here), then the closing question as the last line.
+- ENDING: the second-to-last line is the PAYOFF, a complete sentence that closes the explanation on its sharpest
+  takeaway. The LAST line asks the VIEWER one question about THIS topic. {QUESTION_RULE} Never a yes-man question ("Did you like this?"), never a loop back into
+  the hook, never a wrap-up ("Now you know", "Pretty cool, right?"). Don't write "subscribe" or "tell us in the
+  comments": the narrator adds "Tell us in the comments, and subscribe for more!" after your question.
 - ONE TURN in the middle, about 60% in: a "but here's the catch" moment that raises a new question only the ending
   answers, so nobody swipes away before it.
 - HOOK LAB: "hooks" = 3 different candidate FIRST sentences, each a DIFFERENT kind from the HOOK list (a what-if,
@@ -845,11 +949,24 @@ SHORT RULES:
 - Facts ONLY from the fact sheet, numbers exactly as written there, in the words AND on screen (labels, values,
   bars, big words); list each beat's fact ids in "facts". No made-up prices or stats for jokes either.
 - Never use: {", ".join(BANNED)}.
-- title: frame it around impact or tension, why it matters to the viewer ("Why Big Tech Just Replaced Your
-  Encryption"), with the words people would search, under 60 characters, true to the facts, no clickbait. Never a
-  textbook "What Is X" title (it reads like a lecture).
+- {TITLE_RULE}
 
 STAGING:
+- CINEMATOGRAPHY IS PART OF THE BEAT: each sentence may add `shot` (`wide`, `two-shot`, `close`, `insert`), `on`,
+  `cut` (`hard`, `whip-pan`, `smash-zoom`, `glitch-cut`), `split` (an array of two or three ids), and `scene`.
+  Wide establishes the set; two-shot makes both actors fill the width; close makes one face/upper body dominate;
+  insert makes one object or word tile dominate. Use `{{"shot":"close","on":"bot_a","cut":"smash-zoom"}}`.
+  Use a split for a true comparison, e.g. `{{"split":["language","shortcut","mistake"]}}`. Vary the shot every
+  sentence, include at least one close reaction about every 3 sentences, and change scene about every 4-5 sentences
+  in a longer script. The renderer chooses safe defaults when these fields are omitted.
+- Treat each beat as a miniature action scene with a clear subject, intention, contact and reaction. The default
+  pattern is not "add A, add B": choreograph approach (walk/run), anticipation (reach/point/think), contact (give,
+  throw, collide, push, merge, split) and follow-through (recoil, celebrate, slump, explode). Time them with `at` so
+  one sentence contains a beginning, middle and payoff.
+- Make the idea itself visible. Use `talk`/`send` for speech bubbles or glyph packets, `scramble` for letters that
+  morph into strange symbols, `scan` for an x-ray/peek, `split`/`merge`/`transform` for a state change, and `explode`
+  for consequences. Use thick links with moving packets for persistent relationships. A label may name a thing, but
+  it may not substitute for the action that explains it.
 - Every beat's "do_json" is a JSON list of stage actions (below). Show the verb of the sentence: if memory is
   "dragged", haul something out of it; if a model "checks" words, check them; if something is "thrown away", throw
   it into a bin. Use characters with moods, poses and props to act the jokes out.
@@ -864,6 +981,10 @@ STAGING:
 - EVERY SENTENCE IS ACTED OUT with ACTIONS (below) that a viewer would understand with the sound off: characters
   pick things up and use them, things pour, spray, break, transform, grow, get hit or shoved, light up, open. Chain
   2-3 actions when the sentence does several things. Things appearing or labels changing are NOT enough.
+- RELATIONSHIPS ARE ACTION: when the sentence says things talk, translate, connect, compare, collide, teach or affect
+  each other, stage the exchange itself. Use a persistent `link` plus a travelling `emit`/`send`; use `collide` for
+  a meeting or clash and `ripple` for a consequence spreading. Never leave two characters posed side by side while
+  a bigtext card explains their relationship.
 - PLACES: give the first sentence a "backdrop" (the place this story happens) and change it when the story moves.
 - AS MANY THINGS AS THE EXPLANATION NEEDS: bring on a NEW drawn thing whenever it makes the idea clearer to see
   (up to {MAX_THINGS} in the Short): each step, example and comparison gets its own object, place or character, acted
@@ -876,6 +997,8 @@ STAGING:
   password itself...)? Cast each as the role that fits, dressed for the part with "look": people in costumes,
   cartoon animals, living objects (the thing itself with a face), robots ONLY for AI or machines. Mix roles; no
   default robot. The example below only shows the format: never copy its cast.
+- MAKE THE REVEAL A BEAT: the new idea should arrive, react, and change something already on stage (transform, send,
+  collide, ripple, or a character's visible response). An isolated glowing icon is not an explanation.
 - REAL PEOPLE AND NATIONALITIES: a real person (Alan Turing, Elon Musk) or anyone the story gives a nationality
   (an English scientist, Japanese engineers) is a human whose look matches them: "origin" (their region or
   nationality) and, for a real person, their actual skin, hair_color, hair, facial hair, glasses and build. Never
@@ -896,9 +1019,9 @@ Return ONLY JSON: {{"title": "...", "series": "...", "hooks": ["...", "...", "..
 
     first = chat_json(write_prompt, temperature=0.85, schema=_BEATS_SCHEMA)
     beats = _parse(first)
-    if not _good_shape(beats, target):
+    if not _good_shape(beats, target, film):
         second = chat_json(write_prompt, temperature=0.85, schema=_BEATS_SCHEMA)
-        if len(_problems(_parse(second), sheet, target)) < len(_problems(beats, sheet, target)) or not beats:
+        if len(_problems(_parse(second), sheet, target, film)) < len(_problems(beats, sheet, target, film)) or not beats:
             first, beats = second, _parse(second)
     title = " ".join(str(first.get("title") or topic["title"]).split())[:70]
     hooks = [h for h in (first.get("hooks") or []) if isinstance(h, str)][:3]
@@ -955,9 +1078,12 @@ Return ONLY JSON: {{"title": "{title}", "beats": [...], "notes": ["one line per 
             for b, c in zip(beats, checked):
                 b["say"], b["facts"] = c["say"], c["facts"] or b["facts"]
 
-    # 4. one repair pass, only when the code found something
-    problems = _problems(beats, sheet, target)
-    if beats and problems:
+    # 4. repair rounds, only when the code found something (up to REPAIR_ROUNDS, each kept only when it leaves fewer
+    # problems: one round left a 3D script at 159 words with 25-word lines and four years, 2026-12-18)
+    problems = _problems(beats, sheet, target, film)
+    for _round in range(REPAIR_ROUNDS):
+        if not (beats and problems):
+            break
         repaired = _parse(chat_json(f"""Fix these problems in this OmniteK Short, changing as little as possible:
 {chr(10).join("- " + p for p in problems)}
 {UNTRUSTED_RULE}
@@ -972,12 +1098,13 @@ BEATS:
 {_as_json(beats)}
 
 Return ONLY JSON: {{"title": "{title}", "beats": [...], "notes": []}}""", temperature=0.4, schema=_BEATS_SCHEMA))
-        if (repaired and abs(len(repaired) - len(beats)) <= 2            # a repair never collapses the Short
-                and len(_problems(repaired, sheet, target)) < len(problems)):
-            beats = repaired
+        left = _problems(repaired, sheet, target, film) if repaired else problems
+        if not (repaired and abs(len(repaired) - len(beats)) <= 2 and len(left) < len(problems)):
+            break                                  # this round didn't help (or collapsed the Short): keep what we have
+        beats, problems = repaired, left
 
     # 4a. too short (owner, 2026-12-10: "about 30s. Need 40+ at least"): one pass that ADDS explanation
-    least, most = _word_range(target)
+    least, most = _word_range(target, _pace(film))
     if beats and (_words(beats) < least or len(beats) < MIN_BEATS):
         longer = _parse(chat_json(f"""This OmniteK Short is too short: {_words(beats)} words in {len(beats)} sentences. It must
 run {SHORT_MIN_SECONDS}-{SHORT_MAX_SECONDS} seconds: {least}-{most} words in {MIN_BEATS}-{MAX_BEATS} sentences.
@@ -1000,10 +1127,13 @@ Return ONLY JSON: {{"title": "{title}", "beats": [...], "notes": []}}""", temper
             beats = longer
 
     # 4b. the director: each final sentence storyboarded and staged to show exactly what it says
-    from script import director
-    beats, directed = director.direct(beats, title, own or llm.tiered("write"))
+    # (a 3D film is staged by script/film_writer.py instead: the 2D stage isn't shown)
+    directed = ""
+    if not film:
+        from script import director
+        beats, directed = director.direct(beats, title, own or llm.tiered("write"))
     hook_words = getattr(judged, "hook_words", "")
-    if beats and hook_words and not any(isinstance(a, dict) and "bigtext" in a for a in beats[0]["do"]):
+    if not film and beats and hook_words and not any(isinstance(a, dict) and "bigtext" in a for a in beats[0]["do"]):
         beats[0]["do"] = list(beats[0]["do"]) + [{"bigtext": hook_words}]      # the restaging keeps the hook's words
 
     # 5. strict joke check: only real jokes get acted
@@ -1011,14 +1141,14 @@ Return ONLY JSON: {{"title": "{title}", "beats": [...], "notes": []}}""", temper
         mark_jokes(beats, own)
 
     # code fixes and the owner's checklist
-    issues = []
-    filled = _fill_empty(beats)
-    if filled:
+    issues = close_with_question(beats, judged.question)
+    filled = _fill_empty(beats)                       # (a film's lines get captions for the light voice render)
+    if filled and not film:
         issues.append(f"{filled} sentence(s) had no stage action; a small one was added")
     for b in beats:
         b["note"] = qwen.clean_note(b["note"]) or "Dry and conversational"
     issues += style.clean(beats, "say", tone)
-    issues += _problems(beats, sheet, target)
+    issues += _problems(beats, sheet, target, film)
     known = {f["id"] for f in sheet["facts"]}
     for b in beats:
         b["facts"] = [f for f in b["facts"] if f in known]
@@ -1032,17 +1162,18 @@ Return ONLY JSON: {{"title": "{title}", "beats": [...], "notes": []}}""", temper
         "directed": directed,
         "music": judged.music,
         "series": series,
-        "question": judged.question,
+        "question": (ending_question(question_line(beats)["say"]) if beats else "") or judged.question,
         "hashtags": judged.hashtags,
-        "est_seconds": round(words / WORDS_PER_SECOND),
+        "est_seconds": round(words / _pace(film)),
         "description": description(sheet), "sources": sheet["sources"],
     }
 
 
 def as_reel_script(short: dict) -> dict:
     """The Short in the shape render_episode plays (reel=True), like the demo in modal_app.reel_demo."""
+    from video import stage
     return {"title": short["title"], "reel": True, "series": short.get("series", ""), "question": short.get("question", ""),
-            "scenes": [{"id": f"B{i + 1}", "narration": b["say"], "note": b["note"], "do": b["do"], "beat": "",
+            "scenes": [{"id": f"B{i + 1}", "narration": b["say"], "note": b["note"], "do": b["do"], **stage.camera_of(b), "beat": "",
                         "joke": bool(b.get("joke")), "key": b.get("key", "")} for i, b in enumerate(short["beats"])]}
 
 
@@ -1058,13 +1189,20 @@ def as_readable(short: dict) -> str:
     if short.get("thumb"):
         th = short["thumb"]
         lines.append(f"Thumbnail: {th['text']} (icon {th['icon']}, robot {th['mood']})")
+    if short.get("series") and short.get("film_world"):
+        lines.append(f"Series: {short['series']}")
     lines += [f"~{short['est_seconds']} s, {short['words']} words, {len(short['beats'])} beats", ""]
     for i, b in enumerate(short["beats"], 1):
         lines.append(f"{i:>2}. {'[joke] ' if b.get('joke') else ''}{b['say']}")
         lines.append(f"    feel: {b['note']}")
         if b.get("picture"):
             lines.append(f"    picture: {b['picture']}")
-        lines.append(f"    show: {json.dumps(b['do'], ensure_ascii=False)}")
+        if b.get("film"):                              # a 3D script's acting for this sentence (script/custom.py)
+            lines.append(f"    film: {json.dumps(b['film'], ensure_ascii=False)}")
+        elif not short.get("film_world"):
+            lines.append(f"    show: {json.dumps(b['do'], ensure_ascii=False)}")
+    if short.get("film_world"):                        # the film's world, read back when the file is sent in again
+        lines += ["", "Film:", json.dumps(short["film_world"], ensure_ascii=False, indent=1)]
     if short["issues"]:
         lines += ["", "Issues for review:"] + [f"- {x}" for x in short["issues"]]
     return "\n".join(lines)

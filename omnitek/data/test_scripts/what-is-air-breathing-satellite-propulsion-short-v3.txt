@@ -1,0 +1,46 @@
+Title: The Satellite That Eats The Atmosphere
+Question: Would you trust a satellite that runs on the very thing trying to kill it?
+Hashtags: #SpaceTech #Satellites #DARPA #Aerospace
+Music: curious
+Thumbnail: SATELLITES EAT AIR (icon satellite, robot smug)
+~56 s, 134 words, 11 beats
+
+ 1. What if satellites just ate air instead?
+    feel: deadpan
+    show: [{"backdrop": "low earth orbit space view"}, {"add": "sat", "kind": "character", "role": "creature", "thing": "satellite with front air scoop", "icon": "satellite", "label": "Air-Breathing Sat", "mood": "happy"}, {"orbit": "sat", "around": "sat", "turns": 1}, {"bigtext": "NEVER RUNS OUT"}]
+ 2. [joke] Normal satellites carry heavy fuel tanks that eventually run empty.
+    feel: matter-of-fact
+    show: [{"add": "tank", "kind": "icon", "thing": "heavy fuel tank", "icon": "box", "at": "right"}, {"drain": "tank", "at": 0.2}, {"set": "tank", "mood": "tired", "at": 0.6}]
+ 3. Fly too low and your million-dollar satellite becomes a very expensive shooting star.
+    feel: mildly unimpressed
+    show: [{"remove": "tank"}, {"force": "sat", "dir": "down", "label": "drag", "color": "#ff4444"}, {"explode": "sat", "stuff": "fire", "color": "#ff6600"}]
+ 4. Between one hundred and four hundred kilometres up, thin air kills spacecraft fast.
+    feel: intrigued
+    show: [{"add": "zone", "kind": "number", "value": "100-400 km", "label": "VLEO Zone"}, {"slam": "zone", "at": 0.3}, {"glitch": "zone", "at": 0.7}]
+ 5. Air-breathing thrusters solve this by literally eating the atmosphere to stay alive.
+    feel: amused
+    show: [{"remove": "zone"}, {"add": "abep_sat", "kind": "character", "role": "creature", "thing": "satellite with front air scoop", "icon": "satellite", "label": "Air Eater"}, {"add": "air", "kind": "icon", "thing": "air molecules", "icon": "wind", "at": "left"}, {"absorb": "abep_sat", "stuff": "air", "side": "left", "at": 0.5}]
+ 6. [joke] The intake swallows air atoms, and an electric thruster zaps them backwards for push.
+    feel: mock-serious
+    show: [{"glow": "abep_sat", "color": "#00ffff"}, {"emit": "abep_sat", "stuff": "zaps", "dir": "right", "color": "#00ffff", "at": 0.5}, {"force": "abep_sat", "dir": "left", "label": "thrust", "color": "#00ff88", "at": 0.8}]
+ 7. The problem? Air thrusters generate less push than xenon for the exact same power.
+    feel: mildly unimpressed
+    show: [{"add": "bars", "kind": "bars", "label": "Thrust Output", "values": [0.3, 1.0], "labels": ["Air", "Xenon"]}, {"hit": "bars", "by": "abep_sat", "at": 0.5}, {"scramble": "bars", "text": "0.3 vs 1.0", "at": 0.8}]
+ 8. And every eleven years, solar cycles expand the atmosphere and increase drag.
+    feel: mildly surprised
+    show: [{"remove": "bars"}, {"add": "sun", "kind": "icon", "thing": "swelling sun", "icon": "sun", "at": "right"}, {"grow": "sun", "by": 2.0, "at": 0.3}, {"force": "abep_sat", "dir": "left", "label": "drag", "color": "#ff0000", "at": 0.7}]
+ 9. It cleans up its own space debris by incinerating it. Efficient.
+    feel: smug
+    show: [{"remove": "sun"}, {"add": "trash", "kind": "icon", "thing": "space debris", "icon": "trash-2", "at": "left"}, {"emit": "abep_sat", "stuff": "fire", "to": "trash", "at": 0.4}, {"break": "trash", "at": 0.8}]
+10. DARPA is building a 900-pound craft to prove it works.
+    feel: intrigued
+    show: [{"remove": "trash"}, {"add": "sabersat", "kind": "icon", "thing": "SaberSat", "icon": "rocket", "label": "900 lbs"}, {"glow": "sabersat", "color": "#ffaa00", "at": 0.3}, {"jump": "sabersat", "times": 2, "at": 0.7}]
+11. [joke] Would you trust a satellite that runs on the very thing trying to kill it? Subscribe for more!
+    feel: matter-of-fact
+    show: [{"set": "sabersat", "mood": "shocked"}, {"bubble": "sabersat", "text": "Air or fall?", "at": 0.5}, {"wobble": "sabersat", "at": 0.8}]
+
+Issues for review:
+- sentence 4: about 4 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 11: about 3 s with nothing new on screen; spread 2-4 actions through it with "at" (0-1) so something happens every couple of seconds
+- sentence 5: brings on 2 things at once; bring them on one at a time, when needed
+- sentence 7: number(s) shown on screen but not in the fact sheet: 0.3, 1.0

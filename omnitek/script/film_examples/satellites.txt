@@ -1,0 +1,4472 @@
+Title: The Satellite That Eats The Atmosphere
+Question: Would you trust a satellite that runs on the very thing trying to kill it?
+
+ 1. What if satellites just ate air instead?
+    feel: curious, hooking
+    film: {"shots": [{"place": "orbit_view", "idea": "Close on a slender satellite as it skims around the Earth, its open air intake glowing.", "camera": {"shot": "medium", "on": ["mini_air"], "angle": "high", "move": "track", "side": "front"}, "beats": [{"at": 0.0, "id": "mini_air", "do": "orbit", "to": "earth_globe"}, {"at": 0.3, "id": "mini_air", "do": "glow"}]}, {"place": "orbit_view", "idea": "Pull back: satellites circle the whole spinning Earth.", "camera": {"shot": "wide", "on": ["earth_globe", "mini_a", "mini_b"], "angle": "high", "move": "pull_out", "side": "left"}, "beats": [{"at": 0.0, "id": "earth_globe", "do": "spin"}, {"at": 0.0, "id": "mini_a", "do": "orbit", "to": "earth_globe"}, {"at": 0.0, "id": "mini_b", "do": "orbit", "to": "earth_globe"}]}]}
+ 2. Normal satellites carry heavy fuel tanks that eventually run empty.
+    feel: explaining
+    film: {"shots": [{"place": "low_orbit", "idea": "A normal satellite drifts by; its skin turns see-through.", "camera": {"shot": "medium", "on": ["fuel_sat"], "angle": "eye", "move": "track", "side": "left"}, "beats": [{"at": 0.0, "id": "fuel_sat", "do": "travel", "dir": "right", "speed": 0.4}, {"at": 0.3, "id": "fuel_sat", "do": "xray"}]}, {"place": "low_orbit", "idea": "Inside, its heavy fuel tank lights up and the fuel gauge drains toward empty.", "camera": {"shot": "close", "on": ["fuel_sat"], "angle": "eye", "move": "push_in", "side": "front"}, "beats": [{"at": 0.0, "id": "fuel_sat", "do": "highlight", "part": "fuel_tank"}, {"at": 0.3, "id": "fuel_sat", "do": "fill", "part": "fuel_gauge", "level": 0.05}], "len": 1.2}, {"place": "mission_control", "idea": "In mission control an engineer checks the console: FUEL 3%, the tanks run empty.", "camera": {"shot": "medium", "on": ["eng", "mission_console"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "who": "eng", "do": "use", "to": "mission_console"}, {"at": 0.5, "id": "mission_console", "do": "blink"}], "positions": {"eng": [-0.7, 0.7]}}]}
+ 3. [joke] Fly too low and your million-dollar satellite becomes a very expensive shooting star.
+    feel: deadpan, dry
+    film: {"shots": [{"place": "low_orbit", "idea": "The satellite flies too low: it sinks and the thin air rushes over it.", "camera": {"shot": "medium", "on": ["fuel_sat"], "angle": "high", "move": "track", "side": "right"}, "beats": [{"at": 0.0, "id": "fuel_sat", "do": "travel", "dir": "down", "speed": 0.6}, {"at": 0.2, "id": "fuel_sat", "do": "drag"}]}, {"place": "low_orbit", "idea": "The million-dollar satellite glows red-hot, catches fire and burns to nothing.", "camera": {"shot": "close", "on": ["fuel_sat"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "fuel_sat", "do": "burn"}], "len": 1.3}, {"place": "night_field", "idea": "Down on a dark field the engineer points up as an expensive shooting star streaks across the sky.", "camera": {"shot": "wide", "on": ["eng", "shooting_star"], "angle": "low", "move": "static", "side": "left"}, "beats": [{"at": 0.0, "id": "shooting_star", "do": "travel", "dir": "right", "speed": 6.0}, {"at": 0.1, "id": "shooting_star", "do": "burn"}, {"at": 0.3, "who": "eng", "do": "point_up", "face": "wide"}], "positions": {"eng": [-0.6, -0.6]}, "len": 1.4}]}
+ 4. Between one hundred and four hundred kilometres up, thin air kills spacecraft fast.
+    feel: factual, ominous
+    film: {"shots": [{"place": "low_orbit", "idea": "A small spacecraft flies into the thin air, one hundred to four hundred kilometres up.", "camera": {"shot": "wide", "on": ["cubesat", "air_cloud"], "angle": "eye", "move": "track", "side": "front"}, "beats": [{"at": 0.0, "id": "cubesat", "do": "travel", "dir": "right", "speed": 0.5}, {"at": 0.2, "id": "air_cloud", "do": "stream", "to": "cubesat", "count": 16, "kind": "air"}]}, {"place": "low_orbit", "idea": "Air atoms batter it; it shakes and is dragged down.", "camera": {"shot": "close", "on": ["cubesat"], "angle": "eye", "move": "push_in", "side": "left"}, "beats": [{"at": 0.0, "id": "cubesat", "do": "drag"}, {"at": 0.4, "id": "cubesat", "do": "shake", "dur": 0.5}]}, {"place": "low_orbit", "idea": "The thin air kills it fast: it sinks, glows and burns up.", "camera": {"shot": "medium", "on": ["cubesat"], "angle": "high", "move": "track", "side": "right"}, "beats": [{"at": 0.0, "id": "cubesat", "do": "travel", "dir": "down", "speed": 0.7}, {"at": 0.3, "id": "cubesat", "do": "burn"}], "len": 1.2}]}
+ 5. Air-breathing thrusters solve this by literally eating the atmosphere to stay alive.
+    feel: playful, amazed
+    film: {"shots": [{"place": "low_orbit", "idea": "The slender air-breathing satellite glides into view with its thrusters lit.", "camera": {"shot": "medium", "on": ["air_sat"], "angle": "eye", "move": "track", "side": "left"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "slide_in", "from": "left"}, {"at": 0.4, "id": "air_sat", "do": "travel", "dir": "right", "speed": 0.4}]}, {"place": "low_orbit", "idea": "It is literally eating the atmosphere: air atoms stream into its open nose.", "camera": {"shot": "close", "on": ["air_sat", "air_cloud"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "air_cloud", "do": "stream", "to": "air_sat", "count": 18, "kind": "air"}], "len": 1.3}, {"place": "low_orbit", "idea": "Fed by the air, it stays alive and level: its thruster flashes.", "camera": {"shot": "wide", "on": ["air_sat"], "angle": "eye", "move": "pull_out", "side": "right"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "flash"}, {"at": 0.2, "id": "air_sat", "do": "travel", "dir": "right", "speed": 0.5}]}]}
+ 6. The intake swallows air atoms, and an electric thruster zaps them backwards for push.
+    feel: explaining, excited
+    film: {"shots": [{"place": "low_orbit", "idea": "X-ray: the intake swallows the air atoms.", "camera": {"shot": "close", "on": ["air_sat"], "angle": "eye", "move": "push_in", "side": "side"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "xray"}, {"at": 0.2, "id": "air_sat", "do": "highlight", "part": "intake"}, {"at": 0.3, "id": "air_cloud", "do": "stream", "to": "air_sat", "count": 12, "kind": "air"}]}, {"place": "low_orbit", "idea": "The electric ion chamber lights up and zaps a bolt backwards out of the thruster.", "camera": {"shot": "extreme_close", "on": ["air_sat"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "highlight", "part": "ion_chamber"}, {"at": 0.4, "id": "air_sat", "do": "fire", "to": [-9.0, 0.4, 1.4]}], "len": 1.2}, {"place": "test_lab", "idea": "On a test bench in the lab, an air thruster fires its push backwards; the engineer jumps.", "camera": {"shot": "medium", "on": ["thruster_bench", "eng"], "angle": "eye", "move": "static", "side": "left"}, "beats": [{"at": 0.0, "id": "thruster_bench", "do": "fire", "to": [6.0, 2.6, 1.15]}, {"at": 0.3, "who": "eng", "do": "surprised"}], "positions": {"eng": [2.0, 1.7]}}]}
+ 7. The problem? Air thrusters generate less push than xenon for the exact same power.
+    feel: the turn, skeptical
+    film: {"shots": [{"place": "test_lab", "idea": "In the test lab, the same power box wires up to two carts: a xenon cart and an air cart.", "camera": {"shot": "wide", "on": ["power_box", "xenon_cart", "air_cart"], "angle": "high", "move": "crane_up", "side": "front"}, "beats": [{"at": 0.0, "id": "power_box", "do": "connect", "to": "xenon_cart"}, {"at": 0.3, "id": "power_box", "do": "connect", "to": "air_cart"}]}, {"place": "test_lab", "idea": "Same power: the xenon cart races ahead with more push.", "camera": {"shot": "medium", "on": ["xenon_cart"], "angle": "eye", "move": "track", "side": "right"}, "beats": [{"at": 0.0, "id": "xenon_cart", "do": "travel", "dir": "right", "speed": 2.4}]}, {"place": "test_lab", "idea": "The air thruster cart crawls along with less push; the engineer facepalms.", "camera": {"shot": "medium", "on": ["air_cart", "eng"], "angle": "eye", "move": "track", "side": "left"}, "beats": [{"at": 0.0, "id": "air_cart", "do": "travel", "dir": "right", "speed": 0.6}, {"at": 0.5, "who": "eng", "do": "facepalm"}], "positions": {"eng": [-3.0, -0.4]}, "len": 1.2}]}
+ 8. And every eleven years, solar cycles expand the atmosphere and increase drag.
+    feel: building, serious
+    film: {"shots": [{"place": "orbit_view", "idea": "Every eleven years the solar cycle peaks: the Sun swells and flares.", "camera": {"shot": "medium", "on": ["sun"], "angle": "eye", "move": "push_in", "side": "left"}, "beats": [{"at": 0.0, "id": "sun", "do": "grow", "factor": 1.3}, {"at": 0.4, "id": "sun", "do": "pulse"}]}, {"place": "orbit_view", "idea": "Earth's atmosphere expands outward like a swelling bubble.", "camera": {"shot": "wide", "on": ["earth_globe", "atmosphere"], "angle": "eye", "move": "pull_out", "side": "front"}, "beats": [{"at": 0.0, "id": "atmosphere", "do": "grow", "factor": 1.25}, {"at": 0.0, "id": "earth_globe", "do": "spin"}]}, {"place": "orbit_view", "idea": "The little air-breather in it feels more drag and shakes.", "camera": {"shot": "close", "on": ["mini_air"], "angle": "eye", "move": "track", "side": "right"}, "beats": [{"at": 0.0, "id": "mini_air", "do": "orbit", "to": "earth_globe"}, {"at": 0.2, "id": "mini_air", "do": "drag"}, {"at": 0.5, "id": "mini_air", "do": "shake", "dur": 0.4}]}]}
+ 9. [joke] It cleans up its own space debris by incinerating it. Efficient.
+    feel: dry, smug
+    film: {"shots": [{"place": "low_orbit", "idea": "Its mission over, the air-breather's engine goes quiet and it sinks.", "camera": {"shot": "medium", "on": ["air_sat"], "angle": "eye", "move": "track", "side": "left"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "dim"}, {"at": 0.2, "id": "air_sat", "do": "travel", "dir": "down", "speed": 0.5}]}, {"place": "low_orbit", "idea": "Drag pulls it in: the air streaks over it and it catches fire.", "camera": {"shot": "close", "on": ["air_sat"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "drag"}, {"at": 0.4, "id": "air_sat", "do": "burn"}], "len": 1.3}, {"place": "mission_control", "idea": "Efficient: the engineer nods as the console shows no debris left behind.", "camera": {"shot": "medium", "on": ["eng", "mission_console"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "who": "eng", "do": "use", "to": "mission_console"}, {"at": 0.6, "who": "eng", "do": "nod"}], "positions": {"eng": [-0.7, 0.7]}}]}
+10. DARPA is building a 900-pound craft to prove it works.
+    feel: proud, upbeat
+    film: {"shots": [{"place": "clean_room", "idea": "In a clean room the real craft assembles on its stand, piece by piece.", "camera": {"shot": "medium", "on": ["darpa_craft"], "angle": "eye", "move": "orbit", "side": "left"}, "beats": [{"at": 0.0, "id": "darpa_craft", "do": "assemble"}], "len": 1.3}, {"place": "clean_room", "idea": "A technician walks up to the 900-pound scale beside it.", "camera": {"shot": "medium", "on": ["tech", "weigh_scale"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "who": "tech", "do": "walk_to", "to": "weigh_scale"}], "positions": {"tech": [1.6, 0.3]}}, {"place": "clean_room", "idea": "He uses the scale: 900 pounds. The craft glows, ready to prove it works.", "camera": {"shot": "close", "on": ["weigh_scale"], "angle": "eye", "move": "push_in", "side": "front"}, "beats": [{"at": 0.0, "who": "tech", "do": "use", "to": "weigh_scale"}, {"at": 0.5, "id": "darpa_craft", "do": "glow"}]}]}
+11. Would you trust a satellite that runs on the very thing trying to kill it?
+    feel: curious, inviting
+    film: {"shots": [{"place": "low_orbit", "idea": "The air-breather runs on the air: atoms pour into its nose.", "camera": {"shot": "medium", "on": ["air_sat", "air_cloud"], "angle": "eye", "move": "track", "side": "left"}, "beats": [{"at": 0.0, "id": "air_cloud", "do": "stream", "to": "air_sat", "count": 14, "kind": "air"}]}, {"place": "low_orbit", "idea": "The very same thin air is trying to kill it: drag streaks over it and it shudders.", "camera": {"shot": "close", "on": ["air_sat"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "drag"}, {"at": 0.4, "id": "air_sat", "do": "shake", "dur": 0.4}]}, {"place": "low_orbit", "idea": "Its thruster fires back and the satellite holds its orbit.", "camera": {"shot": "medium", "on": ["air_sat"], "angle": "eye", "move": "push_in", "side": "right"}, "beats": [{"at": 0.0, "id": "air_sat", "do": "fire", "to": [-9.0, 0.4, 1.4]}, {"at": 0.3, "id": "air_sat", "do": "travel", "dir": "right", "speed": 0.4}]}, {"place": "orbit_view", "idea": "Back out: the satellite circles Earth inside its thin air. Would you trust it?", "camera": {"shot": "wide", "on": ["earth_globe", "mini_air"], "angle": "high", "move": "pull_out", "side": "right"}, "beats": [{"at": 0.0, "id": "earth_globe", "do": "spin"}, {"at": 0.0, "id": "mini_air", "do": "orbit", "to": "earth_globe"}, {"at": 0.5, "id": "mini_air", "do": "flash"}], "len": 1.3}]}
+
+Film:
+{
+ "places": [
+  {
+   "id": "orbit_view",
+   "kind": "space",
+   "floor": "#3b4252",
+   "wall": "#2e3440",
+   "sky": "#0e1320",
+   "light": "#ffe2c0",
+   "accent": "#38bdf8",
+   "fog": 0.4
+  },
+  {
+   "id": "low_orbit",
+   "kind": "space",
+   "floor": "#3b4252",
+   "wall": "#2e3440",
+   "sky": "#0e1320",
+   "light": "#ffe2c0",
+   "accent": "#38bdf8",
+   "fog": 0.4
+  },
+  {
+   "id": "test_lab",
+   "kind": "room",
+   "floor": "#334155",
+   "wall": "#1e293b",
+   "sky": "#0e1320",
+   "light": "#ffe2c0",
+   "accent": "#38bdf8",
+   "fog": 0.15,
+   "style": "lab",
+   "size": "medium"
+  },
+  {
+   "id": "clean_room",
+   "kind": "room",
+   "floor": "#424e61",
+   "wall": "#313e52",
+   "sky": "#131a2a",
+   "light": "#f8fafc",
+   "accent": "#a78bfa",
+   "fog": 0.1,
+   "style": "lab",
+   "size": "large"
+  },
+  {
+   "id": "mission_control",
+   "kind": "room",
+   "style": "control_room",
+   "size": "medium",
+   "floor": "#1e293b",
+   "wall": "#0f172a",
+   "light": "#dbeafe",
+   "accent": "#38bdf8",
+   "fog": 0.08
+  },
+  {
+   "id": "night_field",
+   "kind": "outdoor",
+   "floor": "#1e3a2f",
+   "sky": "#0b1026",
+   "light": "#c7d2fe",
+   "accent": "#f97316",
+   "fog": 0.2,
+   "scenery": [
+    "hills",
+    "farmland"
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "id": "earth_globe",
+   "place": "orbit_view",
+   "at": [
+    0.0,
+    1.6,
+    1.8
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "sphere",
+     "size": [
+      2.6,
+      2.6,
+      2.6
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1d4ed8",
+     "finish": "plastic",
+     "name": "ocean"
+    },
+    {
+     "shape": "blob",
+     "size": [
+      0.6584232970442724,
+      0.4464916812407231,
+      0.35
+     ],
+     "at": [
+      0.09303102003811517,
+      1.0494734281944287,
+      -0.7143011383847115
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "name": "land",
+     "lumpy": 0.4
+    },
+    {
+     "shape": "blob",
+     "size": [
+      0.8671820172350876,
+      0.6401357054487425,
+      0.35
+     ],
+     "at": [
+      1.141827426704366,
+      0.5067822978926375,
+      -0.17713617392686531
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "name": "land",
+     "lumpy": 0.4
+    },
+    {
+     "shape": "blob",
+     "size": [
+      0.7146720032699254,
+      0.48300479303243504,
+      0.35
+     ],
+     "at": [
+      0.1078816607013224,
+      -1.15877490506656,
+      -0.5005292837574282
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "name": "land",
+     "lumpy": 0.4
+    },
+    {
+     "shape": "blob",
+     "size": [
+      0.5857601730315666,
+      0.6782426894284181,
+      0.35
+     ],
+     "at": [
+      0.49416593330070163,
+      0.9344098719833753,
+      -0.7088700736232458
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "name": "land",
+     "lumpy": 0.4
+    },
+    {
+     "shape": "blob",
+     "size": [
+      0.8201791354171866,
+      0.458030685405772,
+      0.35
+     ],
+     "at": [
+      0.5405578375798709,
+      -1.0056087732572572,
+      0.5519742240641822
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "name": "land",
+     "lumpy": 0.4
+    },
+    {
+     "shape": "blob",
+     "size": [
+      0.7927578835514872,
+      0.6563945073974041,
+      0.35
+     ],
+     "at": [
+      -0.4547463638168928,
+      1.1550654179876256,
+      0.22855608434363417
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "name": "land",
+     "lumpy": 0.4
+    },
+    {
+     "shape": "blob",
+     "size": [
+      0.7423407534879519,
+      0.601510436954942,
+      0.35
+     ],
+     "at": [
+      0.7520887497773757,
+      -0.7097827020172192,
+      -0.7439071452571407
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "name": "land",
+     "lumpy": 0.4
+    },
+    {
+     "shape": "ellipsoid",
+     "size": [
+      0.6,
+      0.35,
+      0.08
+     ],
+     "at": [
+      -1.1627078226606213,
+      -0.04163930667843774,
+      -0.6444196515184311
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "name": "cloud"
+    },
+    {
+     "shape": "ellipsoid",
+     "size": [
+      0.6,
+      0.35,
+      0.08
+     ],
+     "at": [
+      -1.0314798036420307,
+      0.17436531974368977,
+      -0.8213075854692193
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "name": "cloud"
+    },
+    {
+     "shape": "ellipsoid",
+     "size": [
+      0.6,
+      0.35,
+      0.08
+     ],
+     "at": [
+      1.0172637920629033,
+      -0.4469448094947367,
+      0.7309683403701666
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "name": "cloud"
+    },
+    {
+     "shape": "ellipsoid",
+     "size": [
+      0.6,
+      0.35,
+      0.08
+     ],
+     "at": [
+      -1.2128237984345105,
+      -0.3719561475717987,
+      -0.39950852085335065
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "name": "cloud"
+    },
+    {
+     "shape": "ellipsoid",
+     "size": [
+      0.6,
+      0.35,
+      0.08
+     ],
+     "at": [
+      1.1091521701199853,
+      -0.7195371064602202,
+      0.14473360337178298
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "name": "cloud"
+    },
+    {
+     "shape": "ellipsoid",
+     "size": [
+      1.0,
+      1.0,
+      0.2
+     ],
+     "at": [
+      0.0,
+      0.0,
+      1.28
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f1f5f9",
+     "finish": "matte",
+     "name": "ice"
+    }
+   ],
+   "search": "planet earth",
+   "design": "planet Earth as a globe: blue oceans, green and brown continents, white clouds, polar ice",
+   "float": true
+  },
+  {
+   "id": "atmosphere",
+   "place": "orbit_view",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "sphere",
+     "size": [
+      2.95,
+      2.95,
+      2.95
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#7dd3fc",
+     "finish": "glass",
+     "name": "air"
+    }
+   ],
+   "search": "",
+   "parent": "earth_globe",
+   "float": true
+  },
+  {
+   "id": "sun",
+   "place": "orbit_view",
+   "at": [
+    -3.4,
+    3.2,
+    3.0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "sphere",
+     "size": [
+      1.4,
+      1.4,
+      1.4
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#fbbf24",
+     "finish": "glow",
+     "name": "core"
+    },
+    {
+     "shape": "torus",
+     "size": [
+      1.9,
+      1.9,
+      0.08
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      70.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f59e0b",
+     "finish": "glow",
+     "name": "flare"
+    },
+    {
+     "name": "corona",
+     "shape": "torus",
+     "size": [
+      1.9,
+      1.9,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#fde68a",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "spot",
+     "shape": "sphere",
+     "size": [
+      0.25,
+      0.05,
+      0.25
+     ],
+     "at": [
+      0.3,
+      -0.62,
+      0.2
+     ],
+     "color": "#f97316",
+     "finish": "glow"
+    }
+   ],
+   "search": "",
+   "float": true
+  },
+  {
+   "id": "mini_air",
+   "place": "orbit_view",
+   "at": [
+    2.1,
+    1.0,
+    2.1
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "capsule",
+     "size": [
+      0.077,
+      0.077,
+      0.374
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#e5e7eb",
+     "finish": "plastic",
+     "name": "body",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.33,
+      0.07919999999999999,
+      0.0066
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "seam",
+     "shell": true
+    },
+    {
+     "shape": "torus",
+     "size": [
+      0.1012,
+      0.1012,
+      0.0132
+     ],
+     "at": [
+      0.20350000000000001,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#94a3b8",
+     "finish": "chrome",
+     "name": "intake"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.0858,
+      0.0858,
+      0.0066
+     ],
+     "at": [
+      0.198,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#0b1020",
+     "finish": "matte",
+     "name": "intake_mouth"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.0682,
+      0.0682,
+      0.060500000000000005
+     ],
+     "at": [
+      0.1595,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#64748b",
+     "finish": "metal",
+     "name": "funnel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.055,
+      0.055,
+      0.11
+     ],
+     "at": [
+      0.060500000000000005,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#7c3aed",
+     "finish": "glow",
+     "name": "ion_chamber"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.06160000000000001,
+      0.06160000000000001,
+      0.004
+     ],
+     "at": [
+      0.1188,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#fbbf24",
+     "finish": "metal",
+     "name": "grid"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.06160000000000001,
+      0.06160000000000001,
+      0.004
+     ],
+     "at": [
+      0.0022,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#fbbf24",
+     "finish": "metal",
+     "name": "grid"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.0572,
+      0.0572,
+      0.0352
+     ],
+     "at": [
+      -0.20350000000000001,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "thruster"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.0462,
+      0.0462,
+      0.077
+     ],
+     "at": [
+      -0.2585,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      -90.0,
+      0.0
+     ],
+     "color": "#a855f7",
+     "finish": "glow",
+     "name": "plume"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.11,
+      0.0825,
+      0.004
+     ],
+     "at": [
+      -0.11,
+      0.0748,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.11,
+      0.0825,
+      0.004
+     ],
+     "at": [
+      -0.11,
+      -0.0748,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.11,
+      0.004,
+      0.077
+     ],
+     "at": [
+      -0.11,
+      0.0,
+      0.0726
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.11,
+      0.004,
+      0.077
+     ],
+     "at": [
+      -0.11,
+      0.0,
+      -0.0726
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.015400000000000002,
+      0.004,
+      0.0066
+     ],
+     "at": [
+      0.099,
+      -0.039599999999999996,
+      0.0132
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "blink",
+     "name": "led"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.055,
+      0.004,
+      0.019799999999999998
+     ],
+     "at": [
+      -0.033,
+      -0.039599999999999996,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#0f172a",
+     "finish": "screen",
+     "name": "label_panel"
+    }
+   ],
+   "search": "",
+   "float": true
+  },
+  {
+   "id": "mini_a",
+   "place": "orbit_view",
+   "at": [
+    -2.2,
+    1.9,
+    1.3
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.084,
+      0.084,
+      0.098
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#d4a017",
+     "finish": "metal",
+     "name": "body"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.052500000000000005,
+      0.052500000000000005,
+      0.052500000000000005
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0035000000000000005
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#ef4444",
+     "finish": "metal",
+     "name": "fuel_tank"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.0126,
+      0.0126,
+      0.035
+     ],
+     "at": [
+      0.0,
+      0.0,
+      -0.03150000000000001
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "fuel_pipe"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.008400000000000001,
+      0.004,
+      0.042
+     ],
+     "at": [
+      0.029400000000000003,
+      -0.0427,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22c55e",
+     "finish": "glow",
+     "name": "fuel_gauge"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.004200000000000001,
+      0.004200000000000001,
+      0.049
+     ],
+     "at": [
+      0.0665,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "boom"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.004200000000000001,
+      0.004200000000000001,
+      0.049
+     ],
+     "at": [
+      -0.0665,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "boom"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.168,
+      0.004,
+      0.0665
+     ],
+     "at": [
+      0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "wing"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.168,
+      0.004,
+      0.0665
+     ],
+     "at": [
+      -0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "wing"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.1708,
+      0.004,
+      0.004
+     ],
+     "at": [
+      0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "wing_frame"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.1708,
+      0.004,
+      0.004
+     ],
+     "at": [
+      -0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "wing_frame"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.005600000000000001,
+      0.005600000000000001,
+      0.028000000000000004
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.06300000000000001
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "mast"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.049,
+      0.049,
+      0.015400000000000002
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0805
+     ],
+     "rot": [
+      180.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f1f5f9",
+     "finish": "plastic",
+     "name": "dish"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.0252,
+      0.0252,
+      0.023800000000000005
+     ],
+     "at": [
+      0.0,
+      0.0,
+      -0.06160000000000001
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "nozzle"
+    }
+   ],
+   "search": "satellite",
+   "design": "a communications satellite: box body, two long solar panel wings, antenna dish",
+   "float": true
+  },
+  {
+   "id": "mini_b",
+   "place": "orbit_view",
+   "at": [
+    0.3,
+    -0.7,
+    2.6
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.084,
+      0.084,
+      0.098
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#d4a017",
+     "finish": "metal",
+     "name": "body"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.052500000000000005,
+      0.052500000000000005,
+      0.052500000000000005
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0035000000000000005
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#ef4444",
+     "finish": "metal",
+     "name": "fuel_tank"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.0126,
+      0.0126,
+      0.035
+     ],
+     "at": [
+      0.0,
+      0.0,
+      -0.03150000000000001
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "fuel_pipe"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.008400000000000001,
+      0.004,
+      0.042
+     ],
+     "at": [
+      0.029400000000000003,
+      -0.0427,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22c55e",
+     "finish": "glow",
+     "name": "fuel_gauge"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.004200000000000001,
+      0.004200000000000001,
+      0.049
+     ],
+     "at": [
+      0.0665,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "boom"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.004200000000000001,
+      0.004200000000000001,
+      0.049
+     ],
+     "at": [
+      -0.0665,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "boom"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.168,
+      0.004,
+      0.0665
+     ],
+     "at": [
+      0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "wing"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.168,
+      0.004,
+      0.0665
+     ],
+     "at": [
+      -0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "wing"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.1708,
+      0.004,
+      0.004
+     ],
+     "at": [
+      0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "wing_frame"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.1708,
+      0.004,
+      0.004
+     ],
+     "at": [
+      -0.17500000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "wing_frame"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.005600000000000001,
+      0.005600000000000001,
+      0.028000000000000004
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.06300000000000001
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "mast"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.049,
+      0.049,
+      0.015400000000000002
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0805
+     ],
+     "rot": [
+      180.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f1f5f9",
+     "finish": "plastic",
+     "name": "dish"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.0252,
+      0.0252,
+      0.023800000000000005
+     ],
+     "at": [
+      0.0,
+      0.0,
+      -0.06160000000000001
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "nozzle"
+    }
+   ],
+   "search": "satellite",
+   "design": "a communications satellite: box body, two long solar panel wings, antenna dish",
+   "float": true
+  },
+  {
+   "id": "fuel_sat",
+   "place": "low_orbit",
+   "at": [
+    -1.5,
+    1.0,
+    1.8
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.2,
+      1.2,
+      1.4
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#d4a017",
+     "finish": "metal",
+     "name": "body",
+     "shell": true
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.75,
+      0.75,
+      0.75
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.05
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#ef4444",
+     "finish": "metal",
+     "name": "fuel_tank"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.18,
+      0.18,
+      0.5
+     ],
+     "at": [
+      0.0,
+      0.0,
+      -0.45
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "fuel_pipe"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.12,
+      0.02,
+      0.6
+     ],
+     "at": [
+      0.42,
+      -0.61,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22c55e",
+     "finish": "glow",
+     "name": "fuel_gauge"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.06,
+      0.06,
+      0.7
+     ],
+     "at": [
+      0.95,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "boom"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.06,
+      0.06,
+      0.7
+     ],
+     "at": [
+      -0.95,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "boom"
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.4,
+      0.04,
+      0.95
+     ],
+     "at": [
+      2.5,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "wing"
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.4,
+      0.04,
+      0.95
+     ],
+     "at": [
+      -2.5,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "wing"
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.44,
+      0.05,
+      0.03
+     ],
+     "at": [
+      2.5,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "wing_frame"
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.44,
+      0.05,
+      0.03
+     ],
+     "at": [
+      -2.5,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "wing_frame"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.08,
+      0.08,
+      0.4
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.9
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "mast"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.7,
+      0.7,
+      0.22
+     ],
+     "at": [
+      0.0,
+      0.0,
+      1.15
+     ],
+     "rot": [
+      180.0,
+      0.0,
+      0.0
+     ],
+     "color": "#f1f5f9",
+     "finish": "plastic",
+     "name": "dish"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.36,
+      0.36,
+      0.34
+     ],
+     "at": [
+      0.0,
+      0.0,
+      -0.88
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "nozzle"
+    }
+   ],
+   "search": "",
+   "float": true
+  },
+  {
+   "id": "cubesat",
+   "place": "low_orbit",
+   "at": [
+    -2.5,
+    0.6,
+    1.2
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.3,
+      0.3,
+      0.6
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "body"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.32,
+      0.32,
+      0.03
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.18
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "rail"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.32,
+      0.32,
+      0.03
+     ],
+     "at": [
+      0.0,
+      0.0,
+      -0.18
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "rail"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.6,
+      0.02,
+      0.5
+     ],
+     "at": [
+      0.46,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "panel"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.6,
+      0.02,
+      0.5
+     ],
+     "at": [
+      -0.46,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "panel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.02,
+      0.02,
+      0.4
+     ],
+     "at": [
+      0.1,
+      0.1,
+      0.48
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#e5e7eb",
+     "finish": "metal",
+     "name": "whip"
+    }
+   ],
+   "search": "",
+   "float": true
+  },
+  {
+   "id": "air_sat",
+   "place": "low_orbit",
+   "at": [
+    -4.5,
+    0.4,
+    1.4
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "capsule",
+     "size": [
+      0.7,
+      0.7,
+      3.4
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#e5e7eb",
+     "finish": "plastic",
+     "name": "body",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      3.0,
+      0.72,
+      0.06
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "seam",
+     "shell": true
+    },
+    {
+     "shape": "torus",
+     "size": [
+      0.92,
+      0.92,
+      0.12
+     ],
+     "at": [
+      1.85,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#94a3b8",
+     "finish": "chrome",
+     "name": "intake"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.78,
+      0.78,
+      0.06
+     ],
+     "at": [
+      1.8,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#0b1020",
+     "finish": "matte",
+     "name": "intake_mouth"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.62,
+      0.62,
+      0.55
+     ],
+     "at": [
+      1.45,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#64748b",
+     "finish": "metal",
+     "name": "funnel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.5,
+      0.5,
+      1.0
+     ],
+     "at": [
+      0.55,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#7c3aed",
+     "finish": "glow",
+     "name": "ion_chamber"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.56,
+      0.56,
+      0.03
+     ],
+     "at": [
+      1.08,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#fbbf24",
+     "finish": "metal",
+     "name": "grid"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.56,
+      0.56,
+      0.03
+     ],
+     "at": [
+      0.02,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#fbbf24",
+     "finish": "metal",
+     "name": "grid"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.52,
+      0.52,
+      0.32
+     ],
+     "at": [
+      -1.85,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "thruster"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.42,
+      0.42,
+      0.7
+     ],
+     "at": [
+      -2.35,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      -90.0,
+      0.0
+     ],
+     "color": "#a855f7",
+     "finish": "glow",
+     "name": "plume"
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.0,
+      0.75,
+      0.025
+     ],
+     "at": [
+      -1.0,
+      0.68,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.0,
+      0.75,
+      0.025
+     ],
+     "at": [
+      -1.0,
+      -0.68,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.0,
+      0.025,
+      0.7
+     ],
+     "at": [
+      -1.0,
+      0.0,
+      0.66
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.0,
+      0.025,
+      0.7
+     ],
+     "at": [
+      -1.0,
+      0.0,
+      -0.66
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.14,
+      0.02,
+      0.06
+     ],
+     "at": [
+      0.9,
+      -0.36,
+      0.12
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "blink",
+     "name": "led"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.18
+     ],
+     "at": [
+      -0.3,
+      -0.36,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#0f172a",
+     "finish": "screen",
+     "name": "label_panel"
+    }
+   ],
+   "search": "",
+   "float": true
+  },
+  {
+   "id": "air_cloud",
+   "place": "low_orbit",
+   "at": [
+    3.2,
+    0.6,
+    1.4
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      1.070488271660612,
+      0.5568705411578154,
+      0.01172132546585225
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.21355298104170783,
+      -0.3388742872352241,
+      -0.06807864885144799
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.5456875299883308,
+      0.500147709815393,
+      -0.6394661432988521
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.10452472154958503,
+      0.7959551725439216,
+      0.026420920703340345
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.08052775887801955,
+      -0.2514507753245504,
+      0.6961904238409573
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -1.2139722857190294,
+      0.6616509104093387,
+      0.18902674828269306
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.6263464621128871,
+      -0.23067079262823675,
+      0.3457197533866476
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      0.3764101204565251,
+      -0.4820604812584508,
+      -0.24705210073760742
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      0.5828549671235266,
+      -0.3560339359621736,
+      0.11508065060976813
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -1.0579928746298883,
+      0.6953292033379042,
+      -0.2927060437006782
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -1.2801286742103448,
+      0.3156670103384296,
+      0.5542988907565516
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      0.6576582781269922,
+      0.7357881465807219,
+      -0.6745374645893695
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.49930686425552573,
+      -0.5553445962042878,
+      0.2126916421547438
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      0.5041224113866525,
+      -0.6755899394344063,
+      0.1648215000926052
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.582413068547656,
+      -0.3999242021842644,
+      0.13833353330596576
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.47233975824227803,
+      -0.7849656538566967,
+      -0.6372839299090246
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.37746569071346636,
+      0.4869585199680837,
+      0.6960593671088511
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -1.128113803043105,
+      0.7707978392510024,
+      -0.10646647301955725
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -1.0818689482945898,
+      -0.7004652970400976,
+      0.3319699871252355
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      0.4951159292290557,
+      -0.5605751442132297,
+      -0.6427506866699304
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      0.23146220369163317,
+      -0.28570727112726535,
+      -0.650196466064583
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.579859237621591,
+      0.7950492073216584,
+      0.21225704835891968
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.06226650353548191,
+      -0.4130205340526798,
+      -0.12512851589386087
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.786627787504951,
+      -0.09039662780063185,
+      0.20640991959736177
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      0.9269319340885831,
+      -0.002272448686240991,
+      -0.6556894998883579
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.07,
+      0.07,
+      0.07
+     ],
+     "at": [
+      -0.6905153402783757,
+      0.04108342180330138,
+      0.38124183061758665
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#2dd4bf",
+     "finish": "glow",
+     "name": "atom"
+    }
+   ],
+   "search": "",
+   "float": true
+  },
+  {
+   "id": "rail_a",
+   "place": "test_lab",
+   "at": [
+    0.0,
+    0.0,
+    0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      8.5,
+      0.5,
+      0.01
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.005
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ],
+   "search": ""
+  },
+  {
+   "id": "rail_b",
+   "place": "test_lab",
+   "at": [
+    0.0,
+    1.4,
+    0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      8.5,
+      0.5,
+      0.01
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.005
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ],
+   "search": ""
+  },
+  {
+   "id": "xenon_cart",
+   "place": "test_lab",
+   "at": [
+    -3.6,
+    0.0,
+    0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "round_box",
+     "size": [
+      0.9,
+      0.5,
+      0.22
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.26
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "chassis"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      -0.3,
+      -0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      -0.3,
+      0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      0.3,
+      -0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      0.3,
+      0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "capsule",
+     "size": [
+      0.26,
+      0.26,
+      0.5
+     ],
+     "at": [
+      0.05,
+      0.0,
+      0.51
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#38bdf8",
+     "finish": "plastic",
+     "name": "xenon_tank"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.18
+     ],
+     "at": [
+      -0.42,
+      0.0,
+      0.38
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "thruster"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.16,
+      0.16,
+      0.25
+     ],
+     "at": [
+      -0.62,
+      0.0,
+      0.38
+     ],
+     "rot": [
+      0.0,
+      -90.0,
+      0.0
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "name": "plume"
+    }
+   ],
+   "search": ""
+  },
+  {
+   "id": "air_cart",
+   "place": "test_lab",
+   "at": [
+    -3.6,
+    1.4,
+    0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "round_box",
+     "size": [
+      0.9,
+      0.5,
+      0.22
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.26
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "chassis"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      -0.3,
+      -0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      -0.3,
+      0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      0.3,
+      -0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.06
+     ],
+     "at": [
+      0.3,
+      0.27,
+      0.13
+     ],
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "wheel"
+    },
+    {
+     "shape": "capsule",
+     "size": [
+      0.26,
+      0.26,
+      0.5
+     ],
+     "at": [
+      0.05,
+      0.0,
+      0.51
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#c084fc",
+     "finish": "plastic",
+     "name": "air_tank"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.18
+     ],
+     "at": [
+      -0.42,
+      0.0,
+      0.38
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "thruster"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.16,
+      0.16,
+      0.25
+     ],
+     "at": [
+      -0.62,
+      0.0,
+      0.38
+     ],
+     "rot": [
+      0.0,
+      -90.0,
+      0.0
+     ],
+     "color": "#c084fc",
+     "finish": "glow",
+     "name": "plume"
+    }
+   ],
+   "search": ""
+  },
+  {
+   "id": "power_box",
+   "place": "test_lab",
+   "at": [
+    -3.9,
+    3.0,
+    0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.6,
+      0.4,
+      0.9
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.45
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.4,
+      0.02,
+      0.2
+     ],
+     "at": [
+      0.0,
+      -0.21,
+      0.65
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22c55e",
+     "finish": "screen",
+     "name": "meter"
+    },
+    {
+     "name": "cable_reel",
+     "shape": "torus",
+     "size": [
+      0.4,
+      0.4,
+      0.1
+     ],
+     "at": [
+      0.5,
+      0,
+      0.3
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "rot": [
+      90,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "switch",
+     "shape": "box",
+     "size": [
+      0.08,
+      0.05,
+      0.14
+     ],
+     "at": [
+      -0.25,
+      -0.2538,
+      0.6
+     ],
+     "color": "#dc2626",
+     "finish": "plastic"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.08
+     ],
+     "at": [
+      0.0,
+      -0.224,
+      0.65
+     ],
+     "color": "#facc15",
+     "finish": "glow",
+     "rot": [
+      90.0,
+      0.0,
+      0.0
+     ],
+     "text": "SAME POWER"
+    }
+   ],
+   "search": ""
+  },
+  {
+   "id": "stand",
+   "place": "clean_room",
+   "at": [
+    0.0,
+    1.2,
+    0
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "cylinder",
+     "size": [
+      0.7,
+      0.7,
+      0.9
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.45
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      1.2,
+      1.2,
+      0.06
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.03
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    },
+    {
+     "name": "base",
+     "shape": "cylinder",
+     "size": [
+      1.6,
+      1.6,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      0.04
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "clamp",
+     "shape": "box",
+     "size": [
+      0.5,
+      0.2,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      1.15
+     ],
+     "color": "#facc15",
+     "finish": "metal"
+    },
+    {
+     "name": "brace",
+     "shape": "box",
+     "size": [
+      0.08,
+      1.2,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      0.6
+     ],
+     "color": "#64748b",
+     "finish": "metal",
+     "rot": [
+      45,
+      0,
+      0
+     ]
+    }
+   ],
+   "search": ""
+  },
+  {
+   "id": "darpa_craft",
+   "place": "clean_room",
+   "at": [
+    0.0,
+    0.0,
+    1.25
+   ],
+   "turn": 0.0,
+   "parts": [
+    {
+     "shape": "capsule",
+     "size": [
+      0.5249999999999999,
+      0.5249999999999999,
+      2.55
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#e5e7eb",
+     "finish": "plastic",
+     "name": "body",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.25,
+      0.54,
+      0.045
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "name": "seam",
+     "shell": true
+    },
+    {
+     "shape": "torus",
+     "size": [
+      0.6900000000000001,
+      0.6900000000000001,
+      0.09
+     ],
+     "at": [
+      1.3875000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#94a3b8",
+     "finish": "chrome",
+     "name": "intake"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.585,
+      0.585,
+      0.045
+     ],
+     "at": [
+      1.35,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#0b1020",
+     "finish": "matte",
+     "name": "intake_mouth"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.46499999999999997,
+      0.46499999999999997,
+      0.41250000000000003
+     ],
+     "at": [
+      1.0875,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#64748b",
+     "finish": "metal",
+     "name": "funnel"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.375,
+      0.375,
+      0.75
+     ],
+     "at": [
+      0.41250000000000003,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#7c3aed",
+     "finish": "glow",
+     "name": "ion_chamber"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.42000000000000004,
+      0.42000000000000004,
+      0.0225
+     ],
+     "at": [
+      0.81,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#fbbf24",
+     "finish": "metal",
+     "name": "grid"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.42000000000000004,
+      0.42000000000000004,
+      0.0225
+     ],
+     "at": [
+      0.015,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#fbbf24",
+     "finish": "metal",
+     "name": "grid"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.39,
+      0.39,
+      0.24
+     ],
+     "at": [
+      -1.3875000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      90.0,
+      0.0
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "thruster"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.315,
+      0.315,
+      0.5249999999999999
+     ],
+     "at": [
+      -1.7625000000000002,
+      0.0,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      -90.0,
+      0.0
+     ],
+     "color": "#a855f7",
+     "finish": "glow",
+     "name": "plume"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.75,
+      0.5625,
+      0.018750000000000003
+     ],
+     "at": [
+      -0.75,
+      0.51,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.75,
+      0.5625,
+      0.018750000000000003
+     ],
+     "at": [
+      -0.75,
+      -0.51,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.75,
+      0.018750000000000003,
+      0.5249999999999999
+     ],
+     "at": [
+      -0.75,
+      0.0,
+      0.495
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.75,
+      0.018750000000000003,
+      0.5249999999999999
+     ],
+     "at": [
+      -0.75,
+      0.0,
+      -0.495
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#1e3a8a",
+     "finish": "screen",
+     "name": "fin"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.10500000000000001,
+      0.015,
+      0.045
+     ],
+     "at": [
+      0.675,
+      -0.27,
+      0.09
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#22d3ee",
+     "finish": "blink",
+     "name": "led"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.375,
+      0.015,
+      0.135
+     ],
+     "at": [
+      -0.22499999999999998,
+      -0.27,
+      0.0
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "color": "#0f172a",
+     "finish": "screen",
+     "name": "label_panel"
+    }
+   ],
+   "search": "",
+   "parent": "stand"
+  },
+  {
+   "id": "mission_console",
+   "place": "mission_control",
+   "at": [
+    0.0,
+    1.6,
+    0
+   ],
+   "parts": [
+    {
+     "name": "desk",
+     "shape": "round_box",
+     "size": [
+      2.2,
+      0.8,
+      0.9
+     ],
+     "at": [
+      0,
+      0,
+      0.45
+     ],
+     "color": "#1e293b",
+     "finish": "metal"
+    },
+    {
+     "name": "top",
+     "shape": "box",
+     "size": [
+      2.2,
+      0.8,
+      0.04
+     ],
+     "at": [
+      0,
+      0,
+      0.92
+     ],
+     "color": "#334155",
+     "finish": "metal"
+    },
+    {
+     "name": "screen",
+     "shape": "box",
+     "size": [
+      1.0,
+      0.04,
+      0.56
+     ],
+     "at": [
+      0,
+      0.25,
+      1.28
+     ],
+     "color": "#0b1120",
+     "finish": "screen",
+     "rot": [
+      -10,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.14
+     ],
+     "at": [
+      0,
+      0.2,
+      1.36
+     ],
+     "color": "#f87171",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "FUEL 3%"
+    },
+    {
+     "name": "bar",
+     "shape": "box",
+     "size": [
+      0.8,
+      0.02,
+      0.06
+     ],
+     "at": [
+      0,
+      0.2,
+      1.16
+     ],
+     "color": "#f87171",
+     "finish": "glow"
+    },
+    {
+     "name": "keys",
+     "shape": "box",
+     "size": [
+      0.6,
+      0.25,
+      0.02
+     ],
+     "at": [
+      0,
+      -0.15,
+      0.95
+     ],
+     "color": "#0f172a",
+     "finish": "plastic"
+    },
+    {
+     "name": "lamp",
+     "shape": "sphere",
+     "size": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "at": [
+      0.9,
+      0.2,
+      1.0
+     ],
+     "color": "#ef4444",
+     "finish": "glow"
+    }
+   ]
+  },
+  {
+   "id": "shooting_star",
+   "place": "night_field",
+   "at": [
+    -4.0,
+    6.0,
+    6.0
+   ],
+   "parts": [
+    {
+     "name": "core",
+     "shape": "sphere",
+     "size": [
+      0.35,
+      0.35,
+      0.35
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#fff7ed",
+     "finish": "glow"
+    },
+    {
+     "name": "panel",
+     "shape": "box",
+     "size": [
+      0.5,
+      0.05,
+      0.25
+     ],
+     "at": [
+      0.3,
+      0,
+      0
+     ],
+     "color": "#1e3a8a",
+     "finish": "metal"
+    },
+    {
+     "name": "panel2",
+     "shape": "box",
+     "size": [
+      0.5,
+      0.05,
+      0.25
+     ],
+     "at": [
+      -0.3,
+      0,
+      0
+     ],
+     "color": "#1e3a8a",
+     "finish": "metal"
+    },
+    {
+     "name": "body",
+     "shape": "round_box",
+     "size": [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal"
+    },
+    {
+     "name": "dish",
+     "shape": "cone",
+     "size": [
+      0.2,
+      0.2,
+      0.1
+     ],
+     "at": [
+      0,
+      0,
+      0.2
+     ],
+     "color": "#e5e7eb",
+     "finish": "metal"
+    }
+   ],
+   "float": true,
+   "front": "+x"
+  },
+  {
+   "id": "hill_rock",
+   "place": "night_field",
+   "at": [
+    2.4,
+    1.2,
+    0
+   ],
+   "parts": [
+    {
+     "name": "rock",
+     "shape": "blob",
+     "size": [
+      1.4,
+      1.0,
+      0.7
+     ],
+     "at": [
+      0,
+      0,
+      0.3
+     ],
+     "color": "#475569",
+     "finish": "matte"
+    },
+    {
+     "name": "rock2",
+     "shape": "blob",
+     "size": [
+      0.8,
+      0.7,
+      0.5
+     ],
+     "at": [
+      0.7,
+      0.2,
+      0.2
+     ],
+     "color": "#334155",
+     "finish": "matte"
+    },
+    {
+     "name": "grass",
+     "shape": "cone",
+     "size": [
+      0.1,
+      0.1,
+      0.4
+     ],
+     "at": [
+      -0.6,
+      -0.3,
+      0.2
+     ],
+     "color": "#166534",
+     "finish": "matte",
+     "repeat": {
+      "grid": [
+       5,
+       1
+      ],
+      "step": [
+       0.25,
+       0.05,
+       0
+      ]
+     }
+    },
+    {
+     "name": "flower",
+     "shape": "sphere",
+     "size": [
+      0.06,
+      0.06,
+      0.06
+     ],
+     "at": [
+      -0.5,
+      -0.4,
+      0.4
+     ],
+     "color": "#fbbf24",
+     "finish": "glow"
+    }
+   ]
+  },
+  {
+   "id": "thruster_bench",
+   "place": "test_lab",
+   "at": [
+    2.6,
+    2.6,
+    0
+   ],
+   "parts": [
+    {
+     "name": "bench",
+     "shape": "round_box",
+     "size": [
+      1.8,
+      0.8,
+      0.9
+     ],
+     "at": [
+      0,
+      0,
+      0.45
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "clamp",
+     "shape": "box",
+     "size": [
+      0.2,
+      0.5,
+      0.3
+     ],
+     "at": [
+      -0.5,
+      0,
+      1.05
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "thruster",
+     "shape": "cylinder",
+     "size": [
+      0.36,
+      0.36,
+      0.6
+     ],
+     "at": [
+      0.1,
+      0,
+      1.15
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "rot": [
+      0,
+      90,
+      0
+     ]
+    },
+    {
+     "name": "nozzle",
+     "shape": "cone",
+     "size": [
+      0.3,
+      0.3,
+      0.25
+     ],
+     "at": [
+      0.5,
+      0,
+      1.15
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "rot": [
+      0,
+      90,
+      0
+     ]
+    },
+    {
+     "name": "grid",
+     "shape": "torus",
+     "size": [
+      0.3,
+      0.3,
+      0.04
+     ],
+     "at": [
+      0.42,
+      0,
+      1.15
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "rot": [
+      0,
+      90,
+      0
+     ]
+    },
+    {
+     "name": "intake",
+     "shape": "cone",
+     "size": [
+      0.3,
+      0.3,
+      0.2
+     ],
+     "at": [
+      -0.3,
+      0,
+      1.15
+     ],
+     "color": "#cbd5e1",
+     "finish": "metal",
+     "rot": [
+      0,
+      -90,
+      0
+     ]
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.09
+     ],
+     "at": [
+      0,
+      -0.42,
+      0.6
+     ],
+     "color": "#38bdf8",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "AIR THRUSTER"
+    }
+   ],
+   "front": "+x"
+  },
+  {
+   "id": "weigh_scale",
+   "place": "clean_room",
+   "at": [
+    2.4,
+    1.2,
+    0
+   ],
+   "parts": [
+    {
+     "name": "platform",
+     "shape": "round_box",
+     "size": [
+      1.2,
+      1.0,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      0.06
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "post",
+     "shape": "box",
+     "size": [
+      0.08,
+      0.08,
+      1.1
+     ],
+     "at": [
+      0.5,
+      -0.4,
+      0.6
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "display",
+     "shape": "round_box",
+     "size": [
+      0.6,
+      0.08,
+      0.32
+     ],
+     "at": [
+      0.5,
+      -0.42,
+      1.2
+     ],
+     "color": "#0f172a",
+     "finish": "plastic"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.12
+     ],
+     "at": [
+      0.5,
+      -0.47,
+      1.2
+     ],
+     "color": "#22c55e",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "900 LB"
+    },
+    {
+     "name": "weight",
+     "shape": "round_box",
+     "size": [
+      0.5,
+      0.5,
+      0.4
+     ],
+     "at": [
+      -0.1,
+      0.1,
+      0.32
+     ],
+     "color": "#facc15",
+     "finish": "metal"
+    },
+    {
+     "name": "tag",
+     "shape": "box",
+     "size": [
+      0.2,
+      0.01,
+      0.1
+     ],
+     "at": [
+      -0.1,
+      -0.16,
+      0.36
+     ],
+     "color": "#111827",
+     "finish": "matte"
+    }
+   ]
+  }
+ ],
+ "cast": [
+  {
+   "id": "eng",
+   "kind": "person",
+   "place": "test_lab",
+   "at": [
+    2.6,
+    -1.4,
+    0.0
+   ],
+   "role": "propulsion engineer",
+   "look": {
+    "hair": "#3b2a20",
+    "skin": "#c68e6a",
+    "outfit": "labcoat",
+    "hair_style": "bun",
+    "glasses": true
+   }
+  },
+  {
+   "id": "tech",
+   "kind": "person",
+   "place": "clean_room",
+   "at": [
+    -1.8,
+    0.2,
+    0.0
+   ],
+   "role": "clean room technician",
+   "look": {
+    "hair": "#1f2937",
+    "skin": "#f1c7a5",
+    "outfit": "vest",
+    "hair_style": "short",
+    "gear": [
+     "goggles"
+    ]
+   }
+  },
+  {
+   "id": "omni",
+   "kind": "robot",
+   "place": "test_lab",
+   "at": [
+    -4.0,
+    -1.0
+   ],
+   "role": "OmniteK's mascot, the host",
+   "look": {
+    "mascot": true
+   }
+  }
+ ],
+ "extras": [
+  {
+   "id": "suits",
+   "place": "clean_room",
+   "kind": "person",
+   "count": 2,
+   "look": {
+    "outfit": "labcoat",
+    "hair_style": "short"
+   },
+   "activity": "work",
+   "area": [
+    -5.0,
+    3.5,
+    5.0,
+    6.5
+   ]
+  }
+ ]
+}

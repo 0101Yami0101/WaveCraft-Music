@@ -1,0 +1,222 @@
+{
+ "short": {
+  "beats": [
+   {
+    "say": "Two AI systems start speaking... nobody understands them.",
+    "shot": "wide", "cut": "hard", "scene": "dark server room",
+    "do": [
+     {
+      "backdrop": "dark server room"
+     },
+     {
+      "add": "bot_a",
+      "kind": "character",
+      "role": "robot",
+      "label": "AI One",
+      "mood": "calm",
+      "pose": "talk",
+      "at": "left"
+     },
+     {
+      "add": "bot_b",
+      "kind": "character",
+      "role": "robot",
+      "label": "AI Two",
+      "mood": "calm",
+      "pose": "talk",
+      "at": "right"
+     },
+     {"link": "bot_a", "to": "bot_b", "flow": "waves", "speed": "fast"},
+     {"talk": "bot_a", "to": "bot_b", "text": "HELLO?", "at": 0.08, "dur": 0.28},
+     {"talk": "bot_b", "to": "bot_a", "text": "⟟⌁?", "at": 0.38, "dur": 0.28},
+     {"scramble": "bot_a", "text": "HELLO → ⟟⌁", "at": 0.68, "dur": 0.25},
+     {"set": "bot_a", "mood": "confused", "pose": "think"},
+     {"set": "bot_b", "mood": "confused", "pose": "think"},
+     {"bigtext": "⟟⌁?"}
+    ]
+   },
+   {
+    "say": "Wait. Were they built to talk like this? Not a chance.",
+    "shot": "close", "on": "bot_a", "cut": "smash-zoom",
+    "do": [
+     {
+      "mood": "danger"
+     },
+     {"set": "bot_a", "mood": "shocked", "pose": "point"},
+     {"set": "bot_b", "mood": "shocked", "pose": "shrug"},
+     {"talk": "bot_a", "to": "bot_b", "text": "WHY?", "at": 0.15},
+     {"talk": "bot_b", "to": "bot_a", "text": "NOT US", "at": 0.58, "dur": 0.18},
+     {"stamp": "bot_a", "mark": "no", "at": 0.78}
+    ]
+   },
+   {
+    "say": "In 2017, Facebook's chatbots started drifting away from English.",
+    "shot": "insert", "on": "english", "cut": "whip-pan",
+    "do": [
+     {"add": "english", "kind": "words", "words": ["hello", "how", "are", "you"], "label": "English", "at": "left"},
+     {"throw": "english", "by": "bot_a", "to": "bot_b", "stuff": "notes", "at": 0.18, "dur": 0.48},
+     {"scramble": "english", "text": "hello → h h ?", "at": 0.58},
+     {"set": "bot_a", "mood": "worried", "pose": "pull"}
+    ]
+   },
+   {
+    "say": "Their sentences got broken, repeated, and strange.",
+    "shot": "close", "on": "bot_b", "cut": "glitch-cut",
+    "do": [
+     {"talk": "bot_a", "to": "bot_b", "text": "... ? ?", "at": 0.08, "dur": 0.3},
+     {"scramble": "bot_a", "text": "words → words words", "at": 0.42, "dur": 0.3, "color": "#ff335f"},
+     {"glitch": "bot_a"},
+     {"set": "bot_b", "mood": "confused", "pose": "facepalm"}
+    ]
+   },
+   {
+    "say": "Was it a secret code? Or just a glitch? Nobody could say.",
+    "shot": "two-shot", "on": ["code", "glitch"], "cut": "whip-pan",
+    "do": [
+     {"remove": "bot_a"},
+     {"remove": "bot_b"},
+     {
+      "add": "code",
+      "kind": "icon",
+      "thing": "unreadable secret code",
+      "icon": "code",
+      "at": "left"
+     },
+     {
+      "add": "glitch",
+      "kind": "icon",
+      "thing": "crackling translation glitch",
+      "icon": "bug",
+      "at": "right"
+     },
+     {"collide": "code", "with": "glitch", "at": 0.42, "dur": 0.3},
+     {"explode": "glitch", "stuff": "zaps", "color": "#ff335f", "at": 0.7},
+     {"bigtext": "CODE OR GLITCH?"}
+    ]
+   },
+   {
+    "say": "The team changed the rules to keep them on plain English.",
+    "shot": "close", "on": "bot_b", "cut": "smash-zoom",
+    "do": [
+     {"add": "bot_a", "kind": "character", "role": "robot", "label": "AI One", "mood": "shocked", "pose": "point", "at": "left"},
+     {"add": "bot_b", "kind": "character", "role": "robot", "label": "AI Two", "mood": "shocked", "pose": "shrug", "at": "right"},
+     {"walk": "bot_b", "to": "bot_a", "at": 0.05, "dur": 0.28},
+     {"give": "code", "to": "bot_b", "at": 0.32, "dur": 0.22},
+     {"push": "code", "by": "bot_b", "at": 0.54, "dur": 0.22},
+     {"remove": "code"},
+     {"stamp": "bot_a", "mark": "yes", "at": 0.78}
+    ]
+   },
+   {
+    "say": "But Google's translation AI did something even stranger.",
+    "shot": "wide", "cut": "whip-pan", "scene": "dark quantum lab",
+    "do": [
+     {
+      "backdrop": "dark quantum lab"
+     },
+     {
+      "add": "globe",
+      "kind": "icon",
+      "thing": "spinning globe",
+      "icon": "activity",
+      "at": "left"
+     },
+     {
+      "add": "translator",
+      "kind": "character",
+      "role": "creature",
+      "thing": "translation AI with a living neural core",
+      "icon": "brain",
+      "label": "Translation AI",
+      "mood": "excited",
+      "pose": "talk",
+      "at": "right"
+     },
+     {"walk": "translator", "to": "globe", "at": 0.08, "dur": 0.3},
+     {"reach": "translator", "to": "globe", "at": 0.34},
+     {"merge": "translator", "with": "globe", "into": "shared language core", "at": 0.5},
+     {"ripple": "translator", "color": "#00ffcc", "at": 0.72}
+    ]
+   },
+   {
+    "say": "It built its own shared language, one nobody taught it.",
+    "shot": "close", "on": "translator", "cut": "smash-zoom",
+    "do": [
+     {"talk": "translator", "to": "bot_a", "text": "A B C", "at": 0.08, "dur": 0.25},
+     {"talk": "bot_a", "to": "translator", "text": "? ? ?", "at": 0.34, "dur": 0.22},
+     {"scramble": "translator", "text": "A B C → ⟟⌁◈", "at": 0.58, "dur": 0.3, "color": "#00ffcc"},
+     {"set": "translator", "mood": "excited", "pose": "celebrate"},
+     {"bigtext": "⟟⌁◈"}
+    ]
+   },
+   {
+    "say": "Then it translated between language pairs it was never trained on.",
+    "shot": "insert", "on": "signal", "cut": "hard",
+    "do": [
+     {
+      "remove": "globe"
+     },
+     {
+      "add": "signal",
+      "kind": "icon",
+      "thing": "pulsing signal",
+      "icon": "zap",
+      "at": "left"
+     },
+     {"throw": "signal", "by": "bot_a", "to": "translator", "stuff": "bits", "color": "#00ffff", "at": 0.08, "dur": 0.38},
+     {"absorb": "translator", "stuff": "bits", "side": "left", "color": "#00ffff", "at": 0.42, "dur": 0.35},
+     {"transform": "translator", "into": "untrained language engine", "at": 0.72}
+    ]
+   },
+   {
+    "say": "So what is it thinking in there? We can see the numbers. Not the meaning.",
+    "shot": "close", "on": "translator", "cut": "glitch-cut",
+    "do": [
+     {
+      "remove": "signal"
+     },
+     {
+      "mood": "danger"
+     },
+     {"think": "translator", "text": "? ⟟⌁◈", "at": 0.08, "dur": 0.45},
+     {"scan": "translator", "color": "#ff3333", "at": 0.3, "dur": 0.45},
+     {"scramble": "translator", "text": "numbers ≠ meaning", "at": 0.65},
+     {"set": "translator", "mood": "worried", "pose": "facepalm"}
+    ]
+   },
+   {
+    "say": "Is it a language, a shortcut, or a mistake? We're still guessing.",
+    "shot": "two-shot", "split": ["language", "shortcut", "mistake"], "cut": "whip-pan",
+    "do": [
+     {
+      "mood": "calm"
+     },
+     {"split": "translator", "n": 3, "stuff": "bits", "color": "#ffaa00", "at": 0.08, "dur": 0.35},
+     {"add": "language", "thing": "language hypothesis", "icon": "message-circle", "label": "language", "at": "left"},
+     {"add": "shortcut", "thing": "shortcut hypothesis", "icon": "zap", "label": "shortcut", "at": "right"},
+     {"add": "mistake", "thing": "mistake hypothesis", "icon": "x-circle", "label": "mistake", "at": "right"},
+     {"link": "language", "to": "shortcut", "flow": "waves", "speed": "fast"},
+     {"set": "translator", "mood": "confused", "pose": "shrug"}
+    ]
+   },
+   {
+    "say": "And that leaves us with one disturbing question: what happens when...",
+    "shot": "close", "on": "question", "cut": "smash-zoom", "scene": "dark server room",
+    "do": [
+     {
+      "remove": "translator"
+     },
+     {"remove": "mistake"},
+     {
+      "backdrop": "dark server room"
+     },
+     {"add": "question", "thing": "glowing unknown question", "icon": "help-circle", "label": "?", "at": "left"},
+     {"walk": "bot_a", "to": "question", "at": 0.08, "dur": 0.3},
+     {"reach": "bot_a", "to": "question", "at": 0.38},
+     {"talk": "bot_a", "to": "question", "text": "WHAT HAPPENS WHEN...", "at": 0.58, "dur": 0.3},
+     {"ripple": "question", "color": "#ffffff", "at": 0.76}
+    ]
+   }
+  ]
+ }
+}

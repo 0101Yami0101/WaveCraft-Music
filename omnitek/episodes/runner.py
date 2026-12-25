@@ -49,7 +49,10 @@ def _save(ep: dict) -> None:
 
 
 def all_episodes() -> list[dict]:
-    return [e for e in (store.read(f"episodes/{p.name}") for p in store.listing("episodes")) if e]
+    """Every real episode. Test records (status "test", saved by the cloud test tools) are left out,
+    so no command, tick, share or report ever picks one up as "the latest"."""
+    return [e for e in (store.read(f"episodes/{p.name}") for p in store.listing("episodes"))
+            if e and e.get("status") != "test"]
 
 
 def due(now: float) -> list[str]:
@@ -106,9 +109,13 @@ def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=No
             script, readable = _own_script(key, ep, chat_json)
         elif fmt == "short":
             from script import reel_writer
+            three_d = settings.get("video_style") == "3d"
             script = reel_writer.write_short(ep["topic"], sheet, tone=settings.get("tone"),
-                                             note=ep.get("rewrite_note", ""), chat_json=chat_json)
+                                             note=ep.get("rewrite_note", ""), chat_json=chat_json, film=three_d)
             script.update(format="short", structure="short")
+            if three_d:                               # the film, written like the hand-written 3D scripts
+                from script import film_writer
+                script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
             readable = reel_writer.as_readable(script)
         else:
             from script import writer

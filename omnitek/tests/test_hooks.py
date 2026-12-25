@@ -1,6 +1,6 @@
 """
 Tests for the retention rules in script/reel_writer.py (growth plan step 2): the hook lab (3 candidate openings,
-the judge picks one and its big on-screen words), the loop ending, the turn in the middle and the pacing check.
+the judge picks one and its big on-screen words), the question ending, the turn in the middle and the pacing check.
 
     python -m unittest tests.test_hooks -v
 """
@@ -37,34 +37,38 @@ class Turn(unittest.TestCase):
         self.assertFalse(any("no turn in the middle" in p for p in rw._story_problems(beats(turn_at=5))))
 
 
-class HookAndLoop(unittest.TestCase):
+class HookAndEnding(unittest.TestCase):
     def test_the_picked_hook_replaces_line_one_with_its_big_words(self):
         b = beats(4)
-        notes = rw._apply_hook_and_loop(b, {"pick": 2, "words": "Never needs fuel", "why": "stakes"}, {"ok": True},
-                                        ["A satellite eats air.", "This satellite never needs fuel.", "Why is space trash?"])
+        notes = rw._apply_hook(b, {"pick": 2, "words": "Never needs fuel", "why": "stakes"},
+                                 ["A satellite eats air.", "This satellite never needs fuel.", "Why is space trash?"])
         self.assertEqual(b[0]["say"], "This satellite never needs fuel.")
         self.assertIn({"bigtext": "Never needs fuel"}, b[0]["do"])
         self.assertTrue(any("option 2" in n for n in notes))
 
     def test_keep_line_one_but_still_add_its_big_words(self):
         b = beats(4)
-        rw._apply_hook_and_loop(b, {"pick": 0, "words": "Zero fuel", "why": ""}, {"ok": True}, ["x"])
+        rw._apply_hook(b, {"pick": 0, "words": "Zero fuel", "why": ""}, ["x"])
         self.assertEqual(b[0]["say"], "Plain line number 1 about satellites.")
         self.assertIn({"bigtext": "Zero fuel"}, b[0]["do"])
 
-    def test_the_ending_loops_back_but_never_with_new_numbers(self):
+    def test_every_short_ends_on_a_question_then_subscribe(self):
         b = beats(4)
-        rw._apply_hook_and_loop(b, {"pick": 0, "words": ""}, {"ok": False, "last": "So what keeps it up there?", "last_is_joke": False}, [])
-        self.assertEqual(b[-1]["say"], "So what keeps it up there?")
-        b = beats(4)                                   # the classic lead-in loop is allowed (owner, 2026-12-10)
-        rw._apply_hook_and_loop(b, {"pick": 0, "words": ""}, {"ok": False, "last": "And that's exactly why", "last_is_joke": False}, [])
-        self.assertEqual(b[-1]["say"], "And that's exactly why")
-        b = beats(4)                                   # a random fragment sounds cut off (owner, 2026-12-09)
-        rw._apply_hook_and_loop(b, {"pick": 0, "words": ""}, {"ok": False, "last": "Without updates, every attempt at", "last_is_joke": False}, [])
-        self.assertNotEqual(b[-1]["say"], "Without updates, every attempt at")
-        b = beats(4)
-        rw._apply_hook_and_loop(b, {"pick": 0, "words": ""}, {"ok": False, "last": "It saves 400 million dollars", "last_is_joke": False}, [])
-        self.assertEqual(b[-1]["say"], "Plain line number 4 about satellites.")
+        b[-1]["say"] = "Would you trust a satellite that eats air?"
+        rw.close_with_question(b, "Other question?")
+        # "Subscribe for more!" is its own short line after the question (owner, 2026-12-18: in one breath with the
+        # question the last line sounded rushed)
+        self.assertEqual([x["say"] for x in b[-2:]], ["Would you trust a satellite that eats air?", rw.CTA])
+        self.assertTrue(b[-1]["cta"])
+        self.assertEqual(rw.ending_question(rw.question_line(b)["say"]), "Would you trust a satellite that eats air?")
+        rw.close_with_question(b)                                   # never twice
+        self.assertEqual(sum(x["say"].lower().count("subscribe") for x in b), 1)
+        self.assertFalse([x for x in rw.hook_problems(b) if "ASK THE VIEWER" in x])   # the question is still found
+        b = beats(4)                                                # no question written: the judge's is added
+        notes = rw.close_with_question(b, "Would you ride in it?")
+        self.assertEqual(len(b), 6)
+        self.assertEqual([x["say"] for x in b[-2:]], ["Would you ride in it?", rw.CTA])
+        self.assertTrue(notes)
 
     def test_the_judge_settles_hook_and_loop_in_its_one_call(self):
         b = beats(5)
@@ -75,13 +79,14 @@ class HookAndLoop(unittest.TestCase):
             return {"items": [{"n": 1, "trying": False, "score": 0, "why": "", "better": "", "better_is_joke": False}],
                     "thumb": {"text": "Air sats", "highlight": "Air", "icon": "satellite", "mood": "shocked"},
                     "hook": {"pick": 1, "words": "Eats air", "why": "curiosity"},
-                    "loop": {"ok": False, "last": "So why does it never land?", "last_is_joke": False}}
+                    "question": "Would you fly one?"}
         judged = rw.judge_jokes(b, judge, [], "Air satellites", hooks=["This satellite eats air to stay up."])
         self.assertEqual(len(calls), 1)
         self.assertIn("OPTIONS for line 1", calls[0])
         self.assertIn("This satellite eats air to stay up.", calls[0])
         self.assertEqual(b[0]["say"], "This satellite eats air to stay up.")
-        self.assertEqual(b[-1]["say"], "So why does it never land?")
+        self.assertEqual(judged.question, "Would you fly one?")
+        self.assertNotIn("LOOP", calls[0])
         self.assertTrue(judged.ok)
 
 
@@ -99,11 +104,12 @@ class TwoSecondHooks(unittest.TestCase):
         self.assertFalse(any("words" in f or "warm-up" in f
                              for f in rw.hook_problems(self.short("This satellite never runs out of fuel.", "So what keeps it up there?"))))
 
-    def test_endings_that_flow_back_into_the_hook_pass(self):
+    def test_the_last_line_must_ask_the_viewer(self):
         hook = "This satellite never runs out of fuel."
-        for last in ("So what keeps it up there?", "And here's the wild part.", "Here's the catch."):
-            self.assertFalse(any("loop back" in f for f in rw.hook_problems(self.short(hook, last))), last)
-        self.assertTrue(any("loop back" in f for f in rw.hook_problems(self.short(hook, "Pretty neat engineering overall."))))
+        for last in ("Would you trust a satellite that eats air?", "Would you ride in it? Subscribe for more!"):
+            self.assertFalse(any("ASK THE VIEWER" in f for f in rw.hook_problems(self.short(hook, last))), last)
+        for last in ("Pretty neat engineering overall.", "And that's exactly why", "Here's the catch."):
+            self.assertTrue(any("ASK THE VIEWER" in f for f in rw.hook_problems(self.short(hook, last))), last)
 
     def test_hard_words_are_flagged(self):
         easy = "Your phone has a tiny brain. It thinks very fast. It helps you call your friends. " * 3
@@ -140,17 +146,15 @@ class YouTubeAnalysis(unittest.TestCase):
         self.assertTrue(any("different years" in f for f in found))
         self.assertTrue(any("acronyms" in f for f in found))
 
-    def test_wrap_up_endings_are_flagged_but_loops_are_not(self):
-        hook = "This satellite never runs out of fuel."
-        for last in ("And that's how it stays up.", "So next time you look up, wave.", "Pretty cool, right."):
-            self.assertTrue(any("wrap-up" in f for f in rw.hook_problems(self.beats(hook, "a", "b", last))), last)
-        self.assertFalse(any("wrap-up" in f for f in rw.hook_problems(self.beats(hook, "a", "b", "It breathes air, so it never runs out of fuel."))))
-
-    def test_an_ending_that_stops_mid_sentence_is_flagged(self):
+    def test_a_payoff_that_stops_mid_sentence_is_flagged(self):
         hook = "Teaching an AI something new can erase what it knows."
-        for last in ("Without real-time updates, every attempt at", "...and so", "It works because the"):
-            self.assertTrue(any("mid-sentence" in f for f in rw.hook_problems(self.beats(hook, "a", "b", last))), last)
-        self.assertFalse(any("mid-sentence" in f for f in rw.hook_problems(self.beats(hook, "a", "b", "So how does it stop forgetting?"))))
+        for payoff in ("Without real-time updates, every attempt at", "...and so", "It works because the"):
+            self.assertTrue(any("PAYOFF" in f for f in rw.hook_problems(self.beats(hook, "a", payoff, "Would you?"))), payoff)
+        self.assertFalse(any("PAYOFF" in f for f in rw.hook_problems(self.beats(hook, "a", "It never forgets now.", "Would you?"))))
+
+    def test_wrap_up_questions_are_flagged(self):
+        hook = "This satellite never runs out of fuel."
+        self.assertTrue(any("wrap-up" in f for f in rw.hook_problems(self.beats(hook, "a", "b.", "Pretty cool, right?"))))
 
     def test_lecture_titles_are_not_taken(self):
         self.assertTrue(rw._LECTURE_TITLE.search("What Is On-Device AI?"))
@@ -165,33 +169,14 @@ class YouTubeAnalysis(unittest.TestCase):
         self.assertLessEqual(rw.READING_GRADE, 8.0)
         self.assertLessEqual(rw.BEAT_WORDS, 18)
 
-    def test_loop_lines_are_made_for_each_hook_not_copied(self):
-        from script import freshness
-        hist = [{"lines": [{"say": "a"}, {"say": "...and that's exactly why"}]}]
-        self.assertTrue(freshness.loop_repeat("And that is exactly why", hist))
-        self.assertTrue(freshness.loop_repeat("And that's exactly why", hist))
-        self.assertEqual(freshness.loop_repeat("So what keeps a satellite up for years?", hist), "")
-        hook = "Teaching an AI something new can erase what it knows."
-        self.assertFalse(any("loop back" in f for f in rw.hook_problems(
-            self.beats(hook, "a.", "It forgets nothing now.", "Until someone fixes that, remember this:"))))
-
-    def test_a_question_hook_needs_a_hand_off_not_another_question(self):
-        hook = "What if reading every book on Earth still left you clueless about gravity?"
-        bad = "So why do towering tech budgets still stumble over basic real-world rules?"     # 2026-12-10 script
-        self.assertTrue(any("hook is a question" in f for f in rw.hook_problems(self.beats(hook, "a.", "b.", bad))))
-        self.assertTrue(any("hook is a question" in f for f in rw.hook_problems(self.beats(hook, "a.", "b.", "And that's why"))))
-        self.assertFalse(any("hook is a question" in f or "loop back" in f
-                             for f in rw.hook_problems(self.beats(hook, "a.", "b.", "But until they do, ask yourself:"))))
-
     def test_shorts_stay_under_a_minute_at_a_natural_pace(self):
         self.assertTrue(rw.SHORT_SECONDS <= rw.SHORT_MAX_SECONDS < 60)      # not squeezed to 40 s (owner, 2026-12-09)
         self.assertGreaterEqual(rw.SHORT_MIN_SECONDS, 40)                  # never ~30 s again (owner, 2026-12-10)
 
-    def test_a_closing_statement_is_not_a_loop(self):
+    def test_a_closing_statement_is_not_an_ending(self):
         hook = "Teaching an AI something new can cause it to overwrite its existing knowledge."
         last = "Now it can learn something new without overwriting its existing knowledge."
-        self.assertTrue(any("loop back" in f for f in rw.hook_problems(self.beats(hook, "a", "b", last))))
-
+        self.assertTrue(any("ASK THE VIEWER" in f for f in rw.hook_problems(self.beats(hook, "a", "b", last))))
 
 if __name__ == "__main__":
     unittest.main()

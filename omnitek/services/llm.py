@@ -108,6 +108,8 @@ TIERS = {
     "draw": ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"],
     "see": ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"],
     "light": ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash"],
+    # the 3D film (script/film_writer.py): never the lite model, whose plans came out thin (owner, 2026-12-18)
+    "film": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"],
 }
 _EXHAUSTED: dict = {}               # model -> time.monotonic() until which it's skipped (its daily quota is gone)
 _EXHAUSTED_FOR = 3 * 3600
@@ -455,6 +457,21 @@ def see_json(prompt: str, images: list, schema: Optional[dict] = None, temperatu
     deadline = time.monotonic() + (budget if budget is not None else GEMINI_BUDGET_SEC)
     raw = _call_gemini(prompt, temperature, schema if schema else {}, deadline=deadline, images=images, tier=tier)
     return extract_json(raw.strip())
+
+
+def gemini_json(prompt: str, tier: str, temperature: float = 0.6, schema: Optional[dict] = None,
+                budget: Optional[float] = None):
+    """Parsed JSON from Gemini's `tier` models only: no other backend stands in (a 3D film written by a small
+    fallback model is worse than waiting an hour). Raises GeminiBusy when none of them answers in `budget` s."""
+    for attempt in (1, 2):
+        deadline = time.monotonic() + (budget if budget is not None else GEMINI_BUDGET_SEC)
+        raw = _call_gemini(prompt, temperature, schema if schema else {}, deadline=deadline, tier=tier)
+        try:
+            return extract_json(raw.strip())
+        except ValueError:
+            if attempt == 2:
+                raise
+            print("  Reply wasn't valid JSON; asking once more.")
 
 
 def tiered(tier: str):

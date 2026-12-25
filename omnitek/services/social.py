@@ -107,8 +107,22 @@ def captions(meta: dict, youtube_url: str) -> dict:
     return {"facebook": fb, "facebook_comment": f"▶ Watch it on YouTube: {youtube_url}", "instagram": ig[:2200]}
 
 
-def post_facebook(page_id: str, video: bytes, text: str, comment: str = "") -> dict:
-    """A Page Reel, then the YouTube link as the Page's first comment. {"url", "id", "note"}."""
+def cover_url(page_id: str, cover: bytes) -> str:
+    """A public link to the cover image (Instagram fetches a Reel's cover from a URL): the image goes up as an
+    UNPUBLISHED photo on the Page (never shown on the Page itself) and its CDN link comes back."""
+    tok = _token()
+    photo = _call("POST", f"{GRAPH}/{page_id}/photos", data={"published": "false", "temporary": "true", "access_token": tok},
+                  files={"source": ("cover.jpg", cover, "image/jpeg")})
+    pid = str(photo["id"])
+    images = _call("GET", f"{GRAPH}/{pid}", params={"fields": "images", "access_token": tok}).get("images") or []
+    if not images:
+        raise SocialError("Facebook kept the cover image but gave no link to it")
+    return max(images, key=lambda i: i.get("width", 0) * i.get("height", 0))["source"]
+
+
+def post_facebook(page_id: str, video: bytes, text: str, comment: str = "", cover: bytes | None = None) -> dict:
+    """A Page Reel, then the YouTube link as the Page's first comment, then our own cover (owner, 2026-12-18: the
+    custom thumbnail goes wherever it's allowed). {"url", "id", "note"}."""
     tok = _token()
     start = _call("POST", f"{GRAPH}/{page_id}/video_reels", data={"upload_phase": "start", "access_token": tok})
     vid = str(start["video_id"])
@@ -126,18 +140,31 @@ def post_facebook(page_id: str, video: bytes, text: str, comment: str = "") -> d
             raise SocialError(f"Facebook couldn't process the Reel: {st}")
         return (st.get("publishing_phase") or {}).get("status") == "complete"
     _wait(published, "Facebook's Reel processing")
-    note = ""
+    notes = []
     if comment:
         try:
             _call("POST", f"{GRAPH}/{vid}/comments", data={"message": comment, "access_token": tok})
         except SocialError as exc:
-            note = f"the Reel is up, but the link comment failed: {exc}"
-    return {"url": f"https://www.facebook.com/reel/{vid}", "id": vid, "note": note}
+            notes.append(f"the Reel is up, but the link comment failed: {exc}")
+    if cover:
+        try:
+            _call("POST", f"{GRAPH}/{vid}/thumbnails", data={"is_preferred": "true", "access_token": tok},
+                  files={"source": ("cover.jpg", cover, "image/jpeg")})
+        except SocialError as exc:
+            notes.append(f"the Reel is up, but its cover wasn't set: {exc}")
+    return {"url": f"https://www.facebook.com/reel/{vid}", "id": vid, "note": "; ".join(notes)}
 
 
-def post_instagram(page_id: str, video: bytes, text: str) -> dict:
-    """An Instagram Reel through the linked Page (direct upload). {"url", "id"}."""
+def post_instagram(page_id: str, video: bytes, text: str, cover: bytes | None = None) -> dict:
+    """An Instagram Reel through the linked Page (direct upload), with our own cover if there is one.
+    {"url", "id", "note"}."""
     tok = _token()
+    extra, note = {}, ""
+    if cover:
+        try:
+            extra["cover_url"] = cover_url(page_id, cover)
+        except SocialError as exc:
+            note = f"posted with Instagram's own cover: {exc}"
     page = _call("GET", f"{GRAPH}/{page_id}", params={"fields": "instagram_business_account", "access_token": tok})
     uid = (page.get("instagram_business_account") or {}).get("id")
     if not uid:
@@ -148,7 +175,7 @@ def post_instagram(page_id: str, video: bytes, text: str) -> dict:
     cid, last = "", None
     for container in range(2):
         box = _call("POST", f"{GRAPH}/{uid}/media", data={"media_type": "REELS", "caption": text, "share_to_feed": "true",
-                                                          "upload_type": "resumable", "access_token": tok})
+                                                          "upload_type": "resumable", "access_token": tok, **extra})
         cid = str(box["id"])
         url = box.get("uri") or f"{RUPLOAD}/ig-api-upload/v25.0/{cid}"
         for attempt in range(UPLOAD_TRIES):
@@ -178,7 +205,7 @@ def post_instagram(page_id: str, video: bytes, text: str) -> dict:
         link = _call("GET", f"{GRAPH}/{mid}", params={"fields": "permalink", "access_token": tok}).get("permalink", "")
     except SocialError:
         link = ""
-    return {"url": link, "id": mid}
+    return {"url": link, "id": mid, "note": note}
 
 
 # ---------------------------------------------------------------- which Shorts still need sharing

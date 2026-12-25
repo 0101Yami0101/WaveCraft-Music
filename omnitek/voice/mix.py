@@ -13,7 +13,7 @@ import config
 TARGET_LUFS = -14
 
 
-SFX_VOLUME = 0.28            # effects sit well under the voice
+SFX_VOLUME = 0.24            # effects sit well under the voice (15% down, owner 2026-12-17: they dulled first words)
 MUSIC_VOLUME = 0.2           # music sits under everything (services/settings.py music_volume overrides it)
 MUSIC_FADE_IN, MUSIC_FADE_OUT = 0.3, 0.5     # short: a Short loops straight back to its start
 
@@ -34,9 +34,11 @@ def narration_track(wavs: dict, timeline: dict, out: Path, ffmpeg: str | None = 
             filters.append(f"[{i}:a]adelay={ms}|{ms},apad[a{i}]")
         n = len(timeline["scenes"])
         voices = "".join(f"[a{i}]" for i in range(n))
-        if music:
-            # the voices first as one stream: it's both heard and the key that ducks the music
-            filters.append(f"{voices}amix=inputs={n}:normalize=0:duration=longest,asplit=2[voice][key]")
+        keys = (["[key]"] if music else []) + (["[fxkey]"] if sfx else [])
+        if keys:
+            # the voices first as one stream: it's both heard and the key that ducks the music and the effects
+            filters.append(f"{voices}amix=inputs={n}:normalize=0:duration=longest,asplit={1 + len(keys)}[voice]"
+                           + "".join(keys))
             mixed, count = ["[voice]"], 1
         else:
             mixed, count = [f"[a{i}]" for i in range(n)], n
@@ -45,7 +47,8 @@ def narration_track(wavs: dict, timeline: dict, out: Path, ffmpeg: str | None = 
             path = Path(tmp) / "sfx.wav"
             path.write_bytes(sfx)
             inputs += ["-i", str(path)]
-            filters.append(f"[{k}:a]aresample=48000,volume={SFX_VOLUME},apad[fx]")
+            filters.append(f"[{k}:a]aresample=48000,volume={SFX_VOLUME},apad[fxr];"       # dips under every word
+                           f"[fxr][fxkey]sidechaincompress=threshold=0.03:ratio=3:attack=10:release=250[fx]")
             mixed.append("[fx]")
             count += 1
             k += 1

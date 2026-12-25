@@ -24,6 +24,7 @@ class Grammar(unittest.TestCase):
         self.assertEqual(motions.clean({"grow": "x", "by": 9}, "grow")["by"], 3)
         self.assertEqual(motions.clean({"emit": "x"}, "emit")["stuff"], "sparks")
         self.assertEqual(motions.clean({"bubble": "x", "text": "one two three four five six"}, "bubble")["text"], "one two three four")
+        self.assertEqual(motions.clean({"collide": "a", "with": "b", "color": "#00ffee"}, "collide")["with"], "b")
 
     def test_unset_verbs_play_one_after_another_inside_the_sentence(self):
         ms = motions.schedule([{"type": "hold", "id": "a"}, {"type": "pour", "id": "a"}, {"type": "spin", "id": "b"}])
@@ -108,7 +109,7 @@ class Story(unittest.TestCase):
                  {"say": "b", "do": [{"set": "w", "words": ["The", "cat", "sat", "on"]}]},
                  {"say": "c.", "do": [{"set": "w", "words": ["Exact", "Match"]},
                                      {"send": "x", "from": "a", "to": "b", "words": ["zip", "zap"]}]}]
-        found = [f for f in reel_writer._story_problems(beats) if "loop back" not in f]
+        found = [f for f in reel_writer._story_problems(beats) if "ASK THE VIEWER" not in f]
         self.assertEqual(len(found), 1)
         self.assertIn("Exact", found[0])
 
@@ -213,14 +214,40 @@ class NoPointlessSpins(unittest.TestCase):
         self.assertTrue(any("became a highlight" in n for n in notes))
 
 
-class LoopingShorts(unittest.TestCase):
+class Choreography(unittest.TestCase):
+    """The rebuild's verbs describe contact and reaction, not just object arrival."""
+
+    def test_timed_character_choreography_survives_compilation(self):
+        states, notes = run(
+            [{"add": "a", "kind": "character", "role": "robot"},
+             {"add": "b", "kind": "character", "role": "robot"},
+             {"add": "packet", "thing": "message packet"}],
+            [{"walk": "a", "to": "b", "at": 0.0, "dur": 0.35},
+             {"reach": "a", "to": "packet", "at": 0.25, "dur": 0.2},
+             {"throw": "packet", "by": "a", "to": "b", "stuff": "bits", "at": 0.45, "dur": 0.4}])
+        self.assertEqual(notes, [])
+        self.assertEqual([m["type"] for m in states[1]["motions"]], ["walk", "reach", "throw"])
+        self.assertEqual(states[1]["motions"][0]["at"], 0.0)
+        self.assertGreater(states[1]["motions"][2]["dur"], 0)
+
+    def test_merge_and_split_leave_visible_state_changes(self):
+        states, notes = run(
+            [{"add": "core", "thing": "core"}, {"add": "shell", "thing": "shell"}],
+            [{"merge": "core", "with": "shell", "into": "shared core"}],
+            [{"split": "core", "n": 4, "stuff": "bits"}])
+        self.assertEqual(notes, [])
+        self.assertTrue(states[1]["actors"]["core"]["icon"].startswith("obj:fused-core-and-shell"))
+        self.assertEqual(states[2]["actors"]["core"]["n"], 4)
+
+
+class ShortEndings(unittest.TestCase):
     def test_a_short_has_no_end_card_and_no_end_sting(self):
         from voice import sfx, timeline
         script = {"scenes": [{"id": "B1"}, {"id": "B2"}]}
         tl = timeline.build(script, {"B1": 2.0, "B2": 2.0}, lead_in=timeline.REEL_LEAD_IN, gap=timeline.REEL_GAP,
                             outro=timeline.SHORT_OUTRO, tail=timeline.SHORT_TAIL)
         self.assertEqual(tl["outro_frames"], 0)
-        self.assertLess(tl["seconds"], 0.3 + 2 + 0.18 + 2 + 1.0)        # a short hold on the last picture, no end card
+        self.assertLess(tl["seconds"], 0.3 + 2 + 0.18 + 2 + 1.5)        # a short hold on the last picture, no end card
         self.assertNotIn("ding", [k for _, k in sfx.cues([], 30, outro_at=None)])
 
 

@@ -14,6 +14,15 @@ Two ways to write it:
 
 Every sentence is spoken exactly as you wrote it. Sentences without "show:" (or rewritten into something else) are
 staged by the director, the same step the writer uses.
+
+3. A full 3D script that needs no Gemini for anything but the narrator's voice (owner, 2026-12-18): every detail
+   line (Title, Question, Hashtags, Music, Thumbnail, Series), a "film:" line under each numbered sentence (that
+   sentence's place, camera, positions and acting beats, as JSON) and, at the end, a line "Film:" followed by the
+   film's world as JSON (places, objects with their parts, cast, extras). The 3D film is then built from it
+   directly, the same plan format Gemini's director and modeller write. "Tell us in the comments, and subscribe for more!" is added after the
+   closing question, as in every Short. Since 2026-12-22 a sentence's film is usually a storyboard:
+   {"shots": [shot, shot, ...]}, each shot one step of the line with its own place, camera, positions, beats and
+   "len" (its share of the sentence); a single shot still works.
 """
 import difflib
 import json
@@ -23,11 +32,12 @@ MAX_BYTES = 100_000
 MAX_SENTENCES = 40
 DETAILS = ("title", "question", "hashtags", "music", "thumb")      # what you can set yourself
 NUMBERED = re.compile(r"^\s*(\d{1,2})[.)]\s+(.*)$")
-META = re.compile(r"^\s*(feel|show|picture)\s*:\s*(.*)$", re.I)
+META = re.compile(r"^\s*(feel|show|picture|film)\s*:\s*(.*)$", re.I)
+FILM_BLOCK = re.compile(r"^\s*film\s*:\s*$", re.I)                # the film's world (JSON) follows to the end
 LENGTH_LINE = re.compile(r"^\s*~?\d+\s*s,\s*\d+\s*words", re.I)
 ISSUES = re.compile(r"^\s*issues for review", re.I)
 HEADING = re.compile(r"^\s*#+\s+(.+?)\s*$")
-DETAIL = re.compile(r"^\s*(?:#+\s+)?(title|question|hashtags?|music|thumbnail)\s*:\s*(.*)$", re.I)
+DETAIL = re.compile(r"^\s*(?:#+\s+)?(title|question|hashtags?|music|thumbnail|series)\s*:\s*(.*)$", re.I)
 ONLY_TAGS = re.compile(r"^\s*(?:#[^\s#]+[\s,]*)+$")
 THUMB = re.compile(r"^(.*?)\s*(?:\(icon\s+([\w-]+),\s*robot\s+([\w-]+)\))?\s*$")
 BULLET = re.compile(r"^\s*(?:[-*•]|\d{1,2}[.)])\s+")
@@ -67,6 +77,17 @@ def parse(text: str) -> dict:
     """{"title", "details": {name: raw text}, "bots_file", "beats": [{"say", "note", "do", "joke"}]} from the file's
     text. Raises ValueError (worded for the owner) when there's nothing usable."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n").lstrip("﻿").split("\n")
+    world = None
+    cut = next((i for i, l in enumerate(lines) if FILM_BLOCK.match(l)), None)
+    if cut is not None:                                # "Film:" then the film's world as JSON
+        end = next((i for i in range(cut + 1, len(lines)) if ISSUES.match(lines[i])), len(lines))
+        try:
+            world = json.loads("\n".join(lines[cut + 1:end]))
+        except ValueError as exc:
+            raise ValueError(f"The JSON after \"Film:\" doesn't read ({exc}). Check its brackets and commas.") from None
+        if not isinstance(world, dict) or not world.get("objects"):
+            raise ValueError("The \"Film:\" block needs a JSON object with at least \"places\" and \"objects\".")
+        lines = lines[:cut] + lines[end:]
     details: dict = {}
     beats: list[dict] = []
     bots_file = any(NUMBERED.match(l) for l in lines) and any(META.match(l) for l in lines)
@@ -97,6 +118,13 @@ def parse(text: str) -> dict:
                             beats[-1]["do"] = [a for a in do if isinstance(a, dict)]
                     except ValueError:
                         pass                           # broken staging: the director stages it again
+                elif key == "film":
+                    try:
+                        shot = json.loads(value)
+                    except ValueError as exc:
+                        raise ValueError(f"Sentence {len(beats)}'s film line doesn't read ({exc}).") from None
+                    if isinstance(shot, dict):
+                        beats[-1]["film"] = shot
     else:
         lines = [l for l in lines if l.strip()]
         if lines and not _detail(lines[0], {}) and HEADING.match(lines[0]):
@@ -118,7 +146,10 @@ def parse(text: str) -> dict:
     if len(beats) > MAX_SENTENCES:
         raise ValueError(f"That's {len(beats)} sentences; a Short can have at most {MAX_SENTENCES} "
                          "(10-16 is about right). Shorten it and send it again.")
-    return {"title": details.get("title", ""), "details": details, "bots_file": bots_file, "beats": beats}
+    if world is not None and not any(b.get("film") for b in beats):
+        raise ValueError("There's a \"Film:\" block but no sentence has a \"film:\" line (its place, camera and beats).")
+    return {"title": details.get("title", ""), "details": details, "bots_file": bots_file, "beats": beats,
+            "film": world}
 
 
 def words(beats: list[dict]) -> int:
@@ -148,6 +179,12 @@ def tidy(name: str, value: str, title: str = ""):
         if value.lower() not in MOODS:
             raise ValueError(f"the music can be {', '.join(MOODS)}")
         return value.lower()
+    if name == "series":
+        from script import series
+        key = value.lower().strip().replace(" ", "-")
+        if key not in series.SERIES:
+            raise ValueError(f"the series can be {', '.join(series.SERIES)}")
+        return key
     if name == "thumb":
         text, icon, mood = THUMB.match(value).groups()
         made = thumbs.clean({"text": text, "icon": icon, "mood": mood}, title or text)
@@ -168,7 +205,7 @@ _SCHEMA = {"type": "OBJECT", "properties": {
 
 def make_details(beats: list[dict], title: str, recent_series: list[str], chat_json) -> dict:
     """Everything around the narration, made from it in one Gemini call. {} when Gemini can't answer."""
-    from script import series, thumbs
+    from script import reel_writer, series, thumbs
     from script.scenes import ICONS
     from voice.music import MOODS
     listing = "\n".join(f"{i}. {b['say']}" for i, b in enumerate(beats, 1))
@@ -176,10 +213,8 @@ def make_details(beats: list[dict], title: str, recent_series: list[str], chat_j
         reply = chat_json(f"""A tech-explainer YouTube Short's narration is finished and stays exactly as it is. Write what goes around it,
 true to the lines: no facts or promises they don't contain.
 
-- "title": {f'already decided: "{title}"; return it unchanged.' if title else '''under 60 characters, built on impact or tension (why it matters to the viewer), with the words people would
-  search for, e.g. "Why Big Tech Just Replaced Your Encryption". Never "What Is X" or "X Explained", no clickbait.'''}
-- "question": one question for the comments, answerable in a word or two (a guess, a choice or an opinion about THIS
-  topic), under 80 characters, ending in "?".
+- "title": {f'already decided: "{title}"; return it unchanged.' if title else reel_writer.TITLE_RULE}
+- "question": one question for the comments about THIS topic, ending in "?". {reel_writer.QUESTION_RULE}
 - "hashtags": 3-5 specific to this topic, one word each, like "#Satellites"; never generic (#tech, #viral, #fyp).
 - "music": the background mood, one of: {", ".join(MOODS)}.
 - "thumb": "text" 2-{thumbs.MAX_WORDS} words, at most {thumbs.MAX_CHARS} characters, naming the subject; "highlight" the one word of it naming
@@ -236,7 +271,7 @@ def build(text: str, fallback_title: str, old: dict | None = None, recent_series
 
     # 2. the rest, from the narration
     made = {}
-    keep_series = old.get("series") if parsed["bots_file"] else ""
+    keep_series = values.pop("series", "") or (old.get("series") if parsed["bots_file"] else "")
     if any(not values.get(n) for n in DETAILS) or not keep_series:
         made = make_details(beats, values.get("title", ""), recent_series, chat_json or llm.tiered("light"))
         for name in DETAILS:
@@ -258,9 +293,12 @@ def build(text: str, fallback_title: str, old: dict | None = None, recent_series
     values.setdefault("thumb", thumbs.fallback(title))
 
     # 3. staging: only the sentences without any
+    if len(beats) > 1 and reel_writer._is_cta(beats[-1]):   # the bot's file sent back: re-added below, unstaged
+        beats.pop()
     _restage_changed(beats, old)
     note = ""
-    if any(not b["do"] for b in beats):
+    world = parsed.get("film")                         # a 3D script carries its own film: no 2D staging is made
+    if any(not b["do"] for b in beats) and not world:
         staged, note = (direct or director.direct)(beats, title, chat_json or llm.tiered("write"))
         for b, s in zip(beats, staged):
             if not b["do"]:
@@ -268,11 +306,19 @@ def build(text: str, fallback_title: str, old: dict | None = None, recent_series
                 if s.get("picture"):
                     b["picture"] = s["picture"]
     filled = reel_writer._fill_empty(beats)
-    if filled:
+    if filled and not world:                           # a 3D script's film is its staging: nothing was missing
         issues.append(f"{filled} sentence(s) had no staging (Gemini busy?), a simple action was added")
+    # a Short that ends on its question gets the closing "Tell us in the comments, and subscribe for more!" as its own line after it (owner, 2026-12-17/18);
+    # your words are never added to: a script that ends otherwise is spoken exactly as written
+    if reel_writer.ending_question(beats[-1]["say"]):
+        issues += reel_writer.close_with_question(beats)
+    if world:
+        missing = [i + 1 for i, b in enumerate(beats) if not b.get("film") and not b.get("cta")]
+        if missing:
+            issues.append(f"sentence(s) {', '.join(map(str, missing))} have no film line: they hold the previous shot")
     issues += reel_writer.hook_problems(beats) + reel_writer.tight_problems(beats) + reel_writer.reading_problems(beats, title)
     count = words(beats)
-    seconds = round(count / reel_writer.WORDS_PER_SECOND)
+    seconds = round(count / reel_writer._pace(bool(world)))      # a 3D script is spoken by Gemini's slower narrator
     if not reel_writer.SHORT_MIN_SECONDS <= seconds <= reel_writer.SHORT_MAX_SECONDS:
         issues.append(f"About {seconds} s spoken; {reel_writer.SHORT_MIN_SECONDS}-{reel_writer.SHORT_MAX_SECONDS} s works best")
     return {
@@ -280,5 +326,6 @@ def build(text: str, fallback_title: str, old: dict | None = None, recent_series
         "question": values.get("question", ""), "hashtags": values.get("hashtags", []), "music": values.get("music", ""),
         "thumb": values["thumb"], "series": keep_series or series.pick(str(made.get("series") or "").strip().lower(), recent_series),
         "yours": yours, "custom": True, "comedy": [], "directed": note, "description": "",
+        **({"film_world": world} if world else {}),
         "sources": old.get("sources", []) if parsed["bots_file"] else [],
     }

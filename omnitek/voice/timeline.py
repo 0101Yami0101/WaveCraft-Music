@@ -14,10 +14,9 @@ TAIL = 1.5                  # after the last word, for the ending to land
 REEL_LEAD_IN = 0.3          # a reel opens straight on the hook (no logo first)
 REEL_TAIL = 0.6             # a reel goes almost straight from the last word to the logo card...
 OUTRO = 2.5                 # ...which closes the video: the very last frame is the logo
-SHORT_OUTRO = 0.0           # no end card on a Short: its last line loops straight back into its first (owner,
-                            # 2026-12-09: "we don't need the logo at the end, it makes it not loop"); the corner mark stays
-SHORT_TAIL = 0.8            # ...and a short hold on the final picture so the ending lands before the replay
-                            # (owner, 2026-12-09: 0.35 s felt like the video was chopped off)
+SHORT_OUTRO = 0.0           # no end card on a Short (owner, 2026-12-09); the corner mark stays
+SHORT_TAIL = 1.2            # ...and a hold on the final picture after "Subscribe for more!" so the ending lands
+                            # (owner, 2026-12-09: 0.35 s felt chopped off; 2026-12-17: Shorts end on a question)
 OLD_SHORT_OUTRO = 1.0       # what Shorts had before 2026-12-09 (the fix tool rebuilds their timing with it)
 
 

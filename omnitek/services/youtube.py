@@ -86,6 +86,10 @@ def short_metadata(script: dict, music: dict | None = None) -> dict:
     lines += [hook]
     if music and music.get("credit"):
         lines += ["", "Music:", music["credit"]]
+    if script.get("credits"):                         # downloaded 3D models: CC-BY needs the author named
+        lines += ["", "3D models:", *[str(c) for c in script["credits"]]]
+        if any("CC-BY" in str(c) for c in script["credits"]):
+            lines.append("Licence: https://creativecommons.org/licenses/by/4.0/")
     lines += ["", " ".join(hashtags(script))]
     description = "\n".join(lines)
     description = re.sub(r"[<>]", "", description)[:DESCRIPTION_MAX]

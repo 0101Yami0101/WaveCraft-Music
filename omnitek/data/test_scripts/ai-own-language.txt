@@ -1,0 +1,54 @@
+Title: Two AI Systems Invented Their Own Language
+Question: What happens when machines talk in code nobody can read?
+Hashtags: #AI #Tech #Mystery #Science
+Music: eerie
+Thumbnail: AI'S SECRET LANGUAGE
+~55 s, ~135 words, 12 beats
+
+ 1. Two AI systems start speaking... nobody understands them.
+    feel: eerie, grabby
+    show: [{"backdrop": "dark server room"}, {"add": "bot_a", "kind": "character", "role": "robot", "label": "AI One", "mood": "calm", "pose": "talk", "at": "left"}, {"add": "bot_b", "kind": "character", "role": "robot", "label": "AI Two", "mood": "calm", "pose": "talk", "at": "right"}, {"link": "bot_a", "to": "bot_b", "flow": "waves", "speed": "fast"}, {"emit": "bot_a", "to": "bot_b", "stuff": "waves", "color": "#00f0ff"}, {"bigtext": "NOBODY UNDERSTANDS THEM"}]
+
+ 2. Wait. Were they built to talk like this? Not a chance.
+    feel: suspicious
+    show: [{"mood": "danger"}, {"stamp": "bot_a", "mark": "no", "at": 0.6}]
+
+ 3. In 2017, Facebook's chatbots started drifting away from English.
+    feel: intrigued
+    show: [{"remove": "bot_b"}, {"emit": "bot_a", "stuff": "sparks", "color": "#ffaa00"}, {"bigtext": "2017: FACEBOOK BOTS"}]
+
+ 4. Their sentences got broken, repeated, and strange.
+    feel: unsettling
+    show: [{"glow": "bot_a", "color": "#ff3333"}, {"bubble": "bot_a", "text": "...?", "at": 0.4}]
+
+ 5. Was it a secret code? Or just a glitch? Nobody could say.
+    feel: mysterious, building suspense
+    show: [{"add": "code", "kind": "icon", "thing": "unreadable secret code", "icon": "code", "at": "left"}, {"add": "glitch", "kind": "icon", "thing": "crackling translation glitch", "icon": "bug", "at": "right"}, {"ripple": "glitch", "color": "#ff335f"}, {"bigtext": "CODE OR GLITCH?"}]
+
+ 6. The team changed the rules to keep them on plain English.
+    feel: matter-of-fact
+    show: [{"remove": "eye"}, {"stamp": "bot_a", "mark": "yes"}, {"bigtext": "RULES CHANGED"}]
+
+ 7. But Google's translation AI did something even stranger.
+    feel: dramatic, deadpan
+    show: [{"backdrop": "dark quantum lab"}, {"add": "globe", "kind": "icon", "thing": "spinning globe", "icon": "activity", "at": "left"}, {"bigtext": "STRANGER STILL"}]
+
+ 8. It built its own shared language, one nobody taught it.
+    feel: shocked
+    show: [{"add": "translator", "kind": "character", "role": "creature", "thing": "translation AI with a living neural core", "icon": "brain", "label": "Translation AI", "mood": "excited", "pose": "talk", "at": "right"}, {"glow": "translator", "color": "#00ffcc"}, {"emit": "translator", "stuff": "light", "color": "#00ffcc"}, {"ripple": "translator", "color": "#00ffcc"}, {"bigtext": "NOBODY TAUGHT IT"}]
+
+ 9. Then it translated between language pairs it was never trained on.
+    feel: amazed
+    show: [{"remove": "globe"}, {"add": "signal", "kind": "icon", "thing": "pulsing signal", "icon": "zap", "at": "left"}, {"emit": "signal", "stuff": "light", "to": "atom", "color": "#00ffff"}, {"bigtext": "NEVER TRAINED FOR THIS"}]
+
+10. So what is it thinking in there? We can see the numbers. Not the meaning.
+    feel: ominous, sudden tension
+    show: [{"remove": "signal"}, {"mood": "danger"}, {"scan": "atom", "color": "#ff3333"}, {"bigtext": "WHAT IS IT THINKING?"}]
+
+11. Is it a language, a shortcut, or a mistake? We're still guessing.
+    feel: mock-serious, uncertain
+    show: [{"mood": "calm"}, {"glow": "atom", "color": "#ffaa00"}, {"bigtext": "LANGUAGE? SHORTCUT? MISTAKE?"}]
+
+12. And that leaves us with one disturbing question: what happens when...
+    feel: chilling, open-ended
+    show: [{"remove": "atom"}, {"backdrop": "dark server room"}, {"glow": "bot_a", "color": "#ffffff"}, {"bigtext": "WHAT HAPPENS WHEN...?"}]

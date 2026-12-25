@@ -11,7 +11,7 @@ SERIES = {
         "name": "How It Actually Works", "tag": "#HowItActuallyWorks",
         "fits": "a technology people use every day without knowing what happens inside",
         "hook": "open on the everyday thing and the one part of it nobody understands",
-        "ending": "the 'aha': the inside, said in one plain line that loops back to the opening",
+        "ending": "the 'aha': the inside, said in one plain line",
         "title": "How <the thing> Actually Works"},
     "myth-or-fact": {
         "name": "Myth or Fact", "tag": "#MythOrFact",

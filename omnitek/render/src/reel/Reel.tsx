@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Audio, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, OffthreadVideo} from 'remotion';
 import {resolveTheme, Theme} from '../theme';
 import {Icon} from '../motion/icons';
 import {Character} from '../motion/Character';
@@ -29,7 +29,10 @@ type Link = {from: string; to: string; label: string; flow: string | null; speed
 type Cam = {x: number; y: number; zoom: number};
 type Fx = {type: string; id: string; mark?: string};
 type State = {motions?: Motion[]; touched?: string[]; actors: Record<string, Actor>; links: Link[]; camera: Cam; host: string | null; caption: string | null;
-              bigtext?: string | null; fx?: Fx[]; mood?: string; set?: string; area?: number; acts?: any[]};
+              bigtext?: string | null; fx?: Fx[]; mood?: string; set?: string; area?: number; acts?: any[];
+              shot?: 'wide'|'two-shot'|'close'|'insert'; on?: string|string[]; split?: string[];
+              transition?: 'hard'|'whip-pan'|'smash-zoom'|'glitch-cut'; cut?: 'hard'|'whip-pan'|'smash-zoom'|'glitch-cut';
+              scene?: string; scene_change?: boolean};
 type Beat = {id: string; say: string; start_frame: number; frames: number; state: State};
 
 const EMPTY: State = {actors: {}, links: [], camera: {x: 960, y: 540, zoom: 1}, host: null, caption: null, fx: [], mood: 'calm'};
@@ -50,8 +53,10 @@ const beatAt = (beats: Beat[], f: number) => {
 // ---------------------------------------------------------------- camera
 const camMove = (fps: number, t: number, from: Cam, to: Cam) => {
   const dist = Math.hypot(to.x - from.x, to.y - from.y);
-  const frames = Math.round(Math.max(24, Math.min(46, 24 + dist / 110)));
-  const p = spring({frame: t, fps, config: {damping: 200}, durationInFrames: frames});
+  const frames = Math.round(Math.max(12, Math.min(24, 12 + dist / 180)));
+  const q = Math.max(0, Math.min(1, t / Math.max(1, frames)));
+  // Keep this critically-damped curve in sync with tools/camera_contract.py.
+  const p = 1 - Math.exp(-8 * q) * (1 + 8 * q);
   return {x: lerp(from.x, to.x, p), y: lerp(from.y, to.y, p), zoom: Math.exp(lerp(Math.log(from.zoom), Math.log(to.zoom), p))};
 };
 
@@ -553,7 +558,7 @@ const SeriesTag: React.FC<{name: string; frame: number; t: Theme}> = ({name, fra
 };
 
 // The comment question (YouTube's analysis, owner 2026-12-09: 0 comments because nothing invites one), on screen
-// over the last sentence only, so the spoken loop back into the hook is untouched.
+// over the last sentence, which asks it out loud (owner, 2026-12-17: Shorts end on a question, then subscribe).
 const QuestionTag: React.FC<{text: string; frame: number; from: number; to: number; t: Theme}> = ({text, frame, from, to, t}) => {
   const o = interpolate(frame, [from, from + 10, to - 8, to], [0, 1, 1, 0], clamp);
   if (o <= 0) return null;
@@ -564,6 +569,122 @@ const QuestionTag: React.FC<{text: string; frame: number; from: number; to: numb
                    padding: '14px 26px', borderRadius: 26, background: 'rgba(6,10,18,0.72)', border: `3px solid ${t.accent}`,
                    boxShadow: '0 8px 24px rgba(0,0,0,0.45)'}}>
         <span style={{color: t.accent}}>{'\u{1F4AC} '}</span>{text}
+      </div>
+    </div>
+  );
+};
+
+const SplitScreen: React.FC<{ids: string[]; live: Record<string, Live>; t: Theme; frame: number; fps: number; seed: string;
+                             motions: Motion[]; local: number; frames: number}> =
+  ({ids, live, t, frame, fps, seed, motions, local, frames}) => {
+  const shown = ids.filter((id) => live[id]);
+  if (shown.length < 2) return null;
+  const {width, height} = useVideoConfig();
+  return <AbsoluteFill style={{pointerEvents: 'none'}}>
+    <div style={{position: 'absolute', inset: 0, display: 'flex', background: t.bg}}>
+      {shown.map((id, i) => {
+        const paneW = width / shown.length;
+        // A split is a set of portrait close-ups, not three miniature wide
+        // shots.  The old pane-width cap made a 460px icon only ~16% of a
+        // 1920px pane.  Give the subject the height contract first; the pane
+        // itself clips only the deliberately oversized background dressing.
+        const scale = Math.max(1.48, Math.min(1.6, height / (live[id].h + 180)));
+        const bounds = {x: live[id].x - paneW / (2 * scale), y: live[id].y - height / (2 * scale),
+                        w: paneW / scale, h: height / scale};
+        return <div key={id} style={{position: 'relative', flex: 1, overflow: 'hidden',
+                                               background: i % 2 ? `${t.accent2}18` : `${t.accent}18`}}>
+        {/* Each pane gets a camera centred on its own subject.  Do not reuse
+            the main world transform: that was the old divider-only split. */}
+        <div style={{position: 'absolute', left: 0, top: 0, width: 1920, height: 1080,
+                     transform: `translate(${paneW / 2 - live[id].x * scale}px, ${height / 2 - live[id].y * scale}px) scale(${scale})`, transformOrigin: '0 0'}}>
+          <ActorView a={live[id]} t={t} fps={fps} frame={frame} seed={seed} />
+          <MotionLayer motions={motions.filter((m) => m.id === id)} live={{[id]: live[id]} as any} local={local} frames={frames}
+                       t={t} seed={`${seed}|split|${id}`} frameBounds={bounds} />
+        </div>
+      </div>;
+      })}
+    </div>
+    {shown.slice(0, -1).map((id, i) => <div key={`line-${id}`} style={{position: 'absolute', left: `${((i + 1) / shown.length) * 100}%`, top: 0, bottom: 0,
+      width: 8, background: t.text, boxShadow: `0 0 24px ${t.accent}`, transform: shown.length === 2 ? 'skewX(-7deg)' : undefined}} />)}
+    {shown.map((id, i) => <div key={`tag-${id}`} style={{position: 'absolute', top: '13%', left: `${(i + 0.5) * 100 / shown.length}%`, transform: 'translateX(-50%)',
+      padding: '12px 24px', borderRadius: 999, background: 'rgba(6,10,18,0.76)', border: `2px solid ${t.text}99`, color: t.text,
+      fontFamily: t.font, fontSize: 34, fontWeight: 900}}>{live[id].label}</div>)}
+  </AbsoluteFill>;
+};
+
+const ShotTransition: React.FC<{kind?: string; local: number; t: Theme; scene?: boolean}> = ({kind, local, t, scene}) => {
+  if ((!kind && !scene) || (kind === 'hard' && !scene) || local > 34) return null;
+  // Boundary effects must clear before the 25% audit checkpoint (~0.3 s).
+  const p = interpolate(local, [0, 8], [1, 0], clamp);
+  if (scene) return <AbsoluteFill style={{background: `radial-gradient(circle, ${t.accent}55, ${t.bg} 72%)`,
+    opacity: p, mixBlendMode: 'screen', pointerEvents: 'none'}} />;
+  if (kind === 'whip-pan') return <AbsoluteFill style={{background: `linear-gradient(90deg, transparent, ${t.accent}55, transparent)`, opacity: p,
+    transform: `translateX(${(1 - p) * 1800}px)`, filter: 'blur(18px)', pointerEvents: 'none'}} />;
+  if (kind === 'glitch-cut') return <AbsoluteFill style={{background: `repeating-linear-gradient(0deg, ${t.accent}66 0 5px, transparent 5px 13px)`, opacity: p * 0.8,
+    mixBlendMode: 'screen', pointerEvents: 'none'}} />;
+  return <AbsoluteFill style={{background: `radial-gradient(circle at 50% 50%, transparent 0 18%, ${t.bg} 48%)`, opacity: p,
+    transform: kind === 'smash-zoom' ? `scale(${1 + (1 - p) * 0.12})` : undefined, pointerEvents: 'none'}} />;
+};
+
+// A film's labels ("20 W", "CAT 98%"): flat tags drawn over the 3D video where their object is on screen (Blender
+// works out the positions), always crisp, the same size, kept inside the safe area above the captions.
+const FilmLabels: React.FC<{labels: any[]; frame: number; fps: number; w: number; h: number; t: Theme; portrait?: boolean}> =
+  ({labels, frame, fps, w, h, t, portrait}) => {
+  const now = frame / fps;
+  const size = portrait ? 44 : 34;
+  return <>{(labels || []).map((l, i) => {
+    const pts: number[][] = l.pts || [];
+    if (!pts.length || now < pts[0][0] || now > pts[pts.length - 1][0]) return null;
+    let k = 0;
+    while (k + 1 < pts.length && pts[k + 1][0] <= now) k++;
+    const a = pts[k], b = pts[Math.min(k + 1, pts.length - 1)];
+    const u = b[0] > a[0] ? (now - a[0]) / (b[0] - a[0]) : 0;
+    const x = Math.min(0.86, Math.max(0.14, a[1] + (b[1] - a[1]) * u)) * w;
+    const y = Math.min(0.66, Math.max(0.16, a[2] + (b[2] - a[2]) * u)) * h;
+    const o = Math.min(interpolate(now - pts[0][0], [0, 0.25], [0, 1], clamp),
+                       interpolate(pts[pts.length - 1][0] - now, [0, 0.25], [0, 1], clamp));
+    return <div key={`fl-${i}`} style={{position: 'absolute', left: x, top: y, transform: `translate(-50%, -100%) scale(${0.85 + 0.15 * o})`,
+      opacity: o, padding: `${size * 0.2}px ${size * 0.5}px`, borderRadius: 999, background: 'rgba(6,10,18,0.78)',
+      border: `3px solid ${t.accent}`, color: '#fff', fontFamily: t.font, fontWeight: 800, fontSize: size, whiteSpace: 'nowrap',
+      boxShadow: '0 6px 18px rgba(0,0,0,0.45)', pointerEvents: 'none'}}>{String(l.text)}</div>;
+  })}</>;
+};
+
+// "Subscribe for more": once, a little before the middle, at the start of a line, in the top band (empty in the
+// films; the subject is framed in the middle and the captions sit lower), small and quick, never over the action.
+export const subscribeAt = (starts: number[], total: number, fps: number, outro: number) => {
+  const end = total - outro - fps * 4;
+  const s = starts.find((f) => f >= total * 0.4 && f <= end);
+  return s !== undefined ? s + Math.round(fps * 0.4) : Math.round(total * 0.45);
+};
+const SubscribePop: React.FC<{frame: number; at: number; fps: number; t: Theme; portrait?: boolean; hide?: boolean}> =
+  ({frame, at, fps, t, portrait, hide}) => {
+  const o = frame - at;
+  const len = Math.round(fps * 3);
+  if (o < 0 || o > len) return null;
+  const inn = spring({frame: o, fps, config: {damping: 12, stiffness: 140}});
+  const out = interpolate(o, [len - 8, len], [1, 0], clamp);
+  const vis = Math.min(inn, out) * (hide ? 0 : 1);
+  const press = o > fps * 0.9 && o < fps * 1.2 ? 0.9 : 1;               // the button gets "pressed"
+  const done = o >= fps * 1.2;
+  const ring = done ? Math.sin((o - fps * 1.2) * 1.1) * 18 * interpolate(o - fps * 1.2, [0, fps], [1, 0], clamp) : 0;
+  const size = portrait ? 46 : 34;
+  return (
+    <div style={{position: 'absolute', top: portrait ? 150 : 40, left: 0, right: portrait ? 0 : 60, display: 'flex',
+                 justifyContent: portrait ? 'center' : 'flex-end', pointerEvents: 'none', opacity: vis,
+                 transform: `translateY(${(1 - inn) * -60}px)`}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: size * 0.4, padding: `${size * 0.22}px ${size * 0.3}px`,
+                   borderRadius: 999, background: 'rgba(6,10,18,0.72)', boxShadow: '0 6px 24px rgba(0,0,0,0.45)',
+                   fontFamily: t.font, fontSize: size * 0.62, color: '#fff', fontWeight: 800}}>
+        <div style={{padding: `${size * 0.18}px ${size * 0.5}px`, borderRadius: 999, transform: `scale(${press})`,
+                     background: done ? '#3f3f46' : '#ff0033', color: '#fff', letterSpacing: 0.5}}>
+          {done ? 'SUBSCRIBED' : 'SUBSCRIBE'}
+        </div>
+        <svg width={size * 0.8} height={size * 0.8} viewBox="0 0 24 24" style={{transform: `rotate(${ring}deg)`}}>
+          <path d="M12 2a1.5 1.5 0 0 0-1.5 1.5v.6A6 6 0 0 0 6 10v4.5L4 17v1h16v-1l-2-2.5V10a6 6 0 0 0-4.5-5.9v-.6A1.5 1.5 0 0 0 12 2zm-2 17a2 2 0 0 0 4 0z"
+                fill="#facc15" />
+        </svg>
+        <span style={{paddingRight: size * 0.3, opacity: 0.92}}>for more</span>
       </div>
     </div>
   );
@@ -643,6 +764,7 @@ export const Reel: React.FC<any> = (props) => {
   const prev2 = b > 1 ? beats[b - 2].state : EMPTY;
   const live = liveActors(prev, cur, local, fps, t, prev2, beats[b].frames, b === 0);
   const byId = Object.fromEntries(live.map((a) => [a.id, a]));
+  const splitActive = (cur.split || []).filter((id) => byId[id]).length >= 2;
   const boxes = live.filter((a) => a.kind === 'box').sort((p, q) => p.z - q.z);
   const things = live.filter((a) => a.kind !== 'box').sort((p, q) => (p.z - q.z) || (p.held_by ? 1 : 0) - (q.held_by ? 1 : 0));
   const toScreen = (a: Live) => ({x: view.cx + (a.x - drift.x) * drift.zoom + shake.x, y: view.cy + (a.y - drift.y) * drift.zoom + shake.y,
@@ -652,7 +774,11 @@ export const Reel: React.FC<any> = (props) => {
   return (
     <ObjectsContext.Provider value={props.objects || {}}>
     <ScenesContext.Provider value={props.scenes || {}}>
-    <AbsoluteFill style={{fontFamily: t.font, fontWeight: 800, color: t.text, overflow: 'hidden'}}>
+    <AbsoluteFill data-shot={cur.shot || 'wide'} data-shot-on={Array.isArray(cur.on) ? cur.on.join(',') : (cur.on || '')}
+      data-scene={cur.scene || cur.set || ''}
+      style={{fontFamily: t.font, fontWeight: 800, color: t.text, overflow: 'hidden'}}>
+      {props.film ? <OffthreadVideo src={staticFile(props.film)} muted
+        style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', objectFit: 'cover'}} /> : <>
       {portrait ? (
         // the widescreen backdrop, scaled to cover the tall frame (it's blurred scenery, so the crop is fine)
         <div style={{position: 'absolute', left: (W - 1920 * (H / 1080)) / 2, top: 0, width: 1920, height: 1080,
@@ -663,11 +789,15 @@ export const Reel: React.FC<any> = (props) => {
       <div style={{position: 'absolute', left: 0, top: 0, width: 1, height: 1, transformOrigin: '0 0',
                    transform: `translate(${view.cx - drift.x * drift.zoom + shake.x}px, ${view.cy - drift.y * drift.zoom + shake.y}px) scale(${drift.zoom})`}}>
         <ZoomContext.Provider value={drift.zoom}>
-        {boxes.map((a) => <ActorView key={a.id} a={a} t={t} fps={fps} frame={frame} seed={seed} />)}
-        <Links prev={prev} cur={cur} live={byId} t={t} local={local} frame={frame} />
-        {things.map((a) => <ActorView key={a.id} a={a} t={t} fps={fps} frame={frame} seed={seed} />)}
-        <Sends state={cur} live={byId} local={local} frames={beats[b].frames} t={t} seed={`${seed}|${b}`} />
-        <MotionLayer motions={cur.motions || []} live={byId as any} local={local} frames={beats[b].frames} t={t} seed={`${seed}|${b}`} />
+        {!splitActive ? <>
+          {boxes.map((a) => <ActorView key={a.id} a={a} t={t} fps={fps} frame={frame} seed={seed} />)}
+          <Links prev={prev} cur={cur} live={byId} t={t} local={local} frame={frame} />
+          {things.map((a) => <ActorView key={a.id} a={a} t={t} fps={fps} frame={frame} seed={seed} />)}
+          <Sends state={cur} live={byId} local={local} frames={beats[b].frames} t={t} seed={`${seed}|${b}`} />
+          <MotionLayer motions={cur.motions || []} live={byId as any} local={local} frames={beats[b].frames} t={t} seed={`${seed}|${b}`}
+                       frameBounds={{x: drift.x - view.w / (2 * drift.zoom), y: drift.y - view.h / (2 * drift.zoom),
+                                     w: view.w / drift.zoom, h: view.h / drift.zoom}} />
+        </> : null}
         {(cur.fx || []).filter((f) => f.type === 'burst' && byId[f.id]).map((f) => (
           <Burst key={`b-${f.id}`} x={byId[f.id].x} y={byId[f.id].y} local={local} colors={[t.gold, t.good, t.accent, t.accent2, '#ffffff']} />
         ))}
@@ -677,16 +807,28 @@ export const Reel: React.FC<any> = (props) => {
         </ZoomContext.Provider>
       </div>
       <ForegroundBokeh cam={drift} frame={frame} t={t} />
+      {splitActive ? <SplitScreen ids={cur.split || []} live={byId} t={t} frame={frame} fps={fps} seed={seed}
+                                  motions={cur.motions || []} local={local} frames={beats[b].frames} /> : null}
       {spot ? <Spotlight {...toScreen(byId[spot.id])} local={local} /> : null}
       {spotPrev ? <Spotlight {...toScreen(byId[spotPrev.id])} local={local} out /> : null}
       <MoodLight from={prev.mood || 'calm'} to={cur.mood || 'calm'} local={local} frame={frame} t={t} />
       <SpeedLines speed={camSpeed} dirX={cam.x - before.x} frame={frame} />
+      {/* state.camera is the rendered result of shot/on; cut and scene are the
+          boundary effects, while splitActive renders independent pane cameras. */}
+      <ShotTransition kind={cur.cut || cur.transition} local={local} t={t} scene={cur.scene_change} />
       <Host prev={prev} cur={cur} local={local} fps={fps} t={t} seed={seed} />
       {cur.bigtext ? <BigText text={cur.bigtext} local={local} frames={beats[b].frames} t={t}
                               top={portrait ? 230 : 120} size={portrait ? 108 : 140} /> : null}
       <Caption prev={prev} cur={cur} local={local} fps={fps} t={t} portrait={portrait} />
+      </>}
       <WordCaptions words={props.captions || []} frame={frame} fps={fps} t={t} top={view.cy + view.h / 2 + 50} size={portrait ? 84 : 60} />
       <Grade frame={frame} />
+      {props.film ? <FilmLabels labels={props.film_labels || []} frame={frame} fps={fps} w={W} h={H} t={t} portrait={portrait} /> : null}
+      {/* the hook card: big words on screen from the very first frame for ~1.7 s (owner, 2026-12-22) */}
+      {props.film && props.hook_text && frame < 52 ? <BigText text={String(props.hook_text)} local={frame + 6} frames={52} t={t}
+                                                               top={portrait ? 230 : 120} size={portrait ? 104 : 140} /> : null}
+      <SubscribePop frame={frame} fps={fps} t={t} portrait={portrait} hide={!props.film && !!cur.bigtext}
+                    at={subscribeAt(beats.map((x) => x.start_frame), durationInFrames, fps, Number(props.timeline?.outro_frames) || 0)} />
       <Chrome t={t} chapters={props.chapters} frame={frame} fps={fps} total={durationInFrames}
               outro={Number(props.timeline?.outro_frames) || 0} portrait={portrait} w={W} h={H} />
       {portrait && props.series ? <SeriesTag name={String(props.series)} frame={frame} t={t} /> : null}

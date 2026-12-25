@@ -1,0 +1,5431 @@
+Title: AI's Real Bottleneck Isn't Chips
+Question: Would you live next to a nuclear-powered AI data center?
+Hashtags: #AI #DataCenters #Energy #NuclearPower
+Music: tense
+Thumbnail: AI NEEDS POWER
+Series: behind-the-headline
+
+ 1. AI's biggest problem isn't chips, it's electricity.
+    feel: punchy, confident
+    film: {"shots": [{"place": "data_hall", "idea": "Close on the AI chips: the rack's GPUs blaze as electricity streams in from the wall panel.", "camera": {"shot": "close", "on": ["ai_rack"], "angle": "low", "move": "push_in", "side": "front"}, "beats": [{"at": 0.0, "id": "ai_rack", "do": "glow", "power": 2.0}, {"at": 0.05, "id": "wall_panel", "do": "stream", "to": "ai_rack", "count": 10, "color": "#facc15", "dur": 1.0, "kind": "electricity"}]}, {"place": "data_hall", "idea": "The real problem: the wall panel sparks, its electricity cut, and the rack's light dies.", "camera": {"shot": "medium", "on": ["wall_panel", "ai_rack"], "angle": "eye", "move": "static", "side": "left"}, "beats": [{"at": 0.0, "id": "wall_panel", "do": "sparks"}, {"at": 0.2, "id": "ai_rack", "do": "dim"}, {"at": 0.35, "id": "wall_panel", "do": "smoke", "label": "NO POWER"}], "len": 1.3}]}
+ 2. Every chatbot answer heats a server somewhere.
+    feel: explaining, light
+    film: {"shots": [{"place": "chat_office", "idea": "In an office, a woman uses her laptop to ask a chatbot; the answer lights her screen.", "camera": {"shot": "medium", "on": ["user", "chat_screen"], "angle": "eye", "move": "push_in", "side": "right"}, "beats": [{"at": 0.0, "who": "user", "do": "use", "to": "chat_screen"}, {"at": 0.5, "id": "chat_screen", "do": "flash"}], "positions": {"user": [-0.5, 0.6]}}, {"place": "data_hall", "idea": "Somewhere far away, the answer's packets stream from the internet cabinet into the server rack.", "camera": {"shot": "medium", "on": ["fiber_port", "ai_rack"], "angle": "eye", "move": "track", "side": "front"}, "beats": [{"at": 0.0, "id": "fiber_port", "do": "stream", "to": "ai_rack", "count": 12, "color": "#22d3ee", "dur": 1.0, "kind": "data"}]}, {"place": "data_hall", "idea": "The server heats up red and smokes; the technician wipes his brow.", "camera": {"shot": "close", "on": ["ai_rack", "tech"], "angle": "low", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "id": "ai_rack", "do": "heat"}, {"at": 0.3, "id": "ai_rack", "do": "smoke"}, {"at": 0.5, "who": "tech", "do": "wipe_sweat"}], "positions": {"tech": [1.6, -0.2]}}]}
+ 3. Data centers already use about four percent of US electricity.
+    feel: factual, steady
+    film: {"shots": [{"place": "power_yard", "idea": "A data center sits in the power yard next to a giant meter of US electricity.", "camera": {"shot": "wide", "on": ["datacenter", "us_meter"], "angle": "eye", "move": "crane_up", "side": "left"}, "beats": [{"at": 0.0, "id": "datacenter", "do": "connect", "to": "us_meter"}, {"at": 0.4, "id": "datacenter", "do": "glow"}]}, {"place": "power_yard", "idea": "Power streams down the pylon's lines into the data center's building.", "camera": {"shot": "wide", "on": ["pylon", "datacenter"], "angle": "eye", "move": "track", "side": "front"}, "beats": [{"at": 0.0, "id": "pylon", "do": "stream", "to": "datacenter", "count": 10, "color": "#facc15", "kind": "electricity"}]}, {"place": "power_yard", "idea": "Close on the meter: its level fills to four percent of all US electricity.", "camera": {"shot": "close", "on": ["us_meter"], "angle": "low", "move": "push_in", "side": "right"}, "beats": [{"at": 0.0, "id": "us_meter", "do": "fill", "part": "level", "level": 0.25, "label": "4%"}, {"at": 0.7, "id": "us_meter", "do": "pulse"}]}]}
+ 4. By 2028, government researchers say it could reach twelve percent.
+    feel: projecting, raised
+    film: {"shots": [{"place": "gov_lab", "idea": "In a government lab, a researcher writes the forecast on a whiteboard: 2028, 12%.", "camera": {"shot": "medium", "on": ["researcher", "forecast_board"], "angle": "eye", "move": "push_in", "side": "left"}, "beats": [{"at": 0.0, "who": "researcher", "do": "write", "to": "forecast_board"}], "positions": {"researcher": [-0.3, 1.5]}}, {"place": "power_yard", "idea": "The data center grows bigger in the power yard.", "camera": {"shot": "wide", "on": ["datacenter", "us_meter"], "angle": "eye", "move": "pull_out", "side": "right"}, "beats": [{"at": 0.0, "id": "datacenter", "do": "grow", "factor": 1.5}]}, {"place": "power_yard", "idea": "The meter's level shoots up to twelve percent and rattles.", "camera": {"shot": "close", "on": ["us_meter"], "angle": "low", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "us_meter", "do": "fill", "part": "level", "level": 0.75, "label": "12%"}, {"at": 0.6, "id": "us_meter", "do": "shake", "dur": 0.4}]}]}
+ 5. Your fridge now competes with a robot for the socket.
+    feel: playful, punchy
+    film: {"shots": [{"place": "kitchen", "idea": "In your kitchen the fridge hums, plugged into the only socket.", "camera": {"shot": "medium", "on": ["fridge", "wall_socket"], "angle": "eye", "move": "push_in", "side": "left"}, "beats": [{"at": 0.0, "id": "fridge", "do": "connect", "to": "wall_socket"}, {"at": 0.4, "id": "fridge", "do": "glow"}]}, {"place": "kitchen", "idea": "A server robot runs in and kicks the fridge clean across the kitchen.", "camera": {"shot": "medium", "on": ["serverbot", "fridge"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "who": "serverbot", "do": "kick", "to": "fridge", "by": 3.0}], "positions": {"serverbot": [1.6, 1.3]}, "len": 2}, {"place": "kitchen", "idea": "The robot walks to the socket, plugs in, sparks fly, and it cheers.", "camera": {"shot": "close", "on": ["serverbot", "wall_socket"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "who": "serverbot", "do": "walk_to", "to": "wall_socket"}, {"at": 0.55, "id": "wall_socket", "do": "sparks"}, {"at": 0.7, "who": "serverbot", "do": "cheer"}]}]}
+ 6. One AI server rack can pull over one hundred kilowatts.
+    feel: impressed
+    film: {"shots": [{"place": "data_hall", "idea": "The technician opens the AI server rack's door.", "camera": {"shot": "medium", "on": ["tech", "ai_rack"], "angle": "eye", "move": "static", "side": "left"}, "beats": [{"at": 0.0, "who": "tech", "do": "open", "to": "ai_rack", "part": "door"}], "positions": {"tech": [-0.4, -0.2]}, "len": 1.4}, {"place": "data_hall", "idea": "Inside, the rack's GPUs light up one by one.", "camera": {"shot": "close", "on": ["ai_rack"], "angle": "low", "move": "push_in", "side": "front"}, "beats": [{"at": 0.0, "id": "ai_rack", "do": "count_up", "part": "gpus", "label": "100+ kW"}]}, {"place": "data_hall", "idea": "Its power bar fills to the top and pulses: one hundred kilowatts.", "camera": {"shot": "extreme_close", "on": ["ai_rack"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "id": "ai_rack", "do": "fill", "part": "power_bar", "level": 1.0}, {"at": 0.7, "id": "ai_rack", "do": "pulse"}]}]}
+ 7. That's ten times an old rack, so now they're cooled with liquid.
+    feel: comparing, then clever
+    film: {"shots": [{"place": "data_hall", "idea": "The small old rack's power bar barely fills, ten times lower.", "camera": {"shot": "medium", "on": ["old_rack"], "angle": "eye", "move": "push_in", "side": "left"}, "beats": [{"at": 0.0, "id": "old_rack", "do": "fill", "part": "power_bar", "level": 0.1, "label": "OLD RACK"}]}, {"place": "data_hall", "idea": "Next to it the AI rack's bar is full: ten times the power.", "camera": {"shot": "medium", "on": ["old_rack", "ai_rack"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "ai_rack", "do": "pulse", "label": "10x"}, {"at": 0.1, "id": "ai_rack", "do": "heat"}]}, {"place": "data_hall", "idea": "Liquid coolant streams through blue pipes into the rack and cools it down.", "camera": {"shot": "medium", "on": ["ai_rack"], "angle": "low", "move": "track", "side": "right"}, "beats": [{"at": 0.0, "id": "coolant_loop", "do": "stream", "to": "ai_rack", "count": 14, "color": "#38bdf8", "kind": "liquid"}, {"at": 0.4, "id": "ai_rack", "do": "cool"}], "len": 1.3}]}
+ 8. But here's the catch: the power grid can't keep up.
+    feel: the turn, serious
+    film: {"shots": [{"place": "power_yard", "idea": "Out in the power grid's yard, power streams down the lines into the transformer.", "camera": {"shot": "wide", "on": ["pylon", "transformer"], "angle": "eye", "move": "push_in", "side": "left"}, "beats": [{"at": 0.0, "id": "pylon", "do": "stream", "to": "transformer", "count": 12, "color": "#facc15", "kind": "electricity"}]}, {"place": "power_yard", "idea": "The transformer can't keep up: it strains, overheats and catches fire.", "camera": {"shot": "close", "on": ["transformer"], "angle": "low", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "transformer", "do": "shake", "dur": 0.4}, {"at": 0.3, "id": "transformer", "do": "overheat"}], "len": 1.3}, {"place": "power_yard", "idea": "Sparks burst from the pylon's lines and they sag dark.", "camera": {"shot": "medium", "on": ["pylon"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "id": "pylon", "do": "sparks"}, {"at": 0.5, "id": "pylon", "do": "dim"}]}]}
+ 9. In Northern Virginia, new data centers can wait years for a grid connection.
+    feel: matter-of-fact, wry
+    film: {"shots": [{"place": "va_queue", "idea": "A road sign: Northern Virginia. New data centers drop into a line at the grid substation.", "camera": {"shot": "wide", "on": ["va_sign", "dc_one", "dc_two"], "angle": "eye", "move": "track", "side": "front"}, "beats": [{"at": 0.0, "id": "dc_one", "do": "drop_in"}, {"at": 0.3, "id": "dc_two", "do": "drop_in"}]}, {"place": "va_queue", "idea": "The third new data center joins the queue and goes dark, waiting for its grid connection.", "camera": {"shot": "wide", "on": ["dc_three", "substation"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "id": "dc_three", "do": "drop_in"}, {"at": 0.5, "id": "dc_three", "do": "dim"}]}, {"place": "va_queue", "idea": "Above them a clock spins through the years of the wait.", "camera": {"shot": "close", "on": ["wait_clock"], "angle": "low", "move": "push_in", "side": "front"}, "beats": [{"at": 0.0, "id": "wait_clock", "do": "spin", "turns": 5, "label": "YEARS"}], "len": 1.2}]}
+10. So Microsoft is restarting a nuclear plant: Three Mile Island.
+    feel: surprising, big
+    film: {"shots": [{"place": "plant_control", "idea": "In the nuclear plant's control room, the technician uses the console to restart it.", "camera": {"shot": "medium", "on": ["tech", "restart_console"], "angle": "eye", "move": "push_in", "side": "right"}, "beats": [{"at": 0.0, "who": "tech", "do": "use", "to": "restart_console"}, {"at": 0.5, "id": "restart_console", "do": "flash"}], "positions": {"tech": [-0.6, 0.6]}}, {"place": "nuclear_site", "idea": "Outside, the old nuclear plant restarts: its reactor glows and both cooling towers steam.", "camera": {"shot": "establishing", "on": ["reactor", "tower_a", "tower_b"], "angle": "low", "move": "crane_up", "side": "left"}, "beats": [{"at": 0.0, "id": "reactor", "do": "glow"}, {"at": 0.2, "id": "tower_a", "do": "smoke"}, {"at": 0.35, "id": "tower_b", "do": "smoke"}], "len": 1.4}, {"place": "nuclear_site", "idea": "The site's sign rises in front of the steaming cooling towers: this plant is Three Mile Island.", "camera": {"shot": "medium", "on": ["tmi_sign", "tower_a"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "id": "tmi_sign", "do": "rise_up"}, {"at": 0.2, "id": "tower_a", "do": "smoke"}]}]}
+11. Google and Amazon signed deals for small nuclear reactors too.
+    feel: brisk
+    film: {"shots": [{"place": "plant_control", "idea": "A tech executive picks up the signed deal and gives it to the technician.", "camera": {"shot": "medium", "on": ["exec", "tech"], "angle": "eye", "move": "static", "side": "left"}, "beats": [{"at": 0.0, "who": "exec", "do": "pick_up", "to": "contract"}, {"at": 0.35, "who": "exec", "do": "give", "to": "tech"}], "positions": {"exec": [-2.0, 0.3], "tech": [-1.0, 0.5]}, "len": 1.8}, {"place": "nuclear_site", "idea": "Three small nuclear reactors drop into place one by one.", "camera": {"shot": "medium", "on": ["smr_one", "smr_two", "smr_three"], "angle": "eye", "move": "track", "side": "front"}, "beats": [{"at": 0.0, "id": "smr_one", "do": "drop_in"}, {"at": 0.25, "id": "smr_two", "do": "drop_in"}, {"at": 0.5, "id": "smr_three", "do": "drop_in"}]}, {"place": "nuclear_site", "idea": "The small reactors wire up to the AI campus, which lights up.", "camera": {"shot": "wide", "on": ["smr_three", "ai_campus"], "angle": "eye", "move": "static", "side": "right"}, "beats": [{"at": 0.0, "id": "smr_three", "do": "connect", "to": "ai_campus"}, {"at": 0.5, "id": "ai_campus", "do": "glow"}]}]}
+12. The AI race is now a race for power plants, not chips.
+    feel: punchline
+    film: {"shots": [{"place": "data_hall", "idea": "Not chips: the technician lifts the crate of chips and hurls it out of the room.", "camera": {"shot": "medium", "on": ["tech", "chip_box"], "angle": "eye", "move": "static", "side": "front"}, "beats": [{"at": 0.0, "who": "tech", "do": "hurl", "to": "chip_box", "side": "right"}], "positions": {"tech": [1.6, -0.4]}, "len": 2}, {"place": "nuclear_site", "idea": "The race for power plants: the AI campus grows next to the humming reactors.", "camera": {"shot": "wide", "on": ["ai_campus", "smr_two"], "angle": "eye", "move": "push_in", "side": "left"}, "beats": [{"at": 0.0, "id": "ai_campus", "do": "grow", "factor": 1.3}, {"at": 0.4, "id": "smr_two", "do": "pulse"}]}, {"place": "nuclear_site", "idea": "Power streams from the reactor into the AI campus across the whole site.", "camera": {"shot": "establishing", "on": ["reactor", "ai_campus"], "angle": "high", "move": "pull_out", "side": "right"}, "beats": [{"at": 0.0, "id": "reactor", "do": "stream", "to": "ai_campus", "count": 14, "color": "#22d3ee", "kind": "electricity"}]}]}
+13. Would you live next to a nuclear-powered AI data center?
+    feel: curious, inviting
+    film: {"shots": [{"place": "neighbourhood", "idea": "A neighbour who lives here sits down on her porch bench.", "camera": {"shot": "medium", "on": ["user", "porch_bench"], "angle": "eye", "move": "static", "side": "left"}, "beats": [{"at": 0.0, "who": "user", "do": "sit_on", "to": "porch_bench"}], "positions": {"user": [-0.9, -2.3]}, "len": 1.6}, {"place": "neighbourhood", "idea": "Next door, the nuclear-powered AI data center hums and glows bigger.", "camera": {"shot": "medium", "on": ["next_door_dc"], "angle": "eye", "move": "push_in", "side": "right"}, "beats": [{"at": 0.0, "id": "next_door_dc", "do": "grow", "factor": 1.2}, {"at": 0.4, "id": "next_door_dc", "do": "glow"}]}, {"place": "neighbourhood", "idea": "Pull back: the house, the data center next to it, a nuclear cooling tower steaming behind.", "camera": {"shot": "wide", "on": ["house", "next_door_dc"], "angle": "eye", "move": "pull_out", "side": "left"}, "beats": [{"at": 0.0, "id": "far_tower", "do": "smoke"}, {"at": 0.3, "id": "house", "do": "blink"}]}]}
+
+Film:
+{
+ "places": [
+  {
+   "id": "data_hall",
+   "kind": "room",
+   "floor": "#1e293b",
+   "wall": "#0f172a",
+   "light": "#bae6fd",
+   "accent": "#22d3ee",
+   "fog": 0.2,
+   "style": "server_room",
+   "size": "large"
+  },
+  {
+   "id": "power_yard",
+   "kind": "outdoor",
+   "floor": "#3f3f46",
+   "sky": "#0b1020",
+   "light": "#fde68a",
+   "accent": "#facc15",
+   "fog": 0.25,
+   "scenery": [
+    "industrial",
+    "power_lines"
+   ]
+  },
+  {
+   "id": "kitchen",
+   "kind": "room",
+   "floor": "#d6d3d1",
+   "wall": "#fde68a",
+   "light": "#fff7ed",
+   "accent": "#f97316",
+   "fog": 0.05,
+   "style": "kitchen",
+   "size": "medium"
+  },
+  {
+   "id": "va_queue",
+   "kind": "outdoor",
+   "floor": "#52525b",
+   "sky": "#1e1b4b",
+   "light": "#fbcfe8",
+   "accent": "#f472b6",
+   "fog": 0.2,
+   "scenery": [
+    "street",
+    "city"
+   ]
+  },
+  {
+   "id": "nuclear_site",
+   "kind": "outdoor",
+   "floor": "#4d7c0f",
+   "sky": "#7dd3fc",
+   "light": "#fff7ed",
+   "accent": "#22d3ee",
+   "fog": 0.15,
+   "scenery": [
+    "farmland",
+    "hills"
+   ]
+  },
+  {
+   "id": "neighbourhood",
+   "kind": "outdoor",
+   "floor": "#65a30d",
+   "sky": "#fdba74",
+   "light": "#fed7aa",
+   "accent": "#fb923c",
+   "fog": 0.15,
+   "scenery": [
+    "hills",
+    "forest"
+   ]
+  },
+  {
+   "id": "chat_office",
+   "kind": "room",
+   "style": "office",
+   "size": "medium",
+   "floor": "#334155",
+   "wall": "#1e293b",
+   "light": "#e0f2fe",
+   "accent": "#38bdf8",
+   "fog": 0.05
+  },
+  {
+   "id": "gov_lab",
+   "kind": "room",
+   "style": "lab",
+   "size": "medium",
+   "floor": "#cbd5e1",
+   "wall": "#e2e8f0",
+   "light": "#f8fafc",
+   "accent": "#6366f1",
+   "fog": 0.05
+  },
+  {
+   "id": "plant_control",
+   "kind": "room",
+   "style": "control_room",
+   "size": "medium",
+   "floor": "#1f2937",
+   "wall": "#111827",
+   "light": "#dbeafe",
+   "accent": "#22c55e",
+   "fog": 0.08
+  }
+ ],
+ "objects": [
+  {
+   "id": "ai_rack",
+   "place": "data_hall",
+   "at": [
+    0.4,
+    0.8,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "round_box",
+     "size": [
+      0.62,
+      1.05,
+      2.05
+     ],
+     "at": [
+      0,
+      0,
+      1.025
+     ],
+     "color": "#1f2937",
+     "finish": "metal",
+     "name": "cabinet",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.56,
+      0.02,
+      1.9
+     ],
+     "at": [
+      0,
+      -0.535,
+      1.03
+     ],
+     "color": "#0b1220",
+     "finish": "screen",
+     "name": "door"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.03,
+      0.14
+     ],
+     "at": [
+      0,
+      -0.55,
+      0.32
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "tray",
+     "repeat": {
+      "grid": [
+       1,
+       8
+      ],
+      "step": [
+       0,
+       0,
+       0.215
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.05,
+      0.02,
+      0.03
+     ],
+     "at": [
+      -0.19,
+      -0.57,
+      0.32
+     ],
+     "color": "#22d3ee",
+     "finish": "blink",
+     "name": "led",
+     "repeat": {
+      "grid": [
+       3,
+       8
+      ],
+      "step": [
+       0.07,
+       0,
+       0.215
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.18,
+      0.02,
+      1.62
+     ],
+     "at": [
+      0.12,
+      -0.565,
+      1.07
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "gpus"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.05,
+      0.02,
+      1.7
+     ],
+     "at": [
+      0.27,
+      -0.565,
+      1.03
+     ],
+     "color": "#22c55e",
+     "finish": "glow",
+     "name": "power_bar"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.22,
+      0.22,
+      0.05
+     ],
+     "at": [
+      0,
+      -0.2,
+      2.07
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "fan",
+     "repeat": {
+      "grid": [
+       1,
+       2
+      ],
+      "step": [
+       0,
+       0.42,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.64,
+      1.07,
+      0.05
+     ],
+     "at": [
+      0,
+      0,
+      0.02
+     ],
+     "color": "#0f172a",
+     "finish": "metal",
+     "name": "plinth"
+    }
+   ],
+   "front": "-y"
+  },
+  {
+   "id": "rack_row",
+   "place": "data_hall",
+   "at": [
+    -3.0,
+    3.2,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.62,
+      1.0,
+      2.0
+     ],
+     "at": [
+      0,
+      0,
+      1.0
+     ],
+     "color": "#111827",
+     "finish": "metal",
+     "name": "cabinet",
+     "repeat": {
+      "grid": [
+       7,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.16,
+      0.02,
+      1.6
+     ],
+     "at": [
+      0.1,
+      -0.51,
+      1.05
+     ],
+     "color": "#818cf8",
+     "finish": "glow",
+     "name": "gpus",
+     "repeat": {
+      "grid": [
+       7,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.04,
+      0.02,
+      0.03
+     ],
+     "at": [
+      -0.2,
+      -0.52,
+      0.4
+     ],
+     "color": "#22d3ee",
+     "finish": "blink",
+     "name": "led",
+     "repeat": {
+      "grid": [
+       7,
+       6
+      ],
+      "step": [
+       0.9,
+       0,
+       0.25
+      ]
+     }
+    },
+    {
+     "name": "door",
+     "shape": "box",
+     "size": [
+      0.02,
+      0.9,
+      1.8
+     ],
+     "at": [
+      -0.31,
+      0,
+      1.0
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "vent",
+     "shape": "box",
+     "size": [
+      0.02,
+      0.6,
+      0.2
+     ],
+     "at": [
+      -0.32,
+      0,
+      1.9
+     ],
+     "color": "#111827",
+     "finish": "metal"
+    },
+    {
+     "name": "plinth",
+     "shape": "box",
+     "size": [
+      0.64,
+      4.0,
+      0.06
+     ],
+     "at": [
+      0,
+      0,
+      0.03
+     ],
+     "color": "#0f172a",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "wall_panel",
+   "place": "data_hall",
+   "at": [
+    1.7,
+    1.2,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      1.0,
+      0.25,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      1.2
+     ],
+     "color": "#374151",
+     "finish": "metal",
+     "name": "panel"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.8,
+      0.02,
+      0.3
+     ],
+     "at": [
+      0,
+      -0.13,
+      1.7
+     ],
+     "color": "#111827",
+     "finish": "screen",
+     "name": "display"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.12,
+      0.03,
+      0.12
+     ],
+     "at": [
+      -0.25,
+      -0.14,
+      1.2
+     ],
+     "color": "#ef4444",
+     "finish": "blink",
+     "name": "warning",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.25,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "tube",
+     "size": [
+      0.06,
+      0,
+      0
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "cable",
+     "points": [
+      [
+       0,
+       -0.15,
+       0.6
+      ],
+      [
+       0,
+       -0.6,
+       0.05
+      ],
+      [
+       1.4,
+       -0.9,
+       0.05
+      ],
+      [
+       2.6,
+       -0.6,
+       0.05
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "old_rack",
+   "place": "data_hall",
+   "at": [
+    -1.3,
+    0.9,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.8,
+      1.2
+     ],
+     "at": [
+      0,
+      0,
+      0.6
+     ],
+     "color": "#6b7280",
+     "finish": "metal",
+     "name": "cabinet"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.42,
+      0.02,
+      0.1
+     ],
+     "at": [
+      0,
+      -0.41,
+      0.3
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "tray",
+     "repeat": {
+      "grid": [
+       1,
+       5
+      ],
+      "step": [
+       0,
+       0,
+       0.18
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.04,
+      0.02,
+      0.03
+     ],
+     "at": [
+      -0.16,
+      -0.42,
+      0.3
+     ],
+     "color": "#facc15",
+     "finish": "blink",
+     "name": "led",
+     "repeat": {
+      "grid": [
+       1,
+       5
+      ],
+      "step": [
+       0,
+       0,
+       0.18
+      ]
+     }
+    },
+    {
+     "name": "door",
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      1.2
+     ],
+     "at": [
+      0,
+      -0.32,
+      0.7
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "power_bar",
+     "shape": "box",
+     "size": [
+      0.05,
+      0.02,
+      1.0
+     ],
+     "at": [
+      0.22,
+      -0.34,
+      0.65
+     ],
+     "color": "#facc15",
+     "finish": "glow"
+    },
+    {
+     "name": "handle",
+     "shape": "box",
+     "size": [
+      0.03,
+      0.03,
+      0.2
+     ],
+     "at": [
+      -0.2,
+      -0.35,
+      0.8
+     ],
+     "color": "#cbd5e1",
+     "finish": "chrome"
+    }
+   ]
+  },
+  {
+   "id": "coolant_loop",
+   "place": "data_hall",
+   "at": [
+    0.4,
+    2.2,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "tube",
+     "size": [
+      0.12,
+      0,
+      0
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#38bdf8",
+     "finish": "glass",
+     "name": "pipe",
+     "points": [
+      [
+       -1.8,
+       0,
+       2.6
+      ],
+      [
+       0,
+       0,
+       2.6
+      ],
+      [
+       0,
+       -0.9,
+       2.2
+      ]
+     ]
+    },
+    {
+     "shape": "tube",
+     "size": [
+      0.12,
+      0,
+      0
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#2563eb",
+     "finish": "glass",
+     "name": "pipe",
+     "points": [
+      [
+       1.8,
+       0,
+       2.4
+      ],
+      [
+       0.3,
+       0,
+       2.4
+      ],
+      [
+       0.3,
+       -0.9,
+       2.15
+      ]
+     ]
+    },
+    {
+     "shape": "round_box",
+     "size": [
+      0.9,
+      0.7,
+      1.3
+     ],
+     "at": [
+      -0.54,
+      0.0,
+      0.65
+     ],
+     "color": "#0ea5e9",
+     "finish": "metal",
+     "name": "chiller"
+    },
+    {
+     "name": "valve",
+     "shape": "cylinder",
+     "size": [
+      0.18,
+      0.18,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      0.6
+     ],
+     "color": "#ef4444",
+     "finish": "metal"
+    },
+    {
+     "name": "gauge",
+     "shape": "cylinder",
+     "size": [
+      0.16,
+      0.16,
+      0.04
+     ],
+     "at": [
+      0.17,
+      -0.1,
+      0.74
+     ],
+     "color": "#f8fafc",
+     "finish": "plastic",
+     "rot": [
+      90,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pylon",
+   "place": "power_yard",
+   "at": [
+    2.8,
+    2.6,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "cylinder",
+     "size": [
+      0.08,
+      0.08,
+      6.0
+     ],
+     "at": [
+      -0.6,
+      0,
+      3.0
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "rot": [
+      0,
+      -6,
+      0
+     ],
+     "name": "leg"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.08,
+      0.08,
+      6.0
+     ],
+     "at": [
+      0.6,
+      0,
+      3.0
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "rot": [
+      0,
+      6,
+      0
+     ],
+     "name": "leg"
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.6,
+      0.12,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      4.6
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "arm"
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.8,
+      0.12,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      5.6
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "arm"
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.2,
+      0.08,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      2.2
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "rot": [
+      0,
+      35,
+      0
+     ],
+     "name": "brace"
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.2,
+      0.08,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      3.4
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "rot": [
+      0,
+      -35,
+      0
+     ],
+     "name": "brace"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.1,
+      0.1,
+      0.35
+     ],
+     "at": [
+      -1.2,
+      0,
+      4.4
+     ],
+     "color": "#e5e7eb",
+     "finish": "plastic",
+     "name": "insulator",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       1.2,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "tube",
+     "size": [
+      0.03,
+      0,
+      0
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#1f2937",
+     "finish": "rubber",
+     "name": "line",
+     "points": [
+      [
+       -1.2,
+       0,
+       4.25
+      ],
+      [
+       -1.2,
+       4.0,
+       3.6
+      ],
+      [
+       -1.2,
+       9.0,
+       4.0
+      ]
+     ]
+    },
+    {
+     "shape": "tube",
+     "size": [
+      0.03,
+      0,
+      0
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#1f2937",
+     "finish": "rubber",
+     "name": "line",
+     "points": [
+      [
+       1.2,
+       0,
+       4.25
+      ],
+      [
+       1.2,
+       4.0,
+       3.6
+      ],
+      [
+       1.2,
+       9.0,
+       4.0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "transformer",
+   "place": "power_yard",
+   "at": [
+    0.6,
+    0.6,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "round_box",
+     "size": [
+      1.6,
+      1.0,
+      1.4
+     ],
+     "at": [
+      0,
+      0,
+      0.7
+     ],
+     "color": "#4b5563",
+     "finish": "metal",
+     "name": "tank"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.06,
+      1.0,
+      1.1
+     ],
+     "at": [
+      -0.85,
+      0,
+      0.7
+     ],
+     "color": "#374151",
+     "finish": "metal",
+     "name": "fin",
+     "repeat": {
+      "grid": [
+       1,
+       8
+      ],
+      "step": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.06,
+      0.9,
+      1.1
+     ],
+     "at": [
+      -0.85,
+      0,
+      0.7
+     ],
+     "color": "#374151",
+     "finish": "metal",
+     "name": "radiator",
+     "repeat": {
+      "grid": [
+       6,
+       1
+      ],
+      "step": [
+       -0.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.14,
+      0.14,
+      0.6
+     ],
+     "at": [
+      -0.4,
+      0,
+      1.7
+     ],
+     "color": "#e5e7eb",
+     "finish": "plastic",
+     "name": "bushing",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.4,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.4,
+      0.02,
+      0.25
+     ],
+     "at": [
+      0.3,
+      -0.51,
+      0.9
+     ],
+     "color": "#facc15",
+     "finish": "matte",
+     "name": "sign"
+    }
+   ]
+  },
+  {
+   "id": "us_meter",
+   "place": "power_yard",
+   "at": [
+    -2.2,
+    0.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "cylinder",
+     "size": [
+      0.9,
+      0.9,
+      0.2
+     ],
+     "at": [
+      0,
+      0,
+      0.1
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "base"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.62,
+      0.62,
+      3.0
+     ],
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "color": "#bae6fd",
+     "finish": "glass",
+     "name": "tube"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.54,
+      0.54,
+      2.9
+     ],
+     "at": [
+      0,
+      0,
+      1.65
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "level"
+    },
+    {
+     "shape": "torus",
+     "size": [
+      0.7,
+      0.7,
+      0.06
+     ],
+     "at": [
+      0,
+      0,
+      0.35
+     ],
+     "color": "#94a3b8",
+     "finish": "chrome",
+     "name": "ring",
+     "repeat": {
+      "grid": [
+       1,
+       5
+      ],
+      "step": [
+       0,
+       0,
+       0.7
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.9,
+      0.9,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      3.25
+     ],
+     "color": "#334155",
+     "finish": "metal",
+     "name": "cap"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.2,
+      0.2,
+      0.35
+     ],
+     "at": [
+      0,
+      0,
+      3.5
+     ],
+     "color": "#facc15",
+     "finish": "glow",
+     "name": "bolt"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.16
+     ],
+     "at": [
+      0.0,
+      -0.4596,
+      0.28
+     ],
+     "color": "#facc15",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "US POWER"
+    }
+   ]
+  },
+  {
+   "id": "datacenter",
+   "place": "power_yard",
+   "at": [
+    -4.8,
+    2.6,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      3.2,
+      2.2,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      0.8
+     ],
+     "color": "#cbd5e1",
+     "finish": "matte",
+     "name": "building",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.5,
+      0.02,
+      0.12
+     ],
+     "at": [
+      -0.8,
+      -1.11,
+      1.2
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "stripe",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       1.6,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.4,
+      0.3
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.75
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "chiller",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.36,
+      0.36,
+      0.06
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.92
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "fan",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.8
+     ],
+     "at": [
+      1.2,
+      -1.11,
+      0.4
+     ],
+     "color": "#1f2937",
+     "finish": "metal",
+     "name": "door"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.144
+     ],
+     "at": [
+      0,
+      -1.1300000000000001,
+      1.2480000000000002
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "AI DATA CENTER"
+    },
+    {
+     "name": "roof_unit",
+     "shape": "box",
+     "size": [
+      0.8,
+      0.66,
+      0.3
+     ],
+     "at": [
+      0.8,
+      0,
+      1.75
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "fridge",
+   "place": "kitchen",
+   "at": [
+    2.6,
+    1.5,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "round_box",
+     "size": [
+      0.8,
+      0.75,
+      1.85
+     ],
+     "at": [
+      0,
+      0,
+      0.925
+     ],
+     "color": "#e5e7eb",
+     "finish": "plastic",
+     "name": "body"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.78,
+      0.02,
+      0.02
+     ],
+     "at": [
+      0,
+      -0.38,
+      1.25
+     ],
+     "color": "#9ca3af",
+     "finish": "metal",
+     "name": "seam"
+    },
+    {
+     "shape": "capsule",
+     "size": [
+      0.05,
+      0.05,
+      0.5
+     ],
+     "at": [
+      0.3,
+      -0.41,
+      1.55
+     ],
+     "color": "#9ca3af",
+     "finish": "chrome",
+     "name": "handle"
+    },
+    {
+     "shape": "capsule",
+     "size": [
+      0.05,
+      0.05,
+      0.6
+     ],
+     "at": [
+      0.3,
+      -0.41,
+      0.8
+     ],
+     "color": "#9ca3af",
+     "finish": "chrome",
+     "name": "handle"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.18,
+      0.02,
+      0.1
+     ],
+     "at": [
+      -0.2,
+      -0.39,
+      1.6
+     ],
+     "color": "#38bdf8",
+     "finish": "screen",
+     "name": "display"
+    },
+    {
+     "shape": "tube",
+     "size": [
+      0.025,
+      0,
+      0
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#111827",
+     "finish": "rubber",
+     "name": "cord",
+     "points": [
+      [
+       -0.3,
+       0.38,
+       0.3
+      ],
+      [
+       -0.45,
+       0.45,
+       0.05
+      ],
+      [
+       -0.6,
+       0.3,
+       0.05
+      ],
+      [
+       -0.6,
+       0.12,
+       1.2
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wall_socket",
+   "place": "kitchen",
+   "at": [
+    0.6,
+    1.62,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "round_box",
+     "size": [
+      0.22,
+      0.05,
+      0.3
+     ],
+     "at": [
+      0,
+      0,
+      1.25
+     ],
+     "color": "#f8fafc",
+     "finish": "plastic",
+     "name": "plate"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.03,
+      0.02,
+      0.06
+     ],
+     "at": [
+      -0.04,
+      -0.03,
+      1.27
+     ],
+     "color": "#111827",
+     "finish": "matte",
+     "name": "hole",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       0.08,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "screw",
+     "shape": "cylinder",
+     "size": [
+      0.02,
+      0.02,
+      0.01
+     ],
+     "at": [
+      0.0,
+      -0.02,
+      1.09
+     ],
+     "color": "#cbd5e1",
+     "finish": "chrome",
+     "rot": [
+      90,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "plug_light",
+     "shape": "sphere",
+     "size": [
+      0.03,
+      0.03,
+      0.03
+     ],
+     "at": [
+      0.07,
+      -0.02,
+      1.085
+     ],
+     "color": "#22c55e",
+     "finish": "glow"
+    }
+   ]
+  },
+  {
+   "id": "counter",
+   "place": "kitchen",
+   "at": [
+    -0.4,
+    1.6,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      2.4,
+      0.65,
+      0.9
+     ],
+     "at": [
+      0,
+      0,
+      0.45
+     ],
+     "color": "#a16207",
+     "finish": "matte",
+     "name": "counter"
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.45,
+      0.68,
+      0.05
+     ],
+     "at": [
+      0,
+      0,
+      0.92
+     ],
+     "color": "#e7e5e4",
+     "finish": "plastic",
+     "name": "top"
+    },
+    {
+     "shape": "box",
+     "size": [
+      2.45,
+      0.08,
+      0.9
+     ],
+     "at": [
+      0,
+      0.36,
+      1.4
+     ],
+     "color": "#fef9c3",
+     "finish": "plastic",
+     "name": "backsplash"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.2,
+      0.2,
+      0.25
+     ],
+     "at": [
+      -0.7,
+      0,
+      1.07
+     ],
+     "color": "#ef4444",
+     "finish": "plastic",
+     "name": "pot"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.35,
+      0.3
+     ],
+     "at": [
+      -0.1,
+      0.05,
+      1.1
+     ],
+     "color": "#111827",
+     "finish": "metal",
+     "name": "microwave"
+    }
+   ]
+  },
+  {
+   "id": "dc_one",
+   "place": "va_queue",
+   "at": [
+    -4.4,
+    2.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      3.2,
+      2.2,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      0.8
+     ],
+     "color": "#cbd5e1",
+     "finish": "matte",
+     "name": "building",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.5,
+      0.02,
+      0.12
+     ],
+     "at": [
+      -0.8,
+      -1.11,
+      1.2
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "stripe",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       1.6,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.4,
+      0.3
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.75
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "chiller",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.36,
+      0.36,
+      0.06
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.92
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "fan",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.8
+     ],
+     "at": [
+      1.2,
+      -1.11,
+      0.4
+     ],
+     "color": "#1f2937",
+     "finish": "metal",
+     "name": "door"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.144
+     ],
+     "at": [
+      0,
+      -1.1300000000000001,
+      1.2480000000000002
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "AI DATA CENTER"
+    },
+    {
+     "name": "roof_unit",
+     "shape": "box",
+     "size": [
+      0.8,
+      0.66,
+      0.3
+     ],
+     "at": [
+      0.8,
+      0,
+      1.75
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "dc_two",
+   "place": "va_queue",
+   "at": [
+    -0.9,
+    2.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      3.2,
+      2.2,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      0.8
+     ],
+     "color": "#cbd5e1",
+     "finish": "matte",
+     "name": "building",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.5,
+      0.02,
+      0.12
+     ],
+     "at": [
+      -0.8,
+      -1.11,
+      1.2
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "stripe",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       1.6,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.4,
+      0.3
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.75
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "chiller",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.36,
+      0.36,
+      0.06
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.92
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "fan",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.8
+     ],
+     "at": [
+      1.2,
+      -1.11,
+      0.4
+     ],
+     "color": "#1f2937",
+     "finish": "metal",
+     "name": "door"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.144
+     ],
+     "at": [
+      0,
+      -1.1300000000000001,
+      1.2480000000000002
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "AI DATA CENTER"
+    },
+    {
+     "name": "roof_unit",
+     "shape": "box",
+     "size": [
+      0.8,
+      0.66,
+      0.3
+     ],
+     "at": [
+      0.8,
+      0,
+      1.75
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "dc_three",
+   "place": "va_queue",
+   "at": [
+    2.6,
+    2.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      3.2,
+      2.2,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      0.8
+     ],
+     "color": "#cbd5e1",
+     "finish": "matte",
+     "name": "building",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.5,
+      0.02,
+      0.12
+     ],
+     "at": [
+      -0.8,
+      -1.11,
+      1.2
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "stripe",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       1.6,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.4,
+      0.3
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.75
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "chiller",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.36,
+      0.36,
+      0.06
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.92
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "fan",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.8
+     ],
+     "at": [
+      1.2,
+      -1.11,
+      0.4
+     ],
+     "color": "#1f2937",
+     "finish": "metal",
+     "name": "door"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.144
+     ],
+     "at": [
+      0,
+      -1.1300000000000001,
+      1.2480000000000002
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "AI DATA CENTER"
+    },
+    {
+     "name": "roof_unit",
+     "shape": "box",
+     "size": [
+      0.8,
+      0.66,
+      0.3
+     ],
+     "at": [
+      0.8,
+      0,
+      1.75
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "substation",
+   "place": "va_queue",
+   "at": [
+    6.0,
+    1.0,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "round_box",
+     "size": [
+      1.6,
+      1.0,
+      1.4
+     ],
+     "at": [
+      0,
+      0,
+      0.7
+     ],
+     "color": "#4b5563",
+     "finish": "metal",
+     "name": "tank"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.06,
+      1.0,
+      1.1
+     ],
+     "at": [
+      -0.85,
+      0,
+      0.7
+     ],
+     "color": "#374151",
+     "finish": "metal",
+     "name": "fin",
+     "repeat": {
+      "grid": [
+       1,
+       8
+      ],
+      "step": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.06,
+      0.9,
+      1.1
+     ],
+     "at": [
+      -0.85,
+      0,
+      0.7
+     ],
+     "color": "#374151",
+     "finish": "metal",
+     "name": "radiator",
+     "repeat": {
+      "grid": [
+       6,
+       1
+      ],
+      "step": [
+       -0.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.14,
+      0.14,
+      0.6
+     ],
+     "at": [
+      -0.4,
+      0,
+      1.7
+     ],
+     "color": "#e5e7eb",
+     "finish": "plastic",
+     "name": "bushing",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.4,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.4,
+      0.02,
+      0.25
+     ],
+     "at": [
+      0.3,
+      -0.51,
+      0.9
+     ],
+     "color": "#facc15",
+     "finish": "matte",
+     "name": "sign"
+    }
+   ]
+  },
+  {
+   "id": "wait_clock",
+   "place": "va_queue",
+   "at": [
+    -0.6,
+    -0.2,
+    3.4
+   ],
+   "float": true,
+   "parts": [
+    {
+     "shape": "cylinder",
+     "size": [
+      1.2,
+      1.2,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f8fafc",
+     "finish": "plastic",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "name": "face"
+    },
+    {
+     "shape": "torus",
+     "size": [
+      1.25,
+      1.25,
+      0.1
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#ef4444",
+     "finish": "metal",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "name": "rim"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.06,
+      0.02,
+      0.45
+     ],
+     "at": [
+      0,
+      -0.08,
+      0.2
+     ],
+     "color": "#111827",
+     "finish": "matte",
+     "name": "hand"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.05,
+      0.02,
+      0.32
+     ],
+     "at": [
+      0.13,
+      -0.09,
+      0.05
+     ],
+     "color": "#111827",
+     "finish": "matte",
+     "rot": [
+      0,
+      70,
+      0
+     ],
+     "name": "hand"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "at": [
+      0,
+      -0.1,
+      0
+     ],
+     "color": "#ef4444",
+     "finish": "metal",
+     "name": "pin"
+    }
+   ]
+  },
+  {
+   "id": "tower_a",
+   "place": "nuclear_site",
+   "at": [
+    -3.4,
+    4.6,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "lathe",
+     "size": [
+      1,
+      1,
+      1
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#d6d3d1",
+     "finish": "matte",
+     "name": "shell",
+     "points": [
+      [
+       2.2,
+       0
+      ],
+      [
+       1.7,
+       2.0
+      ],
+      [
+       1.35,
+       4.0
+      ],
+      [
+       1.45,
+       5.2
+      ],
+      [
+       1.65,
+       6.0
+      ]
+     ]
+    },
+    {
+     "shape": "torus",
+     "size": [
+      3.3,
+      3.3,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      6.0
+     ],
+     "color": "#a8a29e",
+     "finish": "matte",
+     "name": "lip"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.5
+     ],
+     "at": [
+      -0.9,
+      -2.0,
+      0.6
+     ],
+     "color": "#57534e",
+     "finish": "matte",
+     "name": "intake",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0.2,
+       0
+      ]
+     }
+    },
+    {
+     "name": "stripe",
+     "shape": "cylinder",
+     "size": [
+      3.7665,
+      3.7665,
+      0.25
+     ],
+     "at": [
+      0,
+      0,
+      4.374
+     ],
+     "color": "#dc2626",
+     "finish": "matte"
+    },
+    {
+     "name": "ladder",
+     "shape": "box",
+     "size": [
+      0.12,
+      0.05,
+      5.4675
+     ],
+     "at": [
+      0,
+      -1.8225,
+      2.73375
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "lamp",
+     "shape": "sphere",
+     "size": [
+      0.2,
+      0.2,
+      0.2
+     ],
+     "at": [
+      0,
+      0,
+      6.2250000000000005
+     ],
+     "color": "#ef4444",
+     "finish": "glow"
+    }
+   ]
+  },
+  {
+   "id": "tower_b",
+   "place": "nuclear_site",
+   "at": [
+    1.2,
+    5.2,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "lathe",
+     "size": [
+      1,
+      1,
+      1
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#d6d3d1",
+     "finish": "matte",
+     "name": "shell",
+     "points": [
+      [
+       2.2,
+       0
+      ],
+      [
+       1.7,
+       2.0
+      ],
+      [
+       1.35,
+       4.0
+      ],
+      [
+       1.45,
+       5.2
+      ],
+      [
+       1.65,
+       6.0
+      ]
+     ]
+    },
+    {
+     "shape": "torus",
+     "size": [
+      3.3,
+      3.3,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      6.0
+     ],
+     "color": "#a8a29e",
+     "finish": "matte",
+     "name": "lip"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.5
+     ],
+     "at": [
+      -0.9,
+      -2.0,
+      0.6
+     ],
+     "color": "#57534e",
+     "finish": "matte",
+     "name": "intake",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0.2,
+       0
+      ]
+     }
+    },
+    {
+     "name": "stripe",
+     "shape": "cylinder",
+     "size": [
+      3.7665,
+      3.7665,
+      0.25
+     ],
+     "at": [
+      0,
+      0,
+      4.374
+     ],
+     "color": "#dc2626",
+     "finish": "matte"
+    },
+    {
+     "name": "ladder",
+     "shape": "box",
+     "size": [
+      0.12,
+      0.05,
+      5.4675
+     ],
+     "at": [
+      0,
+      -1.8225,
+      2.73375
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "lamp",
+     "shape": "sphere",
+     "size": [
+      0.2,
+      0.2,
+      0.2
+     ],
+     "at": [
+      0,
+      0,
+      6.2250000000000005
+     ],
+     "color": "#ef4444",
+     "finish": "glow"
+    }
+   ]
+  },
+  {
+   "id": "reactor",
+   "place": "nuclear_site",
+   "at": [
+    -1.2,
+    1.8,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "cylinder",
+     "size": [
+      2.6,
+      2.6,
+      2.6
+     ],
+     "at": [
+      0,
+      0,
+      1.3
+     ],
+     "color": "#e7e5e4",
+     "finish": "matte",
+     "name": "building"
+    },
+    {
+     "shape": "sphere",
+     "size": [
+      2.6,
+      2.6,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      2.6
+     ],
+     "color": "#d6d3d1",
+     "finish": "matte",
+     "name": "dome"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.6,
+      0.02,
+      0.9
+     ],
+     "at": [
+      0,
+      -1.3,
+      0.45
+     ],
+     "color": "#44403c",
+     "finish": "metal",
+     "name": "door"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      2.62,
+      2.62,
+      0.12
+     ],
+     "at": [
+      0,
+      0,
+      2.0
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "band"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.25,
+      0.25,
+      2.4
+     ],
+     "at": [
+      1.435,
+      0.6,
+      1.2
+     ],
+     "color": "#a8a29e",
+     "finish": "metal",
+     "name": "stack"
+    }
+   ]
+  },
+  {
+   "id": "smr_one",
+   "place": "nuclear_site",
+   "at": [
+    2.6,
+    -0.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "capsule",
+     "size": [
+      0.9,
+      0.9,
+      2.2
+     ],
+     "at": [
+      0,
+      0,
+      1.1
+     ],
+     "color": "#f1f5f9",
+     "finish": "metal",
+     "name": "vessel"
+    },
+    {
+     "shape": "torus",
+     "size": [
+      1.0,
+      1.0,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      1.6
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "core_ring"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      1.2,
+      1.2,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      0.08
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "pad"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.12,
+      0.12,
+      0.8
+     ],
+     "at": [
+      0.4,
+      0,
+      2.3
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "pipe"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.3,
+      0.02,
+      0.2
+     ],
+     "at": [
+      0,
+      -0.46,
+      1.2
+     ],
+     "color": "#facc15",
+     "finish": "matte",
+     "name": "badge"
+    }
+   ]
+  },
+  {
+   "id": "smr_two",
+   "place": "nuclear_site",
+   "at": [
+    4.0,
+    -0.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "capsule",
+     "size": [
+      0.9,
+      0.9,
+      2.2
+     ],
+     "at": [
+      0,
+      0,
+      1.1
+     ],
+     "color": "#f1f5f9",
+     "finish": "metal",
+     "name": "vessel"
+    },
+    {
+     "shape": "torus",
+     "size": [
+      1.0,
+      1.0,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      1.6
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "core_ring"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      1.2,
+      1.2,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      0.08
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "pad"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.12,
+      0.12,
+      0.8
+     ],
+     "at": [
+      0.4,
+      0,
+      2.3
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "pipe"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.3,
+      0.02,
+      0.2
+     ],
+     "at": [
+      0,
+      -0.46,
+      1.2
+     ],
+     "color": "#facc15",
+     "finish": "matte",
+     "name": "badge"
+    }
+   ]
+  },
+  {
+   "id": "smr_three",
+   "place": "nuclear_site",
+   "at": [
+    5.4,
+    -0.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "capsule",
+     "size": [
+      0.9,
+      0.9,
+      2.2
+     ],
+     "at": [
+      0,
+      0,
+      1.1
+     ],
+     "color": "#f1f5f9",
+     "finish": "metal",
+     "name": "vessel"
+    },
+    {
+     "shape": "torus",
+     "size": [
+      1.0,
+      1.0,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      1.6
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "core_ring"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      1.2,
+      1.2,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      0.08
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "pad"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.12,
+      0.12,
+      0.8
+     ],
+     "at": [
+      0.4,
+      0,
+      2.3
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "pipe"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.3,
+      0.02,
+      0.2
+     ],
+     "at": [
+      0,
+      -0.46,
+      1.2
+     ],
+     "color": "#facc15",
+     "finish": "matte",
+     "name": "badge"
+    }
+   ]
+  },
+  {
+   "id": "ai_campus",
+   "place": "nuclear_site",
+   "at": [
+    7.4,
+    2.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      3.2,
+      2.2,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      0.8
+     ],
+     "color": "#cbd5e1",
+     "finish": "matte",
+     "name": "building",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.5,
+      0.02,
+      0.12
+     ],
+     "at": [
+      -0.8,
+      -1.11,
+      1.2
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "stripe",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       1.6,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.4,
+      0.3
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.75
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "chiller",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.36,
+      0.36,
+      0.06
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.92
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "fan",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.8
+     ],
+     "at": [
+      1.2,
+      -1.11,
+      0.4
+     ],
+     "color": "#1f2937",
+     "finish": "metal",
+     "name": "door"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.144
+     ],
+     "at": [
+      0,
+      -1.1300000000000001,
+      1.2480000000000002
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "AI DATA CENTER"
+    },
+    {
+     "name": "roof_unit",
+     "shape": "box",
+     "size": [
+      0.8,
+      0.66,
+      0.3
+     ],
+     "at": [
+      0.8,
+      0,
+      1.75
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "house",
+   "place": "neighbourhood",
+   "at": [
+    -2.6,
+    0.4,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      2.4,
+      2.0,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      0.8
+     ],
+     "color": "#fef3c7",
+     "finish": "matte",
+     "name": "walls"
+    },
+    {
+     "shape": "extrude",
+     "size": [
+      1,
+      1,
+      2.2
+     ],
+     "at": [
+      0,
+      0,
+      1.6
+     ],
+     "color": "#b91c1c",
+     "finish": "matte",
+     "name": "roof",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "points": [
+      [
+       -1.4,
+       0
+      ],
+      [
+       1.4,
+       0
+      ],
+      [
+       0,
+       1.0
+      ]
+     ]
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.5
+     ],
+     "at": [
+      -0.6,
+      -1.01,
+      0.95
+     ],
+     "color": "#fde047",
+     "finish": "glow",
+     "name": "window",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       1.2,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.9
+     ],
+     "at": [
+      0.0,
+      -1.01,
+      0.45
+     ],
+     "color": "#78350f",
+     "finish": "matte",
+     "name": "door"
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.5,
+      0.5,
+      1.0
+     ],
+     "at": [
+      1.45,
+      0.3,
+      0.5
+     ],
+     "color": "#166534",
+     "finish": "organic",
+     "name": "bush"
+    }
+   ]
+  },
+  {
+   "id": "next_door_dc",
+   "place": "neighbourhood",
+   "at": [
+    1.8,
+    1.6,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      3.2,
+      2.2,
+      1.6
+     ],
+     "at": [
+      0,
+      0,
+      0.8
+     ],
+     "color": "#cbd5e1",
+     "finish": "matte",
+     "name": "building",
+     "shell": true
+    },
+    {
+     "shape": "box",
+     "size": [
+      1.5,
+      0.02,
+      0.12
+     ],
+     "at": [
+      -0.8,
+      -1.11,
+      1.2
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "name": "stripe",
+     "repeat": {
+      "grid": [
+       2,
+       1
+      ],
+      "step": [
+       1.6,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.4,
+      0.3
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.75
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "name": "chiller",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "cylinder",
+     "size": [
+      0.36,
+      0.36,
+      0.06
+     ],
+     "at": [
+      -0.9,
+      0,
+      1.92
+     ],
+     "color": "#475569",
+     "finish": "metal",
+     "name": "fan",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.8
+     ],
+     "at": [
+      1.2,
+      -1.11,
+      0.4
+     ],
+     "color": "#1f2937",
+     "finish": "metal",
+     "name": "door"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.144
+     ],
+     "at": [
+      0,
+      -1.1300000000000001,
+      1.2480000000000002
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "AI DATA CENTER"
+    },
+    {
+     "name": "roof_unit",
+     "shape": "box",
+     "size": [
+      0.8,
+      0.66,
+      0.3
+     ],
+     "at": [
+      0.8,
+      0,
+      1.75
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "far_tower",
+   "place": "neighbourhood",
+   "at": [
+    4.6,
+    7.0,
+    0
+   ],
+   "parts": [
+    {
+     "shape": "lathe",
+     "size": [
+      1,
+      1,
+      1
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#d6d3d1",
+     "finish": "matte",
+     "name": "shell",
+     "points": [
+      [
+       2.2,
+       0
+      ],
+      [
+       1.7,
+       2.0
+      ],
+      [
+       1.35,
+       4.0
+      ],
+      [
+       1.45,
+       5.2
+      ],
+      [
+       1.65,
+       6.0
+      ]
+     ]
+    },
+    {
+     "shape": "torus",
+     "size": [
+      3.3,
+      3.3,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      6.0
+     ],
+     "color": "#a8a29e",
+     "finish": "matte",
+     "name": "lip"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.5
+     ],
+     "at": [
+      -0.9,
+      -2.0,
+      0.6
+     ],
+     "color": "#57534e",
+     "finish": "matte",
+     "name": "intake",
+     "repeat": {
+      "grid": [
+       3,
+       1
+      ],
+      "step": [
+       0.9,
+       0.2,
+       0
+      ]
+     }
+    },
+    {
+     "name": "stripe",
+     "shape": "cylinder",
+     "size": [
+      3.7665,
+      3.7665,
+      0.25
+     ],
+     "at": [
+      0,
+      0,
+      4.374
+     ],
+     "color": "#dc2626",
+     "finish": "matte"
+    },
+    {
+     "name": "ladder",
+     "shape": "box",
+     "size": [
+      0.12,
+      0.05,
+      5.4675
+     ],
+     "at": [
+      0,
+      -1.8225,
+      2.73375
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "lamp",
+     "shape": "sphere",
+     "size": [
+      0.2,
+      0.2,
+      0.2
+     ],
+     "at": [
+      0,
+      0,
+      6.2250000000000005
+     ],
+     "color": "#ef4444",
+     "finish": "glow"
+    }
+   ]
+  },
+  {
+   "id": "office_desk",
+   "place": "chat_office",
+   "at": [
+    0.2,
+    1.3,
+    0
+   ],
+   "parts": [
+    {
+     "name": "top",
+     "shape": "round_box",
+     "size": [
+      1.6,
+      0.8,
+      0.05
+     ],
+     "at": [
+      0,
+      0,
+      0.75
+     ],
+     "color": "#d6c3a5",
+     "finish": "plastic"
+    },
+    {
+     "name": "leg",
+     "shape": "box",
+     "size": [
+      0.05,
+      0.7,
+      0.72
+     ],
+     "at": [
+      -0.75,
+      0,
+      0.36
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "leg2",
+     "shape": "box",
+     "size": [
+      0.05,
+      0.7,
+      0.72
+     ],
+     "at": [
+      0.75,
+      0,
+      0.36
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "drawer",
+     "shape": "box",
+     "size": [
+      0.45,
+      0.6,
+      0.3
+     ],
+     "at": [
+      0.5,
+      0,
+      0.55
+     ],
+     "color": "#c4b08f",
+     "finish": "plastic"
+    },
+    {
+     "name": "handle",
+     "shape": "box",
+     "size": [
+      0.14,
+      0.02,
+      0.02
+     ],
+     "at": [
+      0.5,
+      -0.31,
+      0.6
+     ],
+     "color": "#94a3b8",
+     "finish": "chrome"
+    },
+    {
+     "name": "mug",
+     "shape": "cylinder",
+     "size": [
+      0.09,
+      0.09,
+      0.1
+     ],
+     "at": [
+      -0.55,
+      -0.1,
+      0.83
+     ],
+     "color": "#ef4444",
+     "finish": "plastic"
+    },
+    {
+     "name": "lamp",
+     "shape": "cone",
+     "size": [
+      0.2,
+      0.2,
+      0.15
+     ],
+     "at": [
+      -0.6,
+      0.25,
+      0.85
+     ],
+     "color": "#fde68a",
+     "finish": "glow"
+    }
+   ]
+  },
+  {
+   "id": "office_chair",
+   "place": "chat_office",
+   "at": [
+    0.2,
+    0.4,
+    0
+   ],
+   "parts": [
+    {
+     "name": "seat",
+     "shape": "round_box",
+     "size": [
+      0.5,
+      0.5,
+      0.08
+     ],
+     "at": [
+      0,
+      0,
+      0.48
+     ],
+     "color": "#1f2937",
+     "finish": "plastic"
+    },
+    {
+     "name": "back",
+     "shape": "round_box",
+     "size": [
+      0.48,
+      0.08,
+      0.5
+     ],
+     "at": [
+      0,
+      -0.22,
+      0.8
+     ],
+     "color": "#1f2937",
+     "finish": "plastic"
+    },
+    {
+     "name": "post",
+     "shape": "cylinder",
+     "size": [
+      0.06,
+      0.06,
+      0.4
+     ],
+     "at": [
+      0,
+      0,
+      0.25
+     ],
+     "color": "#64748b",
+     "finish": "metal"
+    },
+    {
+     "name": "base",
+     "shape": "cylinder",
+     "size": [
+      0.5,
+      0.5,
+      0.04
+     ],
+     "at": [
+      0,
+      0,
+      0.04
+     ],
+     "color": "#334155",
+     "finish": "metal"
+    },
+    {
+     "name": "arm",
+     "shape": "box",
+     "size": [
+      0.04,
+      0.4,
+      0.04
+     ],
+     "at": [
+      -0.26,
+      0,
+      0.66
+     ],
+     "color": "#334155",
+     "finish": "plastic"
+    },
+    {
+     "name": "arm2",
+     "shape": "box",
+     "size": [
+      0.04,
+      0.4,
+      0.04
+     ],
+     "at": [
+      0.26,
+      0,
+      0.66
+     ],
+     "color": "#334155",
+     "finish": "plastic"
+    }
+   ]
+  },
+  {
+   "id": "fiber_port",
+   "place": "data_hall",
+   "at": [
+    -1.0,
+    -0.2,
+    0
+   ],
+   "parts": [
+    {
+     "name": "cabinet",
+     "shape": "round_box",
+     "size": [
+      0.6,
+      0.5,
+      1.4
+     ],
+     "at": [
+      0,
+      0,
+      0.7
+     ],
+     "color": "#0f172a",
+     "finish": "metal"
+    },
+    {
+     "name": "panel",
+     "shape": "box",
+     "size": [
+      0.5,
+      0.02,
+      0.8
+     ],
+     "at": [
+      0,
+      -0.26,
+      0.9
+     ],
+     "color": "#1e293b",
+     "finish": "metal"
+    },
+    {
+     "name": "ports",
+     "shape": "box",
+     "size": [
+      0.06,
+      0.02,
+      0.04
+     ],
+     "at": [
+      -0.2,
+      -0.28,
+      1.1
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "repeat": {
+      "grid": [
+       6,
+       4
+      ],
+      "step": [
+       0.08,
+       0,
+       -0.1
+      ]
+     }
+    },
+    {
+     "name": "cable",
+     "shape": "tube",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f97316",
+     "finish": "plastic",
+     "points": [
+      [
+       0,
+       0,
+       1.4
+      ],
+      [
+       0,
+       0.3,
+       1.9
+      ],
+      [
+       1.5,
+       0.3,
+       2.3
+      ],
+      [
+       3.0,
+       0.2,
+       2.1
+      ]
+     ]
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.08
+     ],
+     "at": [
+      0,
+      -0.28,
+      1.25
+     ],
+     "color": "#22d3ee",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "INTERNET"
+    },
+    {
+     "name": "plinth",
+     "shape": "box",
+     "size": [
+      0.64,
+      0.54,
+      0.06
+     ],
+     "at": [
+      0,
+      0,
+      0.03
+     ],
+     "color": "#020617",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "chip_box",
+   "place": "data_hall",
+   "at": [
+    2.2,
+    -0.4,
+    0
+   ],
+   "parts": [
+    {
+     "name": "crate",
+     "shape": "round_box",
+     "size": [
+      0.6,
+      0.45,
+      0.35
+     ],
+     "at": [
+      0,
+      0,
+      0.18
+     ],
+     "color": "#334155",
+     "finish": "plastic"
+    },
+    {
+     "name": "lid_edge",
+     "shape": "box",
+     "size": [
+      0.62,
+      0.47,
+      0.03
+     ],
+     "at": [
+      0,
+      0,
+      0.36
+     ],
+     "color": "#475569",
+     "finish": "plastic"
+    },
+    {
+     "name": "chips",
+     "shape": "box",
+     "size": [
+      0.1,
+      0.1,
+      0.02
+     ],
+     "at": [
+      -0.18,
+      -0.1,
+      0.38
+     ],
+     "color": "#10b981",
+     "finish": "metal",
+     "repeat": {
+      "grid": [
+       4,
+       3
+      ],
+      "step": [
+       0.12,
+       0.1,
+       0
+      ]
+     }
+    },
+    {
+     "name": "pins",
+     "shape": "box",
+     "size": [
+      0.11,
+      0.11,
+      0.005
+     ],
+     "at": [
+      -0.18,
+      -0.1,
+      0.372
+     ],
+     "color": "#d4d4d8",
+     "finish": "chrome",
+     "repeat": {
+      "grid": [
+       4,
+       3
+      ],
+      "step": [
+       0.12,
+       0.1,
+       0
+      ]
+     }
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "at": [
+      0,
+      -0.24,
+      0.18
+     ],
+     "color": "#10b981",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "CHIPS"
+    },
+    {
+     "name": "handle",
+     "shape": "box",
+     "size": [
+      0.2,
+      0.04,
+      0.04
+     ],
+     "at": [
+      0,
+      -0.24,
+      0.3
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "forecast_board",
+   "place": "gov_lab",
+   "at": [
+    0.9,
+    2.2,
+    0
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "shape": "box",
+     "size": [
+      2.0,
+      0.06,
+      1.2
+     ],
+     "at": [
+      0,
+      0,
+      1.5
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "board",
+     "shape": "box",
+     "size": [
+      1.9,
+      0.02,
+      1.1
+     ],
+     "at": [
+      0,
+      -0.035,
+      1.5
+     ],
+     "color": "#f8fafc",
+     "finish": "plastic"
+    },
+    {
+     "name": "leg",
+     "shape": "box",
+     "size": [
+      0.05,
+      0.4,
+      0.9
+     ],
+     "at": [
+      -0.9,
+      0,
+      0.45
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "leg2",
+     "shape": "box",
+     "size": [
+      0.05,
+      0.4,
+      0.9
+     ],
+     "at": [
+      0.9,
+      0,
+      0.45
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.2
+     ],
+     "at": [
+      -0.45,
+      -0.05,
+      1.7
+     ],
+     "color": "#1d4ed8",
+     "finish": "matte",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "2028:"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.25
+     ],
+     "at": [
+      0.35,
+      -0.05,
+      1.7
+     ],
+     "color": "#dc2626",
+     "finish": "matte",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "12%"
+    },
+    {
+     "name": "graph",
+     "shape": "tube",
+     "size": [
+      0.03,
+      0.03,
+      0.03
+     ],
+     "at": [
+      0,
+      -0.05,
+      0
+     ],
+     "color": "#16a34a",
+     "finish": "matte",
+     "points": [
+      [
+       -0.8,
+       0,
+       1.05
+      ],
+      [
+       -0.3,
+       0,
+       1.15
+      ],
+      [
+       0.2,
+       0,
+       1.3
+      ],
+      [
+       0.7,
+       0,
+       1.55
+      ]
+     ]
+    },
+    {
+     "name": "tray",
+     "shape": "box",
+     "size": [
+      1.2,
+      0.08,
+      0.03
+     ],
+     "at": [
+      0,
+      -0.06,
+      0.92
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "va_sign",
+   "place": "va_queue",
+   "at": [
+    -6.2,
+    0.4,
+    0
+   ],
+   "parts": [
+    {
+     "name": "post",
+     "shape": "cylinder",
+     "size": [
+      0.1,
+      0.1,
+      2.4
+     ],
+     "at": [
+      0,
+      0,
+      1.2
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "post2",
+     "shape": "cylinder",
+     "size": [
+      0.1,
+      0.1,
+      2.4
+     ],
+     "at": [
+      1.6,
+      0,
+      1.2
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "board",
+     "shape": "round_box",
+     "size": [
+      2.0,
+      0.06,
+      0.7
+     ],
+     "at": [
+      0.8,
+      0,
+      2.2
+     ],
+     "color": "#15803d",
+     "finish": "plastic"
+    },
+    {
+     "name": "rim",
+     "shape": "round_box",
+     "size": [
+      2.06,
+      0.05,
+      0.76
+     ],
+     "at": [
+      0.8,
+      0.02,
+      2.2
+     ],
+     "color": "#f8fafc",
+     "finish": "plastic"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.2
+     ],
+     "at": [
+      0.8,
+      -0.05,
+      2.25
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "N. VIRGINIA"
+    },
+    {
+     "name": "base",
+     "shape": "box",
+     "size": [
+      0.3,
+      0.3,
+      0.1
+     ],
+     "at": [
+      0,
+      0,
+      0.05
+     ],
+     "color": "#57534e",
+     "finish": "plastic"
+    }
+   ]
+  },
+  {
+   "id": "restart_console",
+   "place": "plant_control",
+   "at": [
+    0.0,
+    1.6,
+    0
+   ],
+   "parts": [
+    {
+     "name": "desk",
+     "shape": "round_box",
+     "size": [
+      1.8,
+      0.8,
+      0.9
+     ],
+     "at": [
+      0,
+      0,
+      0.45
+     ],
+     "color": "#1e293b",
+     "finish": "metal"
+    },
+    {
+     "name": "top",
+     "shape": "box",
+     "size": [
+      1.8,
+      0.8,
+      0.04
+     ],
+     "at": [
+      0,
+      0,
+      0.92
+     ],
+     "color": "#334155",
+     "finish": "metal"
+    },
+    {
+     "name": "screen",
+     "shape": "box",
+     "size": [
+      0.9,
+      0.04,
+      0.5
+     ],
+     "at": [
+      0,
+      0.25,
+      1.25
+     ],
+     "color": "#22c55e",
+     "finish": "screen",
+     "rot": [
+      -10,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.12
+     ],
+     "at": [
+      0,
+      0.2,
+      1.32
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "RESTART"
+    },
+    {
+     "name": "lever",
+     "shape": "cylinder",
+     "size": [
+      0.05,
+      0.05,
+      0.35
+     ],
+     "at": [
+      0.6,
+      -0.15,
+      1.1
+     ],
+     "color": "#dc2626",
+     "finish": "metal",
+     "rot": [
+      -20,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "knob",
+     "shape": "sphere",
+     "size": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "at": [
+      0.6,
+      -0.2,
+      1.28
+     ],
+     "color": "#dc2626",
+     "finish": "plastic"
+    },
+    {
+     "name": "buttons",
+     "shape": "cylinder",
+     "size": [
+      0.06,
+      0.06,
+      0.02
+     ],
+     "at": [
+      -0.6,
+      -0.15,
+      0.95
+     ],
+     "color": "#facc15",
+     "finish": "glow",
+     "repeat": {
+      "grid": [
+       4,
+       1
+      ],
+      "step": [
+       0.12,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "side_table",
+   "place": "plant_control",
+   "at": [
+    -2.0,
+    1.0,
+    0
+   ],
+   "parts": [
+    {
+     "name": "top",
+     "shape": "round_box",
+     "size": [
+      0.8,
+      0.5,
+      0.04
+     ],
+     "at": [
+      0,
+      0,
+      0.72
+     ],
+     "color": "#a16207",
+     "finish": "plastic"
+    },
+    {
+     "name": "leg",
+     "shape": "cylinder",
+     "size": [
+      0.04,
+      0.04,
+      0.7
+     ],
+     "at": [
+      -0.32,
+      -0.18,
+      0.35
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "leg2",
+     "shape": "cylinder",
+     "size": [
+      0.04,
+      0.04,
+      0.7
+     ],
+     "at": [
+      0.32,
+      -0.18,
+      0.35
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "leg3",
+     "shape": "cylinder",
+     "size": [
+      0.04,
+      0.04,
+      0.7
+     ],
+     "at": [
+      -0.32,
+      0.18,
+      0.35
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "leg4",
+     "shape": "cylinder",
+     "size": [
+      0.04,
+      0.04,
+      0.7
+     ],
+     "at": [
+      0.32,
+      0.18,
+      0.35
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "pen",
+     "shape": "cylinder",
+     "size": [
+      0.015,
+      0.015,
+      0.14
+     ],
+     "at": [
+      0.25,
+      0.1,
+      0.75
+     ],
+     "color": "#111827",
+     "finish": "plastic",
+     "rot": [
+      0,
+      90,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "contract",
+   "place": "plant_control",
+   "at": [
+    -2.0,
+    0.95,
+    0.74
+   ],
+   "parts": [
+    {
+     "name": "page",
+     "shape": "box",
+     "size": [
+      0.3,
+      0.4,
+      0.01
+     ],
+     "at": [
+      0,
+      0,
+      0.005
+     ],
+     "color": "#f8fafc",
+     "finish": "matte"
+    },
+    {
+     "name": "page2",
+     "shape": "box",
+     "size": [
+      0.3,
+      0.4,
+      0.01
+     ],
+     "at": [
+      0.01,
+      0.01,
+      0.015
+     ],
+     "color": "#f1f5f9",
+     "finish": "matte"
+    },
+    {
+     "name": "lines",
+     "shape": "box",
+     "size": [
+      0.2,
+      0.01,
+      0.002
+     ],
+     "at": [
+      0,
+      -0.1,
+      0.021
+     ],
+     "color": "#94a3b8",
+     "finish": "matte",
+     "repeat": {
+      "grid": [
+       1,
+       6
+      ],
+      "step": [
+       0,
+       0.04,
+       0
+      ]
+     }
+    },
+    {
+     "name": "seal",
+     "shape": "cylinder",
+     "size": [
+      0.06,
+      0.06,
+      0.006
+     ],
+     "at": [
+      0.08,
+      0.14,
+      0.022
+     ],
+     "color": "#dc2626",
+     "finish": "plastic"
+    },
+    {
+     "name": "signature",
+     "shape": "box",
+     "size": [
+      0.12,
+      0.01,
+      0.002
+     ],
+     "at": [
+      -0.04,
+      0.15,
+      0.022
+     ],
+     "color": "#1d4ed8",
+     "finish": "matte"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.05
+     ],
+     "at": [
+      0,
+      -0.16,
+      0.03
+     ],
+     "color": "#111827",
+     "finish": "matte",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "DEAL"
+    }
+   ]
+  },
+  {
+   "id": "tmi_sign",
+   "place": "nuclear_site",
+   "at": [
+    -5.0,
+    0.2,
+    0
+   ],
+   "parts": [
+    {
+     "name": "post",
+     "shape": "box",
+     "size": [
+      0.16,
+      0.16,
+      1.6
+     ],
+     "at": [
+      -1.0,
+      0,
+      0.8
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "post2",
+     "shape": "box",
+     "size": [
+      0.16,
+      0.16,
+      1.6
+     ],
+     "at": [
+      1.0,
+      0,
+      0.8
+     ],
+     "color": "#475569",
+     "finish": "metal"
+    },
+    {
+     "name": "board",
+     "shape": "round_box",
+     "size": [
+      2.6,
+      0.08,
+      0.8
+     ],
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "color": "#1e3a8a",
+     "finish": "plastic"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.2
+     ],
+     "at": [
+      0,
+      -0.06,
+      1.82
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "THREE MILE"
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.2
+     ],
+     "at": [
+      0,
+      -0.06,
+      1.55
+     ],
+     "color": "#f8fafc",
+     "finish": "matte",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "ISLAND"
+    },
+    {
+     "name": "base",
+     "shape": "box",
+     "size": [
+      2.4,
+      0.4,
+      0.15
+     ],
+     "at": [
+      0,
+      0,
+      0.08
+     ],
+     "color": "#57534e",
+     "finish": "plastic"
+    }
+   ]
+  },
+  {
+   "id": "porch_bench",
+   "place": "neighbourhood",
+   "at": [
+    -0.4,
+    -1.7,
+    0
+   ],
+   "parts": [
+    {
+     "name": "seat",
+     "shape": "box",
+     "size": [
+      1.4,
+      0.45,
+      0.06
+     ],
+     "at": [
+      0,
+      0,
+      0.45
+     ],
+     "color": "#92400e",
+     "finish": "matte"
+    },
+    {
+     "name": "back",
+     "shape": "box",
+     "size": [
+      1.4,
+      0.05,
+      0.4
+     ],
+     "at": [
+      0,
+      0.22,
+      0.75
+     ],
+     "color": "#92400e",
+     "finish": "matte"
+    },
+    {
+     "name": "leg",
+     "shape": "box",
+     "size": [
+      0.06,
+      0.4,
+      0.45
+     ],
+     "at": [
+      -0.62,
+      0,
+      0.22
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "leg2",
+     "shape": "box",
+     "size": [
+      0.06,
+      0.4,
+      0.45
+     ],
+     "at": [
+      0.62,
+      0,
+      0.22
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "arm",
+     "shape": "box",
+     "size": [
+      0.06,
+      0.45,
+      0.25
+     ],
+     "at": [
+      -0.7,
+      0,
+      0.6
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    },
+    {
+     "name": "arm2",
+     "shape": "box",
+     "size": [
+      0.06,
+      0.45,
+      0.25
+     ],
+     "at": [
+      0.7,
+      0,
+      0.6
+     ],
+     "color": "#1f2937",
+     "finish": "metal"
+    }
+   ]
+  },
+  {
+   "id": "chat_screen",
+   "place": "chat_office",
+   "at": [
+    0.2,
+    1.2,
+    0.78
+   ],
+   "parts": [
+    {
+     "name": "base",
+     "shape": "round_box",
+     "size": [
+      0.5,
+      0.34,
+      0.02
+     ],
+     "at": [
+      0,
+      0,
+      0.01
+     ],
+     "color": "#94a3b8",
+     "finish": "metal"
+    },
+    {
+     "name": "keys",
+     "shape": "box",
+     "size": [
+      0.44,
+      0.22,
+      0.006
+     ],
+     "at": [
+      0,
+      -0.03,
+      0.023
+     ],
+     "color": "#1f2937",
+     "finish": "plastic"
+    },
+    {
+     "name": "lid",
+     "shape": "round_box",
+     "size": [
+      0.5,
+      0.02,
+      0.32
+     ],
+     "at": [
+      0,
+      0.17,
+      0.17
+     ],
+     "color": "#94a3b8",
+     "finish": "metal",
+     "rot": [
+      -12,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "screen",
+     "shape": "box",
+     "size": [
+      0.45,
+      0.01,
+      0.27
+     ],
+     "at": [
+      0,
+      0.155,
+      0.17
+     ],
+     "color": "#0ea5e9",
+     "finish": "screen",
+     "rot": [
+      -12,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "text",
+     "shape": "text",
+     "size": [
+      0.1,
+      0.1,
+      0.05
+     ],
+     "at": [
+      0,
+      0.14,
+      0.22
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "text": "ASK AI..."
+    },
+    {
+     "name": "bubble_q",
+     "shape": "round_box",
+     "size": [
+      0.18,
+      0.005,
+      0.05
+     ],
+     "at": [
+      -0.08,
+      0.145,
+      0.12
+     ],
+     "color": "#f8fafc",
+     "finish": "glow",
+     "rot": [
+      -12,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "bubble_a",
+     "shape": "round_box",
+     "size": [
+      0.22,
+      0.005,
+      0.06
+     ],
+     "at": [
+      0.07,
+      0.145,
+      0.06
+     ],
+     "color": "#a7f3d0",
+     "finish": "glow",
+     "rot": [
+      -12,
+      0,
+      0
+     ]
+    }
+   ],
+   "parent": "office_desk"
+  }
+ ],
+ "cast": [
+  {
+   "id": "omni",
+   "kind": "robot",
+   "place": "data_hall",
+   "at": [
+    -4.0,
+    -1.0
+   ],
+   "role": "OmniteK's mascot, the host"
+  },
+  {
+   "id": "tech",
+   "kind": "person",
+   "place": "data_hall",
+   "at": [
+    1.8,
+    -1.0
+   ],
+   "role": "data center technician",
+   "look": {
+    "outfit": "vest",
+    "hair_style": "short",
+    "hair": "#1f2937",
+    "skin": "#c68e6a",
+    "gear": [
+     "headset"
+    ]
+   }
+  },
+  {
+   "id": "serverbot",
+   "kind": "robot",
+   "place": "kitchen",
+   "at": [
+    0.6,
+    -0.5
+   ],
+   "role": "a server robot hunting for power",
+   "look": {
+    "body": "tall",
+    "head": "box",
+    "face": "visor",
+    "color": "#334155",
+    "trim": "#a78bfa",
+    "gear": [
+     "crate_back"
+    ]
+   }
+  },
+  {
+   "id": "user",
+   "kind": "person",
+   "place": "chat_office",
+   "at": [
+    -0.4,
+    0.4
+   ],
+   "role": "an office worker asking a chatbot",
+   "look": {
+    "outfit": "hoodie",
+    "hair_style": "bun",
+    "hair": "#7c2d12",
+    "skin": "#f1c27d",
+    "pants": "#1e3a8a"
+   }
+  },
+  {
+   "id": "researcher",
+   "kind": "person",
+   "place": "gov_lab",
+   "at": [
+    -0.4,
+    1.4
+   ],
+   "role": "a government energy researcher",
+   "look": {
+    "outfit": "labcoat",
+    "hair_style": "curly",
+    "hair": "#111827",
+    "skin": "#8d5524",
+    "glasses": true
+   }
+  },
+  {
+   "id": "exec",
+   "kind": "person",
+   "place": "plant_control",
+   "at": [
+    -2.8,
+    0.2
+   ],
+   "role": "a big tech executive signing a deal",
+   "look": {
+    "outfit": "suit",
+    "hair_style": "short",
+    "hair": "#d4d4d8",
+    "skin": "#e0ac69",
+    "pants": "#111827"
+   }
+  }
+ ],
+ "extras": [
+  {
+   "id": "crew",
+   "place": "data_hall",
+   "kind": "person",
+   "count": 2,
+   "activity": "work",
+   "area": [
+    -6,
+    3.5,
+    6,
+    6.5
+   ],
+   "look": {
+    "outfit": "vest",
+    "hair_style": "short"
+   }
+  }
+ ]
+}
