@@ -135,12 +135,6 @@ class Visuals(unittest.TestCase):
         self.assertEqual(sc[2]["visual"]["to"], 3)
         self.assertEqual(sc[3]["visual"]["converted_from"], "stat")
 
-    def test_one_short_run_kept(self):
-        flags = [True] * 2 + [False] + [True] * 9 + [False, True]
-        sc = [{"short": f} for f in flags]
-        self.assertEqual(writer.pick_short(sc), 6)
-        self.assertEqual([i for i, s in enumerate(sc) if s["short"]], [3, 4, 5, 6, 7, 8])
-        self.assertEqual(writer.pick_short([{"short": False}]), 0)
 
     def test_prompt_menu_lists_icons_and_poses(self):
         menu = scenes.prompt_menu()
@@ -285,111 +279,33 @@ class FakeGemini:
         return self.fixed_reply if (self.fixed_reply and self.passes[-1] == "edit") else self.scenes_reply
 
 
-class Script(unittest.TestCase):
-    def test_four_passes_and_clean_output(self):
-        reply = {"notes": [], "scenes": [
-            scene("A small model guesses ahead.", {"type": "title", "text": "Spec decoding"}),
-            scene("It made generation 2.5x faster in tests.", {"type": "stat", "value": "2.5x", "label": "faster"}, ["F2", "F99"]),
-            scene("The big model checks the guess.", {"type": "hologram"}, ["F3"], beat="Checking", short=True),
-        ]}
-        gem = FakeGemini(reply)
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=gem, rng=random.Random(1))
-        self.assertEqual(gem.passes, ["outline", "scenes", "check", "edit", "expand"])   # far too short, so it expands
-        self.assertEqual([s["id"] for s in out["scenes"]], ["N1", "N2", "N3"])
-        self.assertEqual(out["scenes"][1]["facts"], ["F2"])                   # unknown fact id dropped
-        self.assertEqual(out["scenes"][2]["visual"]["type"], "character")     # broken visual repaired
-        self.assertEqual(out["chapters"], ["How it works"])               # chapters come from the outline's sections
-        self.assertIn("Sources:", out["description"])
-        self.assertTrue(any("Length" in i for i in out["issues"]))          # far too short for 1 minute
-
-    def test_one_scene_pass_per_section(self):
-        gem = FakeGemini({"notes": [], "scenes": [scene("word " * 60, {"type": "title", "text": "x"})]})
-        two = lambda prompt, **kw: ({"title": "T", "hook": "h", "payoff": "p", "beats": [
-            {"title": "Problem", "goal": "g", "facts": ["F1"]}, {"title": "Fix", "goal": "g", "facts": ["F3"]}]}
-            if "Plan the episode" in prompt else gem(prompt, **kw))
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=two, rng=random.Random(1))
-        self.assertEqual(gem.passes.count("scenes"), 2)
-        self.assertEqual(out["chapters"], ["Problem", "Fix"])
-        self.assertEqual([s["id"] for s in out["scenes"]], ["N1", "N2"])
-
-    def test_a_pass_that_drops_scenes_is_ignored(self):
-        many = {"notes": [], "scenes": [scene(f"Point {i} " + "word " * 20, {"type": "title", "text": "x"}) for i in range(5)]}
-        merged = {"notes": [], "scenes": [scene("All in one.", {"type": "title", "text": "x"})]}
-        gem = FakeGemini(many, fixed_reply=merged)              # the edit pass tries to merge everything
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=gem, rng=random.Random(1))
-        self.assertEqual(len(out["scenes"]), 5)
-
-    def test_expansion_kept_only_if_longer(self):
-        short = {"notes": [], "scenes": [scene("A small model guesses ahead.", {"type": "title", "text": "x"})]}
-        longer = {"notes": [], "scenes": [scene("A small model guesses ahead, like a fast intern drafting an "
-                                                "email that a careful editor then checks in one read.", {"type": "title", "text": "x"})]}
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=FakeGemini(short, expand_reply=longer), rng=random.Random(1))
-        self.assertIn("intern", out["scenes"][0]["narration"])
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=FakeGemini(longer, expand_reply=short), rng=random.Random(1))
-        self.assertIn("intern", out["scenes"][0]["narration"])
-
-    def test_no_expansion_when_long_enough(self):
-        reply = {"notes": [], "scenes": [scene("word " * 160, {"type": "title", "text": "x"})]}
-        gem = FakeGemini(reply)
-        writer.write(TOPIC, SHEET, minutes=1, chat_json=gem, rng=random.Random(1))
-        self.assertNotIn("expand", gem.passes)
-
-    def test_invented_numbers_get_one_repair_then_flagged(self):
-        bad = {"notes": [], "scenes": [scene("It made it 9000% faster.", {"type": "title", "text": "x"})]}
-        still_bad = {"notes": [], "scenes": [scene("It made it 4321% faster.", {"type": "title", "text": "x"})]}
-        gem = FakeGemini(bad, repair_reply=still_bad)
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=gem, rng=random.Random(1))
-        self.assertIn("repair", gem.passes)
-        self.assertTrue(any("4321%" in i for i in out["issues"]))
-
-    def test_repair_fixes_numbers(self):
-        bad = {"notes": [], "scenes": [scene("It made it 9000% faster.", {"type": "title", "text": "x"})]}
-        good = {"notes": [], "scenes": [scene("It made generation 2.5x faster in tests.", {"type": "title", "text": "x"})]}
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=FakeGemini(bad, repair_reply=good), rng=random.Random(1))
-        self.assertFalse(any("not in the fact sheet" in i for i in out["issues"]))
+class WriterHelpers(unittest.TestCase):
+    """The helpers the Short's writer shares (script/writer.py)."""
 
     def test_small_counts_and_fact_sheet_numbers_are_fine(self):
         self.assertEqual(writer.unsupported_numbers("Three steps: 1, 2, 3. It was 2.5x faster.", SHEET), set())
         self.assertEqual(writer.unsupported_numbers("Launched in 2019 with 70% gains.", SHEET), {"2019", "70%"})
 
-    def test_cliches_flagged_and_structures_rotate(self):
-        reply = {"notes": [], "scenes": [scene("Let's dive in to this game-changer.", {"type": "title", "text": "x"})]}
-        out = writer.write(TOPIC, SHEET, minutes=1, chat_json=FakeGemini(reply), rng=random.Random(1))
-        self.assertTrue(any("cliché" in i for i in out["issues"]))
-        for _ in range(20):
-            self.assertNotIn(writer.pick_structure(["x_vs_y", "under_the_hood"]), ("x_vs_y", "under_the_hood"))
-
-    def test_fact_sheet_goes_in_marked_untrusted(self):
-        gem = mock.Mock(side_effect=FakeGemini({"notes": [], "scenes": [scene("x", {"type": "title", "text": "x"})]}))
-        writer.write(TOPIC, SHEET, minutes=1, chat_json=gem, rng=random.Random(1))
-        self.assertTrue(all("<untrusted_source" in c.args[0] for c in gem.call_args_list[:3]))
 
 
 # ============================================================
 # EPISODES
 # ============================================================
 
-def fake_script(**extra):
-    base = {"title": "Spec decoding", "structure": "under_the_hood", "hook": "h", "payoff": "p",
-            "scenes": [{"id": "N1", "beat": "b", "narration": "n", "facts": [], "short": False,
-                        "visual": {"type": "title", "text": "t"}}],
-            "chapters": ["b"], "words": 1000, "est_minutes": 6.7, "issues": [], "description": "d",
-            "sources": SHEET["sources"]}
-    base.update(extra)
-    return base
-
 
 class Episodes(TempData):
     def setUp(self):
         super().setUp()
-        settings.set_value("format", "long")            # these tests cover the long-video script flow
+        # the daily runner's own behaviour (claiming, approval, retries, rewrites), on the 3D Short flow
         store.write("episodes/2026-12-02.json", {"date": "2026-12-02", "status": "topic_picked", "topic": TOPIC})
         telegram.claim_owner(42)
 
     def produce(self, **kw):
+        from script import film_writer, reel_writer
         with mock.patch.object(gather, "gather", return_value=([{"id": "S1"}], [])), \
              mock.patch.object(factsheet, "build", return_value=SHEET), \
-             mock.patch.object(writer, "write", return_value=fake_script(**kw)):
+             mock.patch.object(reel_writer, "write_short", return_value=fake_short()), \
+             mock.patch.object(film_writer, "add_film", return_value=[]):
             return runner.produce("2026-12-02", fetch=None, now=1000, notify=bot.send_script)
 
     def test_due_and_claim_once(self):
@@ -405,7 +321,7 @@ class Episodes(TempData):
         self.assertTrue(store.read("episodes/2026-12-02/factsheet.json"))
         self.assertTrue(store.path("episodes/2026-12-02/script.txt").is_file())
         msg = [p for m, p in self.sent if m == "sendMessage"][-1]
-        self.assertIn("Script ready", msg["text"])
+        self.assertIn("script ready", msg["text"])                          # "Short script ready: ..."
         self.assertEqual([b["callback_data"] for b in msg["reply_markup"]["inline_keyboard"][0]],
                          ["sc|2026-12-02|ok", "sc|2026-12-02|re", "sc|2026-12-02|x"])
         self.assertTrue(any(m == "doc" for m, _ in self.sent))

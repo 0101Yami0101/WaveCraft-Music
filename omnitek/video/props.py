@@ -5,22 +5,6 @@ the theme, the chapters and the narration file name.
 """
 
 
-def build(script: dict, timeline: dict, theme: dict, audio_name: str | None = "voice.wav") -> dict:
-    placed = {s["id"]: s for s in timeline["scenes"]}
-    scenes = []
-    for s in script["scenes"]:
-        p = placed[s["id"]]
-        scenes.append({"id": s["id"], "visual": s["visual"], "narration": s["narration"],
-                       "start_frame": p["start_frame"], "frames": p["frames"]})
-    return {
-        "title": script["title"],
-        "theme": theme,
-        "audio": audio_name,
-        "timeline": {"fps": timeline["fps"], "total_frames": timeline["total_frames"]},
-        "scenes": scenes,
-        "chapters": timeline["chapters"],
-    }
-
 
 def build_reel(script: dict, timeline: dict, theme: dict, audio_name: str | None = "voice.wav",
                aspect: str = "landscape", words: dict | None = None, objects: dict | None = None,

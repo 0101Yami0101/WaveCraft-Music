@@ -96,14 +96,6 @@ class ThemesAndProps(unittest.TestCase):
             self.assertEqual(t["accent"], themes.BRAND["accent"])            # always the brand cyan
             recent.append(t)
 
-    def test_props_place_scenes(self):
-        tl = timeline.build(SCRIPT, DUR)
-        p = props.build(SCRIPT, tl, themes.roll(rng=random.Random(1)))
-        self.assertEqual([s["id"] for s in p["scenes"]], ["N1", "N2", "N3"])
-        self.assertEqual(p["timeline"]["total_frames"], tl["total_frames"])
-        self.assertEqual(p["scenes"][1]["visual"]["value"], "2x")
-        self.assertEqual(p["audio"], "voice.wav")
-
 
 class ModelPinning(unittest.TestCase):
     def test_mismatched_model_file_is_refused(self):

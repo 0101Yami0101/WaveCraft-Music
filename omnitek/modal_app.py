@@ -782,27 +782,6 @@ def preview():
 # PHASE 2 TEST RUN (borrowed Gemini key, nothing saved or sent)
 # ============================================================
 
-@app.function(image=app_image, secrets=borrowed, timeout=3600)     # no Volume: a dry run leaves no trace
-def _script_test(title: str, pitch: str, urls: list[str], sheet: dict | None = None, minutes: float = 0) -> dict:
-    _gemini_only()
-    import tempfile
-
-    import config
-
-    config.DATA_DIR = tempfile.mkdtemp()
-    from research import factsheet, gather
-    from script import writer
-
-    topic = {"title": title, "pitch": pitch,
-             "sources": [{"url": u, "title": "", "source": "test"} for u in urls]}
-    notes = []
-    if sheet is None:                      # a saved fact sheet skips the research (cheaper re-tests)
-        sources, notes = gather.gather(topic, _fetch_texts)
-        sheet = factsheet.build(topic, sources)
-    script = writer.write(topic, sheet, **({"minutes": minutes} if minutes else {}))
-    return {"notes": notes, "sheet": sheet, "script": script, "readable": writer.as_readable(script)}
-
-
 @app.function(image=app_image, secrets=borrowed, timeout=1800)     # no Volume: a dry run leaves no trace
 def _short_test(title: str, sheet: dict, seconds: int, tone: str) -> dict:
     _gemini_only()
@@ -917,39 +896,6 @@ def pipeline_test(saved_short: str = "data/test_scripts/what-is-speculative-deco
         full = os.path.join(_HERE, "data", "test_videos", f"pipeline-full-{time.strftime('%m%d-%H%M')}.mp4")
         _fetch_render({"path": ep["video"]}, full)
         print(f"Full resolution -> {full}")
-
-
-@app.local_entrypoint()
-def script_test(title: str = "What is speculative decoding?", pitch: str = "", urls: str = "",
-                sheet: str = "", minutes: float = 0, suffix: str = ""):
-    """
-    Research + script with the real Gemini (borrowed key); prints a summary, saves the script locally.
-    --sheet data/test_scripts/x.json reuses that run's fact sheet (no research); --minutes sets the length.
-    """
-    import json
-    saved = None
-    if sheet:
-        with open(os.path.join(_HERE, sheet), encoding="utf-8") as fh:
-            saved = json.load(fh)["sheet"]
-        title = saved.get("topic") or title
-    out = _script_test.remote(title, pitch, [u for u in urls.split(",") if u], saved, minutes)
-    sheet, script = out["sheet"], out["script"]
-    print(f"\nSources used ({len(sheet['sources'])}):")
-    for s in sheet["sources"]:
-        print(f"  {s['id']} [{s['origin']}] {s['url'][:100]}")
-    if out["notes"]:
-        print("Skipped: " + "; ".join(out["notes"])[:600])
-    print(f"Fact sheet: {len(sheet['facts'])} sourced facts")
-    folder = os.path.join(_HERE, "data", "test_scripts")
-    os.makedirs(folder, exist_ok=True)
-    name = os.path.join(folder, "".join(c if c.isalnum() else "-" for c in title.lower())[:60].strip("-") + suffix + ".txt")
-    with open(name, "w", encoding="utf-8") as fh:
-        fh.write(out["readable"])
-    with open(name[:-4] + ".json", "w", encoding="utf-8") as fh:        # for video_test
-        json.dump({"script": script, "sheet": sheet}, fh, ensure_ascii=False, indent=1)
-    print(f"Script: {script['words']} words, ~{script['est_minutes']} min, {len(script['scenes'])} scenes, "
-          f"structure {script['structure']}; {len(script['issues'])} issue(s) flagged")
-    print(f"Readable script saved to {name}")
 
 
 # ============================================================
@@ -1789,8 +1735,9 @@ def render_episode(script: dict, wavs: dict, durations: dict, theme: dict, save_
         (public / f"brand_{name}.png").write_bytes(Path(f"/root/brand/logo_{name}.png").read_bytes())
     for name, data in (assets or {}).items():
         (public / Path(name).name).write_bytes(data)          # our own generated or intake-cleaned files
-    built = (props.build_reel(script, tl, theme, aspect=aspect, words=words, objects=objects, scenes=scenes) if reel
-             else props.build(script, tl, theme))
+    if not reel:                             # the widescreen 2D episodes are gone (2026-12-25)
+        raise ValueError("render_episode plays reel scripts only")
+    built = props.build_reel(script, tl, theme, aspect=aspect, words=words, objects=objects, scenes=scenes)
     effects = None
     if reel:
         from voice import sfx
@@ -1947,27 +1894,7 @@ def _film_preview(path: str) -> bytes:
 def _make_video(key: str, script: dict) -> dict:
     """An approved script -> narration (the settings' voice) -> full-resolution video on the Volume, plus a small
     preview for Telegram. Runs inside produce(); the voice and render happen in their own containers."""
-    from services import settings, store
-    from video import themes
-
-    if script.get("format") == "short":           # every Short is a 3D film (the 2D reels are gone, 2026-12-25)
-        return _make_film(key, script)
-    reel = script                                     # long videos: Phase 5 wires their media and thumbnail here
-    spoken = narrate(reel, voice=settings.get("voice"), tone=settings.get("tone"), speed=settings.get("voice_speed"),
-                     lock=settings.get("voice_lock"), captions=False)
-    track = None
-    recent = store.read("themes/recent.json", default=[]) or []
-    theme = themes.roll(recent)
-    store.write("themes/recent.json", (recent + [{"name": theme["name"], "motif": theme["motif"]}])[-6:])
-    out = render_episode.remote(reel, spoken["wavs"], spoken["durations"], theme, save_as=f"episodes/{key}/video.mp4",
-                                aspect="landscape", words=spoken.get("words"), preview=True, objects={}, scenes={},
-                                music=None)
-    thumb, note = None, ""
-    from voice import music as music_lib
-    return {"path": out["path"], "seconds": out["timeline"]["seconds"], "preview": out.get("preview"),
-            "voice": spoken.get("model"), "thumb": thumb, "note": note,
-            "music": {"slug": track["slug"], "title": track["title"], "mood": track["mood"], "isrc": track.get("isrc", ""),
-                      "credit": music_lib.credit(track)} if track else None}
+    return _make_film(key, script)                    # every video is a 3D Short (2D reels and long videos gone)
 
 
 def _upload(key: str, script: dict, ep: dict) -> dict:
@@ -3554,7 +3481,7 @@ def _film_script_job(key: str) -> str:
     ep, sheet = runner.episode(key), store.read(f"episodes/{key}/factsheet.json")
     recent = store.read("series/recent.json", default=[]) or []
     try:
-        script = reel_writer.write_short(ep["topic"], sheet, film=True)
+        script = reel_writer.write_short(ep["topic"], sheet)
         script.update(format="short", structure="short")
         script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
     finally:
@@ -3628,7 +3555,7 @@ def _film_topic_test(title: str, key: str, film_app: str = FILM_TEST_APP) -> dic
         sources, notes = gather.gather(topic, _fetch_texts, grounding=settings.get("search_grounding") == "on",
                                        chat_json=llm.tiered("light"), now=time.time())
         sheet = factsheet.build(topic, sources)
-        script = reel_writer.write_short(topic, sheet, film=True)
+        script = reel_writer.write_short(topic, sheet)
         script.update(format="short", structure="short")
         script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
     finally:

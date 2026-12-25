@@ -10,8 +10,8 @@ An episode from picked topic to finished video:
     any step can end in "failed" (retried from the stage that failed, up to MAX_ATTEMPTS, an hour apart),
     or "skipped" by you.
 
-The setting "format" decides what a publishing day makes: "short" (default: a vertical Short written as reel
-beats by script/reel_writer.py) or "long" (the widescreen explainer, script/writer.py).
+Every publishing day makes one 3D Short: lines written by script/reel_writer.py, filmed by script/film_writer.py.
+(The 2D reels and the widescreen long explainers are gone, 2026-12-25.)
 
 tick() (every 30 min) finds work that's due and claims it before starting
 it, so two runs never work on the same episode; a run that died mid-way is
@@ -89,12 +89,6 @@ def claim(key: str, now: float) -> bool:
     return True
 
 
-def recent_structures(limit: int = 4) -> list[str]:
-    done = [e for e in all_episodes() if e.get("structure")]
-    done.sort(key=lambda e: e.get("script_at", 0))
-    return [e["structure"] for e in done[-limit:]]
-
-
 def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=None, grounding: bool = True) -> dict:
     """Research (if not done yet) and write the script, or prepare the one you sent; then ask for approval."""
     now = time.time() if now is None else now
@@ -104,10 +98,10 @@ def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=No
         sheet = None if own else _research(key, ep, fetch, now, chat_json, grounding)
         ep.update(status="scripting", started_at=time.time() if now is None else now)
         _save(ep)
-        fmt = "short" if own else settings.get("format")
+        fmt = "short"                                 # every video is a 3D Short (2026-12-25)
         if own:
             script, readable = _own_script(key, ep, chat_json)
-        elif fmt == "short":
+        else:
             from script import reel_writer
             # every Short is a 3D film (the 2D reels are gone, 2026-12-25): lines written for the film, then filmed
             script = reel_writer.write_short(ep["topic"], sheet, tone=settings.get("tone"),
@@ -116,13 +110,6 @@ def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=No
             from script import film_writer
             script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
             readable = reel_writer.as_readable(script)
-        else:
-            from script import writer
-            script = writer.write(ep["topic"], sheet, minutes=settings.get("video_minutes"), tone=settings.get("tone"),
-                                  recent_structures=recent_structures(), note=ep.get("rewrite_note", ""),
-                                  chat_json=chat_json)
-            script["format"] = "long"
-            readable = writer.as_readable(script)
         store.write(f"episodes/{key}/script.json", script)
         store.path(f"episodes/{key}/script.txt").write_text(readable, encoding="utf-8")
 

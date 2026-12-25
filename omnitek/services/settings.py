@@ -33,9 +33,6 @@ class Setting:
 SETTINGS = {s.name: s for s in [
     Setting("publish_days", "OMNITEK_PUBLISH_DAYS", "mon,tue,wed,thu,fri,sat,sun", "days",
             "Days a video is made (topics are suggested on these days). Daily Shorts by default (owner, 2026-12-04)."),
-    Setting("format", "OMNITEK_FORMAT", "short", "choice",
-            "What a publishing day makes: short (a vertical Short, ~50 s) or long (a widescreen explainer).",
-            options=("short", "long")),
     Setting("topic_pick_hours", "OMNITEK_TOPIC_PICK_HOURS", 3, "int",
             "Hours to pick a topic before the top suggestion is taken automatically.", low=0, high=48),
     Setting("suggestions", "OMNITEK_SUGGESTIONS", 3, "int",
@@ -56,8 +53,6 @@ SETTINGS = {s.name: s for s in [
     Setting("script_approve_hours", "OMNITEK_SCRIPT_APPROVE_HOURS", 6, "int",
             "Hours to approve a script before it's approved automatically (0 = no approval step).",
             low=0, high=72),
-    Setting("video_minutes", "OMNITEK_VIDEO_MINUTES", 7, "int",
-            "Target length of a long video, in minutes.", low=3, high=15),
     Setting("search_grounding", "OMNITEK_SEARCH_GROUNDING", "off", "onoff",
             "Let research use Google Search (through Gemini) to find more sources. Off: the free Gemini tier always "
             "refuses it (a wasted call per video); turn on with a billed key."),
