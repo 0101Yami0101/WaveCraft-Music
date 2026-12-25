@@ -65,11 +65,30 @@ def setup(scene):
     return cam, aim, shaker
 
 
+def _own(ids, reg):
+    """The shot's subjects' own surfaces, and whatever they hold or carry: the judge's gavel, raised in his hand in
+    front of his chest, counted as something blocking him from every front angle, and the camera filmed him from
+    behind (2026-12-25). Held things hang from the hand (children of its root); carried ones ride at its grips."""
+    names = {o.name for i in ids if i in reg for o in reg[i]["parts"]}
+    roots = [reg[i]["root"] for i in ids if i in reg and reg[i].get("kind") == "character"]
+    if not roots:
+        return names
+    kids = {c for r in roots for c in r.children_recursive}
+    grips = [g.matrix_world.translation for r in roots for g in r.children_recursive if g.name.endswith((".gripA", ".gripB"))]
+    for k, e in reg.items():
+        if k in ids or e.get("kind") == "character":
+            continue
+        r_ = e["root"]
+        if r_ in kids or any((r_.matrix_world.translation - g).length < 0.3 for g in grips):
+            names.update(o.name for o in e.get("parts", []))
+    return names
+
+
 def _blocked(target, pos, ids, reg):
     """Is something other than the shot's subjects between the camera and its subject?"""
     scene = bpy.context.scene
     dg = bpy.context.evaluated_depsgraph_get()
-    mine = {o.name for i in ids for o in reg[i]["parts"]}
+    mine = _own(ids, reg)
     d = pos - target
     dist = d.length
     if dist < 0.3:
@@ -123,12 +142,15 @@ def _work_hidden(a, el, dist, ids, reg, frames, s):
     return n
 
 
+HITS: list = []           # what blocked the last views checked (named in the SIDEON log line)
+
+
 def _blocked_close(target, pos, ids, reg):
     """Like _blocked, but from right at the body: steps past the character's own surfaces and reports anything
     else on the way to the camera - a desk 5 cm in front of her was skipped by the 15 cm head start (2026-12-24)."""
     scene = bpy.context.scene
     dg = bpy.context.evaluated_depsgraph_get()
-    mine = {o.name for i in ids for o in reg[i]["parts"]}
+    mine = _own(ids, reg)
     d = pos - target
     dist = d.length
     if dist < 0.3:
@@ -146,6 +168,7 @@ def _blocked_close(target, pos, ids, reg):
                                                      "dust.", "weather.")):
             start = loc + n * 0.005
             continue
+        HITS.append(obj.name)
         return True
     return False
 
@@ -232,7 +255,13 @@ def _count_blocked(a, el, dist, ids, reg, frames, heights=(0.12, 0.28, 0.44, 0.6
             lo, hi = _union(reg, ids, f)
             centre = (lo + hi) / 2
             pos = centre + Vector((math.sin(a) * math.cos(el), -math.cos(a) * math.cos(el), math.sin(el))) * dist
-            blocked += _blocked(centre, pos, ids, reg)
+            # the middle ray starts where the body check looks: asked for the upper body only (a person at a desk),
+            # the box's middle is its waist, below the desk top, and the desk "blocked" the judge from every front
+            # angle although his chest and head were in plain view (2026-12-25)
+            mid = centre.copy()
+            if all(reg[i].get("kind") == "character" for i in ids if i in reg):
+                mid.z = lo.z + max(0.5, min(heights)) * (hi.z - lo.z)
+            blocked += _blocked(mid, pos, ids, reg)
             # each subject on its own too: the group's middle was clear while a panel hid the switch the
             # researcher was at (2026-12-23)
             for i in ids[:3]:
@@ -288,9 +317,16 @@ def _clear_side_all(az, el, dist, ids, reg, frames, swings=None):
     """The azimuth nearest the planned one with the fewest moments where something blocks the subject, checked
     at the start, middle and end of the shot (a character walking in front halfway through counts)."""
     best = None
+    people = bool(ids) and all(reg[i].get("kind") == "character" for i in ids if i in reg)
     for da in (swings or (0, 25, -25, 50, -50, 80, -80)):
         a = az + math.radians(da)
         blocked = _count_blocked(a, el, dist, ids, reg, frames)
+        if blocked and people and abs(da) <= 25 and _count_blocked(a, el, dist, ids, reg, frames,
+                                                                    heights=(0.62, 0.74, 0.86, 0.95)) == 0:
+            # only its legs are behind something - a person at a desk, a judge at the bench - and its chest and
+            # face read clear: that IS the shot (swinging on, the judge was filmed from behind, and cutting the
+            # bench away left him standing at nothing, 2026-12-25)
+            blocked = 0
         if best is None or blocked < best[1]:
             best = (a, blocked)
         if blocked == 0:
@@ -430,6 +466,28 @@ def _face_on(scene, s, reg, f0, f1):
     return out, u
 
 
+def _faces_away(scene, reg, ids, f0, f1, az, prefer):
+    """A close or medium shot of a CHARACTER from an angle that would show its back (the planned side is the place's
+    front, and it had just walked off facing away: the judge and the passer-by filmed from behind, 2026-12-25) ->
+    (azimuths in front of it, best first, facing) or None when the planned angle already sees its face."""
+    if not ids or ids[0] not in reg or reg[ids[0]].get("kind") != "character" or reg[ids[0]].get("mascot"):
+        return None
+    scene.frame_set(int((f0 + f1) / 2))
+    u = reg[ids[0]]["root"].matrix_world.to_3x3() @ Vector((0, -1, 0))
+    u.z = 0
+    if u.length < 1e-3:
+        return None
+    u.normalize()
+    if Vector((math.sin(az), -math.cos(az), 0)).dot(u) > math.cos(math.radians(70)):
+        return None
+    out = []
+    for a in dict.fromkeys((max(-45, min(45, prefer)), 15, -15, 30, -30, 45, -45, 60, -60)):
+        r = math.radians(a)
+        d = Vector((u.x * math.cos(r) - u.y * math.sin(r), u.x * math.sin(r) + u.y * math.cos(r), 0))
+        out.append(math.atan2(d.x, -d.y))
+    return out, u
+
+
 def _side_on_use(scene, s, reg, f0, f1):
     """When a character uses a thing in this shot (types at a computer, opens a door), the camera stands to the side
     of the two, a little towards the character's face, so we see the face and the thing (2026-12-23: from behind,
@@ -540,6 +598,8 @@ def shoot(scene, reg, sentences, total, shakes):
             face_swings, side_list = None, None
             if not pov:
                 side_on = _face_on(scene, s, reg, f_start, f_end) or _side_on_use(scene, s, reg, f_start, f_end)
+                if side_on is None and shot in ("extreme_close", "close", "medium") and sh.get("side") != "back":
+                    side_on = _faces_away(scene, reg, ids, f_start, f_end, az, SIDES.get(sh.get("side"), 0))
                 if side_on is not None:                   # someone using a thing: we see their face AND the thing
                     side_list, fu = side_on
                     az = side_list[0]
@@ -549,6 +609,13 @@ def shoot(scene, reg, sentences, total, shakes):
                     sg = 1 if dv.x * fu.y - dv.y * fu.x > 0 else -1
                     face_swings = (0, sg * 10, -sg * 10, sg * 20)    # stays near square to its side
             o = s["place_origin"]
+            # only what is really in this place frames the shot: a character left in another place (600 m off) made
+            # the camera back away to fit both and film empty air (2026-12-25)
+            mid = int((f_start + f_end) / 2)
+            here_ids = [i for i in ids if ((lambda q: (q[0] + q[1]) / 2)(_union(reg, [i], mid)) - Vector(o)).length < 40]
+            if here_ids and len(here_ids) < len(ids):
+                print(f"OFFSITE {f_start}-{f_end}: {[i for i in ids if i not in here_ids]} not in this place, left out")
+                ids = here_ids
             sweep = 1.0                                   # how far moves swing round the subject
             far = [i for i in (sh.get("backdrop") or []) if i in reg]
             if far:                                       # stand opposite the far body: it shows behind the subject
@@ -611,16 +678,35 @@ def shoot(scene, reg, sentences, total, shakes):
                 for cand in side_list:                    # by the REAL count: the cut-away list leaves out the shot's
                     # its chest, shoulders and head in clear view - a desk in front of its legs is just someone
                     # standing at a desk; the body never touches it now
-                    nb = _count_blocked(cand, el, dist_c, target_ids, reg, checks, heights=(0.62, 0.74, 0.86, 0.95))
-                    nb += _work_hidden(cand, el, dist_c, target_ids, reg, checks, s)
-                    nb += 1.5 * _screen_backs(cand, target_ids, reg, checks[len(checks) // 2])
-                    tried.append((round(math.degrees(cand)), nb))     # an angle with the panel over her read clear
+                    HITS.clear()
+                    nb_body = _count_blocked(cand, el, dist_c, target_ids, reg, checks, heights=(0.62, 0.74, 0.86, 0.95))
+                    nb_work = _work_hidden(cand, el, dist_c, target_ids, reg, checks, s)
+                    nb_back = 1.5 * _screen_backs(cand, target_ids, reg, checks[len(checks) // 2])
+                    nb = nb_body + nb_work + nb_back
+                    tried.append((round(math.degrees(cand)), nb, f"body {nb_body} work {nb_work} backs {nb_back}"
+                                  + (f" by {sorted(set(HITS))[:3]}" if HITS else "")))
                     if fallback is None or nb < fallback[1]:
                         fallback = (cand, nb)
                     if nb == 0:
                         break
+                if el < math.radians(15) and fallback[0] not in side_list[:4]:
+                    # a LOW angle on someone behind a desk: from below, the desk top hides the body, and the
+                    # search swung round until it filmed the judge from behind (2026-12-25). His front at eye level
+                    # beats his back: raise the camera before giving the front up
+                    el_eye = math.radians(18)                # just over the desk, still a front view
+                    for cand in side_list[:4]:
+                        HITS.clear()
+                        nr = _count_blocked(cand, el_eye, dist_c, target_ids, reg, checks, heights=(0.62, 0.74, 0.86, 0.95))
+                        tried.append((round(math.degrees(cand)), nr, "raised over the desk"
+                                      + (f" by {sorted(set(HITS))[:2]}" if HITS else "")))
+                        if nr == 0:
+                            fallback, el = (cand, 0), el_eye
+                            break
                 az, cut = _clear_side_all(fallback[0], el, dist_c, target_ids, reg, checks, (0,))
-                print(f"SIDEON {f_start}-{f_end} tried (az, blocked): {tried} -> {round(math.degrees(az))}")
+                bpy.context.scene.frame_set(int(checks[0]))
+                _lo, _hi = _union(reg, target_ids[:1], checks[0])
+                print(f"SIDEON {f_start}-{f_end} tried (az, blocked): {tried} -> {round(math.degrees(az))} "
+                      f"[{target_ids[0]} box {tuple(round(v, 2) for v in _lo)}-{tuple(round(v, 2) for v in _hi)}]")
             else:
                 az, cut = _clear_side_all(az, el, dist_c, target_ids, reg, checks,
                                           (0, 15, -15, 30, -30) if far else face_swings)

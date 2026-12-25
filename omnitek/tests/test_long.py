@@ -235,3 +235,64 @@ class ShortsUntouched(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StagingChecks(unittest.TestCase):
+    """2026-12-25, the smart-glasses film: a judge behind a bench taller than his waist was filmed from behind, and a
+    close-up on glasses on a display stand framed the stand. Both are checked for every film (mine and Gemini's)."""
+
+    def _world(self, bench_h, stand_part):
+        glasses = [{"name": "frame", "shape": "box", "size": [0.66, 0.06, 0.13], "at": [0, 0, 1.13]},
+                   {"name": "lens", "shape": "cylinder", "size": [0.24, 0.24, 0.02], "at": [0, -0.03, 1.13]},
+                   {"name": "arm", "shape": "box", "size": [0.03, 0.4, 0.04], "at": [0.3, 0.2, 1.15]}]
+        if stand_part:
+            glasses.insert(0, {"name": "stand", "shape": "box", "size": [0.34, 0.34, 0.9], "at": [0, 0, 0.45]})
+        return {"places": [{"id": "court", "kind": "room", "style": "hall"}],
+                "objects": [{"id": "bench", "place": "court", "at": [0, 2.5, 0], "parts": [
+                                {"name": "front", "shape": "box", "size": [1.6, 0.1, bench_h], "at": [0, -0.3, bench_h / 2]},
+                                {"name": "top", "shape": "box", "size": [1.7, 0.7, 0.05], "at": [0, 0, bench_h]},
+                                {"name": "side", "shape": "box", "size": [0.1, 0.7, bench_h], "at": [0.8, 0, bench_h / 2]}]},
+                            {"id": "glasses", "place": "court", "at": [-1.5, 1.6, 0], "parts": glasses}],
+                "cast": [{"id": "judge", "kind": "person", "place": "court", "at": [0, 2.95]}]}
+
+    def _shots(self):
+        return [{"shots": [
+            {"place": "court", "idea": "the judge knocks", "camera": {"shot": "close", "on": ["judge"]},
+             "beats": [{"at": 0, "who": "judge", "do": "knock", "to": "bench"}], "positions": {"judge": [0, 2.95]}},
+            {"place": "court", "idea": "the glasses", "camera": {"shot": "close", "on": ["glasses"]},
+             "beats": [{"at": 0, "id": "glasses", "do": "spin"}]}]}]
+
+    def test_working_behind_a_thing_above_the_waist(self):
+        from video.three_d import lint
+        tall = lint.problems(self._shots(), self._world(1.06, True), ["one"])
+        low = lint.problems(self._shots(), self._world(0.8, True), ["one"])
+        self.assertTrue(any("works at bench from behind it" in p for p in tall))
+        self.assertFalse(any("works at bench from behind it" in p for p in low))
+
+    def test_a_close_up_on_a_thing_on_a_tall_stand(self):
+        from video.three_d import lint
+        with_stand = lint.problems(self._shots(), self._world(0.8, True), ["one"])
+        self.assertTrue(any("frames its stand" in p for p in with_stand))
+        without = lint.problems(self._shots(), self._world(0.8, False), ["one"])
+        self.assertFalse(any("frames its stand" in p for p in without))
+
+
+class XrayCheck(unittest.TestCase):
+    def test_xray_that_would_leave_only_specks_is_sent_back(self):
+        from video.three_d import lint
+        thin = {"id": "glasses", "place": "lab", "at": [0, 1.5, 0], "parts": [
+            {"name": "frame", "shape": "box", "size": [0.66, 0.06, 0.13], "at": [0, 0, 0.9], "shell": True},
+            {"name": "arm", "shape": "box", "size": [0.03, 0.46, 0.04], "at": [0.32, 0.25, 0.92], "shell": True},
+            {"name": "chip", "shape": "box", "size": [0.02, 0.05, 0.02], "at": [0.32, 0.2, 0.92]}]}
+        roomy = {"id": "phone", "place": "lab", "at": [1, 1.5, 0], "parts": [
+            {"name": "case", "shape": "box", "size": [0.3, 0.1, 0.6], "at": [0, 0, 0.3], "shell": True},
+            {"name": "battery", "shape": "box", "size": [0.25, 0.08, 0.3], "at": [0, 0, 0.3]},
+            {"name": "board", "shape": "box", "size": [0.25, 0.02, 0.2], "at": [0, 0, 0.5]}]}
+        world = {"places": [{"id": "lab", "kind": "room", "style": "lab"}], "objects": [thin, roomy], "cast": []}
+        film = [{"shots": [{"place": "lab", "idea": "x", "camera": {"shot": "close", "on": ["glasses"]},
+                            "beats": [{"at": 0, "id": "glasses", "do": "xray"}]},
+                           {"place": "lab", "idea": "y", "camera": {"shot": "close", "on": ["phone"]},
+                            "beats": [{"at": 0, "id": "phone", "do": "xray"}]}]}]
+        found = [p for p in lint.problems(film, world, ["one"]) if "xray on" in p]
+        self.assertEqual(len(found), 1)
+        self.assertIn("xray on glasses", found[0])

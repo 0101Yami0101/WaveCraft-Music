@@ -400,6 +400,8 @@ every sentence, at least one of them a real MOTION (rule 1). A thin or static pl
 STAGING RULES: 3-6 beats per sentence, in time order, spread across the sentence: setup → action → consequence →
 reaction. One character does one thing at a time. Things that appear later must not be visible earlier (give them an
 entrance verb). Objects used by a sentence must be in that sentence's place. Keep ids short snake_case.
+A thing on display on a stand or post is its own object with "parent": the stand. A character working at something
+from behind it keeps that surface desk height (0.75-0.9 m), below its waist.
 
 EXAMPLE of the thinking (another topic): "Cold weather drains your phone's battery faster." -> place
 "snowy_street" (outdoor, dressing: snowdrifts, lamp posts, dark shop fronts, cars parked); a person in a winter coat

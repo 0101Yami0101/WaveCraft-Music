@@ -35,6 +35,13 @@ def _size(o: dict) -> tuple[float, float]:
         return 0.0, 0.0
     return hi[2] - min(0.0, lo[2]), max(hi[0] - lo[0], hi[1] - lo[1])
 TARGETED = {"travel", "move_to", "hop_to", "fly_to"}         # verbs that end at a spot
+# a character WORKING at something from behind it (a judge at the bench, a clerk at a counter): above its waist the
+# thing hides its body from every front angle and the camera ended up behind it (2026-12-25)
+WORK_AT = {"use", "type", "tap", "knock"}
+WAIST = 0.62
+DOORISH = re.compile(r"door|gate|shutter|wall|fence|window", re.I)
+# a thing on display ON a tall stand, framed close: the close-up framed the stand, the thing a speck on top (2026-12-25)
+STANDS = re.compile(r"(?:^|_)(?:stand|pedestal|plinth|tripod|easel)(?:$|_)", re.I)
 ROUND = {"cylinder", "sphere", "ellipsoid", "capsule", "lathe", "torus", "cone", "blob"}
 MIN_PARTS, MAX_PARTS = 3, 30                     # detailed satellites have 13-16; Gemini's first films 2
 SYMBOL_SIZE = 0.15                                # glowing balls this big are a symbol; smaller ones are particles
@@ -556,6 +563,55 @@ def problems(shots: list, world: dict, lines: list[str], frame: str = "tall", cl
                     found.append(f"{tag}: {names[0][3]} and {names[-1][3]} span {wide_:.1f} m side by side for a "
                                  f"\"{size}\" shot of things {tall_:.1f} m tall ({what} "
                                  f"{limit:.1f} m): move them closer together, or give each its own shot")
+        # working at a thing from BEHIND it, the thing above its waist (see WORK_AT)
+        for b in beats:
+            who, to = b.get("who"), b.get("to")
+            if _verb(b) not in WORK_AT or who not in cast or not isinstance(to, str) or to not in by_id:
+                continue
+            o = by_id[to]
+            if DOORISH.search(to) or o.get("held_by") or o.get("parent") or o.get("place") != pid:
+                continue
+            spot = (s.get("positions") or {}).get(who) or (cast[who].get("at") if cast[who].get("place") == pid else None)
+            if not isinstance(spot, (list, tuple)) or len(spot) < 2:
+                continue
+            look = cast[who].get("look") if isinstance(cast[who].get("look"), dict) else {}
+            h_c = (1.46 if cast[who].get("kind") == "person" else 1.1) * float(look.get("size", 1.0) or 1.0)
+            h_o = _size(o)[0] + float((_at(o) + [0, 0, 0])[2] or 0)
+            if h_o > WAIST * h_c and float(spot[1]) > _world_xy(o, by_id)[1]:
+                found.append(f"{tag}: {who} works at {to} from behind it, but {to} is {h_o:.1f} m tall - above "
+                             f"{who}'s waist ({WAIST * h_c:.1f} m), so it hides {who}'s body from every front angle and "
+                             "the camera ends up behind: make the surface it works at desk height (0.75-0.9 m), or "
+                             "stand it beside the thing")
+        # xray fades the shell to a ghost: on a thin thing (glasses, a phone) the shell is nearly all of it, its
+        # insides were specks, and the shot showed nothing but a stand (2026-12-25)
+        for b in beats:
+            o = by_id.get(b.get("id")) if _verb(b) == "xray" else None
+            if not o:
+                continue
+            vol = lambda q: max(0.0, float((list(q.get("size") or [0]) + [0, 0, 0])[0])) * \
+                float((list(q.get("size") or [0]) + [0, 0, 0])[1]) * float((list(q.get("size") or [0]) + [0, 0, 0])[2])
+            parts = [q for q in o.get("parts") or [] if isinstance(q, dict)]
+            shells = [q for q in parts if q.get("shell") or q.get("name") == o.get("shell")]
+            inner = [q for q in parts if q not in shells and q.get("finish") != "glass"]
+            if shells and sum(vol(q) for q in inner) < 0.12 * sum(vol(q) for q in shells):
+                found.append(f"{tag}: xray on {o['id']} fades {', '.join(q.get('name', '?') for q in shells[:3])} - nearly "
+                             f"all of it - and leaves only specks inside: show its insides with \"extract\" (each part "
+                             "comes out, big) or \"explode_view\" instead, or give it bigger insides")
+        # a close-up on a thing that stands on a tall stand frames the stand (see STANDS)
+        if cam.get("shot") in ("close", "extreme_close"):
+            for x in on:
+                o = by_id.get(x)
+                if not o:
+                    continue
+                tall_o = _size(o)[0]
+                for p in o.get("parts") or []:
+                    if isinstance(p, dict) and STANDS.search(str(p.get("name", ""))) and tall_o > 0.3:
+                        top = film._box(p)[1][2]
+                        if top > 0.55 * tall_o:
+                            found.append(f"{tag}: a \"{cam['shot']}\" shot on {x} frames its {p['name']} ({top:.1f} of "
+                                         f"its {tall_o:.1f} m): make the {p['name']} its own object and give {x} "
+                                         f"\"parent\": that stand, so the close-up frames the thing itself")
+                            break
         for b in beats:
             if _verb(b) == "act":
                 keys = [k for k in b.get("keys") or [] if isinstance(k, dict) and k.get("pose")]

@@ -1288,6 +1288,22 @@ def mascot_space(plan, reg, sentences):
     return n
 
 
+def _clear_from(root, f0) -> int:
+    """Removes a character root's location/rotation keys from frame f0 on (see the placement at a cut). -> how many"""
+    ad = root.animation_data
+    if not ad or not ad.action:
+        return 0
+    n = 0
+    for fc in ad.action.fcurves:
+        if fc.data_path in ("location", "rotation_euler"):
+            for k in reversed(list(fc.keyframe_points)):
+                if k.co[0] >= f0 - 0.5:
+                    fc.keyframe_points.remove(k)
+                    n += 1
+            fc.update()
+    return n
+
+
 def hide_offstage(sentences, cast_roots, gap):
     """Only the place on screen is rendered: other places' lights, shadows and props are switched off, so a frame
     costs what its own place costs. Characters (they travel between places) always stay."""
@@ -1585,6 +1601,14 @@ def main():
                 if b.get("_at_thing"):
                     print(f"PLACED {b['who']} at {b['_at_thing']} f{b['_f0']}: spot "
                           f"{tuple(round(v, 2) for v in b['_spot'][:2])} -> {tuple(round(v, 2) for v in spot[:2])}")
+                if b["_cut"]:
+                    # an action from the shot before (a run_away, a walk) that runs past this cut kept its last
+                    # keys and snapped the character back where it ran off, 5 frames into the new shot - the man
+                    # placed in the court was yanked back to the cafe and the shot filmed empty air (2026-12-25).
+                    # Beats are keyed in time order, so any key on its root from this frame on is such a leftover.
+                    left = _clear_from(ch["root"], b["_f0"])
+                    if left:
+                        print(f"CLEARED {b['who']} f{b['_f0']}: {left} key(s) left over from before the cut")
                 verbs.place_character(ch, b["_f0"], spot, b["_cut"], reg, b["who"],
                                       skip=[b["_at_thing"]] if b.get("_at_thing") else None)
                 if b.get("_at_thing") and b["_cut"]:

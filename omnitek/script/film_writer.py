@@ -91,7 +91,10 @@ THE METHOD (what makes a film work):
    built UP from z=0 (a 2 m cabinet: its body part "at" [0, 0, 1.0], "size" z 2.0). A thing on a table or counter
    stands at the table top's height, inside the table's footprint (or "parent": the table's id). Only things that
    really fly get "float": true. The room's own furniture stands along its walls: put the story's things in the
-   middle of the floor.
+   middle of the floor. A thing ON DISPLAY on a stand, pedestal or post (evidence, a trophy, a sign) is its own object
+   with "parent": the stand's id, so a close-up frames the thing, not the stand. A character who works at something
+   from BEHIND it (a judge at the bench, a clerk at a counter, someone at a desk) keeps that surface desk height
+   (0.75-0.9 m), below its waist: taller, it hides the body and the camera can only film its back.
 6. DETAILED, RECOGNISABLE MODELS: {min_parts}-{max_parts} parts each, about 6-9 on average like the examples: the parts that
    make the thing recognisable at a glance (a fridge: body, door seam, two handles, a small display; a coffee maker:
    body, water tank, carafe, hot plate, buttons; a robot arm: base, upper arm and forearm BENT at the elbow with
