@@ -4158,6 +4158,12 @@ def _film_publish_job(key: str, short: dict, video: str, thumb: str) -> str:
     from pathlib import Path
 
     volume.reload()
+    record = Path(f"/data/episodes/{key}.json")
+    if record.exists():             # never upload twice: Modal restarts a pre-empted job with the same input, and the
+        old = json.loads(record.read_text(encoding="utf-8"))     # restart uploaded the Short a second time (2026-12-25)
+        if old.get("youtube_url") or old.get("status") in ("published", "uploading"):
+            print(f"{key}: already {old.get('status')} {old.get('youtube_url', '')}: not uploading again")
+            return f"{key}: {old.get('status')} {old.get('youtube_url', '')}"
     folder = Path(f"/data/episodes/{key}")
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "script.json").write_text(json.dumps(short, ensure_ascii=False), encoding="utf-8")
@@ -4169,17 +4175,12 @@ def _film_publish_job(key: str, short: dict, video: str, thumb: str) -> str:
     volume.commit()
     status = produce.remote(key)
     print(f"{key}: {status}")
-    for _ in range(40):                               # keep the app up while Facebook + Instagram are posted
-        time.sleep(60)
-        volume.reload()
-        ep = json.loads(Path(f"/data/episodes/{key}.json").read_text(encoding="utf-8"))
-        done = ep.get("social") or {}
-        if not ep.get("share") or all((done.get(p) or {}).get("url") or (done.get(p) or {}).get("tries", 0) >= 3
-                                      for p in ("facebook", "instagram")):
-            break
-        if not ep.get("social_busy_at"):              # not public yet / waiting: ask again
-            _social_due(force=True, key=key)
-    return f"{key}: {ep.get('status')} {ep.get('youtube_url', '')} social={json.dumps(ep.get('social') or {})[:400]}"
+    # Facebook + Instagram: produce() shares at once when the Short is public, else the regular tick (which has the
+    # secrets) does within ~30 min of it going public. This job has no secrets: polling from here only ever failed
+    # ("YouTube isn't connected") and kept a container up for 40 minutes (2026-12-25).
+    volume.reload()
+    ep = json.loads(record.read_text(encoding="utf-8"))
+    return f"{key}: {ep.get('status')} {ep.get('youtube_url', '')}"
 
 
 @app.local_entrypoint()
