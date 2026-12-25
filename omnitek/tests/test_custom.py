@@ -178,8 +178,7 @@ class BotFile(unittest.TestCase):
         self.sent = []
         for p in (mock.patch.object(config, "DATA_DIR", self.tmp.name),
                   mock.patch.object(telegram, "download", lambda *a: self.file),
-                  mock.patch.object(telegram, "edit", lambda *a: self.sent.append(a) or {}),
-                  mock.patch("script.director.direct", stage)):
+                  mock.patch.object(telegram, "edit", lambda *a: self.sent.append(a) or {})):
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(self.tmp.cleanup)

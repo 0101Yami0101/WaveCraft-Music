@@ -109,13 +109,12 @@ def produce(key: str, fetch, now: float | None = None, notify=None, chat_json=No
             script, readable = _own_script(key, ep, chat_json)
         elif fmt == "short":
             from script import reel_writer
-            three_d = settings.get("video_style") == "3d"
+            # every Short is a 3D film (the 2D reels are gone, 2026-12-25): lines written for the film, then filmed
             script = reel_writer.write_short(ep["topic"], sheet, tone=settings.get("tone"),
-                                             note=ep.get("rewrite_note", ""), chat_json=chat_json, film=three_d)
+                                             note=ep.get("rewrite_note", ""), chat_json=chat_json)
             script.update(format="short", structure="short")
-            if three_d:                               # the film, written like the hand-written 3D scripts
-                from script import film_writer
-                script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
+            from script import film_writer
+            script["issues"] = list(script.get("issues") or []) + film_writer.add_film(script)
             readable = reel_writer.as_readable(script)
         else:
             from script import writer

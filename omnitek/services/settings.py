@@ -61,9 +61,6 @@ SETTINGS = {s.name: s for s in [
     Setting("search_grounding", "OMNITEK_SEARCH_GROUNDING", "off", "onoff",
             "Let research use Google Search (through Gemini) to find more sources. Off: the free Gemini tier always "
             "refuses it (a wasted call per video); turn on with a billed key."),
-    Setting("video_style", "OMNITEK_VIDEO_STYLE", "3d", "choice",
-            "How Shorts are made: 3d (the Blender film with OMNI, owner 2026-12-18) or 2d (the old drawn reels).",
-            options=("3d", "2d")),
     Setting("voice", "OMNITEK_VOICE", "gemini", "choice",
             "Narrator voice: gemini (the Mad Scientist, a saved Gemini voice: free, the same every video), british "
             "(the old calm narrator, locked), ryan (energetic), aiden (warm), designed (described voice), indian "
@@ -84,10 +81,6 @@ SETTINGS = {s.name: s for s in [
             "doesn't flood the pages). /share for older ones."),
     Setting("weekly", "OMNITEK_WEEKLY", "on", "onoff",
             "Every Sunday evening, stitch the week's Shorts into one widescreen video and send it for your OK."),
-    Setting("visual_check", "OMNITEK_VISUAL_CHECK", "on", "onoff",
-            "Before a Short goes for your OK, Gemini looks at a frame of every sentence for visible problems (1 call)."),
-    Setting("visual_fix", "OMNITEK_VISUAL_FIX", "on", "onoff",
-            "When the visual check finds something noticeable, restage and re-render just those sentences (1 more call)."),
     Setting("music", "OMNITEK_MUSIC", "on", "onoff",
             "Background music under Shorts (Kevin MacLeod, incompetech.com; credited in each description)."),
     Setting("music_volume", "OMNITEK_MUSIC_VOLUME", 20, "int",

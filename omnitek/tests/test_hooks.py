@@ -19,17 +19,6 @@ def beats(n=8, turn_at=None):
     return out
 
 
-class Pacing(unittest.TestCase):
-    def test_one_quick_action_in_a_long_sentence_leaves_it_frozen(self):
-        self.assertGreater(rw.still_seconds(LONG, [{"glow": "x", "dur": 0.2}]), rw.MAX_STILL)
-        self.assertTrue(any("nothing new on screen" in p
-                            for p in rw._pacing_problems([{"say": LONG, "do": [{"glow": "x", "dur": 0.2}]}])))
-
-    def test_actions_spread_through_it_keep_it_moving(self):
-        spread = [{"glow": "x", "at": 0.0, "dur": 0.3}, {"emit": "x", "at": 0.3, "dur": 0.3},
-                  {"wobble": "x", "at": 0.6, "dur": 0.4}]
-        self.assertLessEqual(rw.still_seconds(LONG, spread), rw.MAX_STILL)
-
 
 class Turn(unittest.TestCase):
     def test_a_short_without_a_turn_in_the_middle_is_flagged(self):

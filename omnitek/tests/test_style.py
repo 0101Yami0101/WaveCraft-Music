@@ -6,7 +6,6 @@ Tests for script/style.py: hook and swearing rules that code enforces whatever t
 import unittest
 
 from script import style
-from video import demo_reel
 
 FILLER = {"narration": " ".join(["word"] * style.OPENING_WORDS)}
 
@@ -38,11 +37,6 @@ class Swearing(unittest.TestCase):
     def test_too_much_mild_swearing_is_flagged(self):
         lines = [dict(FILLER)] + [{"narration": "damn " * 3}]
         self.assertTrue(any("mild swear" in n for n in style.clean(lines)))
-
-    def test_the_demo_follows_the_rules(self):
-        lines = [{"narration": b["say"]} for b in demo_reel.BEATS]
-        self.assertEqual(style.clean(lines), [])
-        self.assertEqual(style.check_hook(lines), [])
 
 
 class Hook(unittest.TestCase):

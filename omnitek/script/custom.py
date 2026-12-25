@@ -245,7 +245,7 @@ def _restage_changed(beats: list[dict], old: dict) -> None:
 def build(text: str, fallback_title: str, old: dict | None = None, recent_series: list[str] | None = None,
           chat_json=None, direct=None) -> dict:
     """The finished script record (like reel_writer.write_short's) from your file. `old` is the script it replaces."""
-    from script import director, reel_writer, series, thumbs
+    from script import reel_writer, series, thumbs
     from services import llm
     old, recent_series = old or {}, recent_series or []
     parsed = parse(text)
@@ -298,13 +298,7 @@ def build(text: str, fallback_title: str, old: dict | None = None, recent_series
     _restage_changed(beats, old)
     note = ""
     world = parsed.get("film")                         # a 3D script carries its own film: no 2D staging is made
-    if any(not b["do"] for b in beats) and not world:
-        staged, note = (direct or director.direct)(beats, title, chat_json or llm.tiered("write"))
-        for b, s in zip(beats, staged):
-            if not b["do"]:
-                b["do"] = s.get("do") or []
-                if s.get("picture"):
-                    b["picture"] = s["picture"]
+    # (no 2D staging any more, 2026-12-25: a script without its own film is filmed by the 3D planner from its lines)
     filled = reel_writer._fill_empty(beats)
     if filled and not world:                           # a 3D script's film is its staging: nothing was missing
         issues.append(f"{filled} sentence(s) had no staging (Gemini busy?), a simple action was added")

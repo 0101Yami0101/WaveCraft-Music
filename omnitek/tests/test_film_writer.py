@@ -385,7 +385,7 @@ class WriterFilmMode(unittest.TestCase):
         from tests.test_reel_writer import GOOD, SHEET, TOPIC, FakeGemini
         lines = [dict(b, do_json="[]") for b in GOOD]
         gem = FakeGemini(lines)
-        out = reel_writer.write_short(TOPIC, SHEET, seconds=10, chat_json=gem, film=True)
+        out = reel_writer.write_short(TOPIC, SHEET, seconds=10, chat_json=gem)
         first = gem.prompts[0]
         self.assertIn("a camera can FILM in the real world", first)
         self.assertIn(reel_writer.INTRO_FILM, first)

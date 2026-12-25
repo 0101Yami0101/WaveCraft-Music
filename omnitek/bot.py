@@ -42,8 +42,6 @@ Any script or video command sent as a reply to a Short's message is about that S
 /retry: run a failed step again right now (e.g. an upload that failed), instead of waiting an hour
 /restart: make the latest episode again from the start (fresh research, script and video, same topic)
 /thumb: set the latest Short's custom thumbnail on YouTube again
-/fix <n> or /fix <n-m> [episode]: re-render just those sentences of the latest video with today's fixes and stitch
-  them back in (everything else, the voice included, stays as it is). /fix alone lists the numbered sentences.
 /weekly: this week's compilation (built Sunday evening, uploaded only after /weekly approve); /weekly now builds it
   straight away; /weekly skip drops it
 /share: which Shorts are on Facebook + Instagram; /share all queues every Short not shared yet (one goes out
@@ -143,8 +141,6 @@ def handle_update(update: dict, hooks: dict | None = None, now: float | None = N
     elif cmd == "thumb":
         from episodes import runner
         telegram.send(chat, runner.retry_thumbnail())
-    elif cmd == "fix":
-        telegram.send(chat, fix(rest, hooks.get("fix"), chat))
     elif cmd == "weekly":
         from episodes import weekly
         week, action = weekly.week_of(now), rest.lower().strip()
@@ -292,38 +288,6 @@ def video_message(ep: dict) -> tuple[str, dict | None]:
                                       ("⏭ Skip", f"vd|{ep['date']}|x")]])
         return text, buttons
     return f"🎬 {title}{seconds}\nStatus: {ep['status'].replace('_', ' ')}.", None
-
-
-def fix(rest: str, start, chat: int) -> str:
-    """/fix [sentences] [episode]: re-render part of a finished video (video/redo.py). `start(key, first, last,
-    chat)` runs it in the cloud; the fixed video comes back here when it's done."""
-    from episodes import runner
-    from video import redo
-    key = re.search(r"\d{4}-\d{2}-\d{2}(?:-\d+)?", rest)
-    if key:
-        ep = runner.episode(key.group(0))
-        rest = rest.replace(key.group(0), "")
-    else:
-        made = [e for e in runner.all_episodes() if e.get("video")]
-        ep = max(made, key=lambda e: e["date"]) if made else None
-    if not ep or not ep.get("video"):
-        return "No finished video to fix yet."
-    script = store.read(f"episodes/{ep['date']}/script.json") or {}
-    beats = script.get("beats") or []
-    if not rest.strip():
-        lines = [f"{i}. {b['say']}" for i, b in enumerate(beats, 1)]
-        return (f"🔧 {script.get('title', ep['date'])} ({ep['date']}). Send /fix <n> or /fix <n-m> to re-render "
-                "those sentences:\n\n" + "\n".join(lines))[:4000]
-    try:
-        first, last = redo.parse_sentences(rest, len(beats))
-    except ValueError as exc:
-        return f"/fix: {exc}"
-    if not start:
-        return "Fixing isn't available here."
-    start(ep["date"], first, last, chat)
-    what = f"sentence {first}" if first == last else f"sentences {first}-{last}"
-    return (f"🔧 Re-rendering {what} of {script.get('title', ep['date'])} with today's fixes; the rest stays as it "
-            "is. The fixed video comes here in about 5-10 minutes.")
 
 
 def send_video_review(ep: dict, preview: bytes | None, chat: int | None = None) -> None:

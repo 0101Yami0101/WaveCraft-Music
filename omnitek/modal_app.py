@@ -689,8 +689,7 @@ def _handle_update(bot, update: dict) -> None:
                                      "share_now": lambda key="": _social_due(force=True, key=key),
                                      "stats": lambda chat: stats_report.spawn(chat),
                                      "weekly": lambda action, chat: (weekly_compile.spawn(True, chat) if action == "now"
-                                                                     else weekly_upload.spawn(chat)),
-                                     "fix": lambda key, first, last, chat: fix_part.spawn(key, first, last, chat)})
+                                                                     else weekly_upload.spawn(chat))})
 
 
 # The bot's "/" menu in Telegram (kept in step by _menu_due on every tick).
@@ -707,7 +706,7 @@ BOT_COMMANDS = [("topics", "Today's topic suggestions"), ("pick", "Choose sugges
             ("video", "The latest video again"), ("redo", "New voice-over and video"), ("retry", "Run a failed step again now"),
             ("restart", "Make the latest episode again from scratch"),
             ("thumb", "Set the latest Short's thumbnail again"),
-            ("fix", "Re-render some sentences of the latest video"), ("stats", "How the Shorts are doing"), ("share", "Share Shorts to Facebook + Instagram"), ("weekly", "This week's compilation"), ("status", "What's happening"),
+            ("stats", "How the Shorts are doing"), ("share", "Share Shorts to Facebook + Instagram"), ("weekly", "This week's compilation"), ("status", "What's happening"),
             ("settings", "All settings"), ("help", "Commands")]
 
 
@@ -1951,117 +1950,24 @@ def _make_video(key: str, script: dict) -> dict:
     from services import settings, store
     from video import themes
 
-    short = script.get("format") == "short"
-    if short and settings.get("video_style") == "3d":   # the 3D film replaces the 2D reel (owner, 2026-12-18)
+    if script.get("format") == "short":           # every Short is a 3D film (the 2D reels are gone, 2026-12-25)
         return _make_film(key, script)
-    if short:
-        from script import reel_writer
-        reel = reel_writer.as_reel_script(script)
-    else:
-        reel = script                                 # long videos: Phase 5 wires their media and thumbnail here
+    reel = script                                     # long videos: Phase 5 wires their media and thumbnail here
     spoken = narrate(reel, voice=settings.get("voice"), tone=settings.get("tone"), speed=settings.get("voice_speed"),
-                     lock=settings.get("voice_lock"), captions=short)
-    drawn, places, object_notes = _objects_for(reel) if short else ({}, {}, [])
-    # No quiet icon fallbacks (owner, 2026-12-10: "using too much icons instead of making the objects ... same box
-    # icon for duck and other things"): when the drawings failed because Gemini was busy, wait and try again in an
-    # hour (the runner's retry) instead of shipping boxes. Only the last attempt may fall back, so a day isn't lost.
-    # Never icons (owner, 2026-12-10: "Don't use icons ... Icons ugly"): any thing without a drawing stops the
-    # video; it's retried in an hour (the runner) and the owner is told. A missing PLACE only waits while Gemini is
-    # busy; on the last attempt a standard set (not an icon) may stand in.
-    if short:
-        from episodes import runner as _runner
-        no_thing = [n for n in object_notes if "no usable drawing" in n and "used an icon" in n]
-        busy_place = [n for n in object_notes if "no usable drawing" in n and "standard set" in n
-                      and any(w in n for w in ("not reviewed", "no drawing came back", "GeminiBusy", "busy"))]
-        last_try = (_runner.episode(key) or {}).get("attempts", 0) >= _runner.MAX_ATTEMPTS - 1
-        if no_thing or (busy_place and not last_try):
-            raise RuntimeError(f"couldn't draw {len(no_thing)} thing(s) and {len(busy_place)} place(s) (Gemini busy or "
-                               "failing); no icons, so trying again in an hour. /redo to try now")
+                     lock=settings.get("voice_lock"), captions=False)
     track = None
-    if short and settings.get("music") == "on":       # background music for the Short's mood (voice/music.py)
-        from voice import music
-        played = store.read("music/recent.json", default=[]) or []
-        track = music.pick(store.read("music/library.json", default=[]) or [], script.get("music"), played)
-        if track:
-            store.write("music/recent.json", (played + [track["slug"]])[-12:])
     recent = store.read("themes/recent.json", default=[]) or []
     theme = themes.roll(recent)
     store.write("themes/recent.json", (recent + [{"name": theme["name"], "motif": theme["motif"]}])[-6:])
     out = render_episode.remote(reel, spoken["wavs"], spoken["durations"], theme, save_as=f"episodes/{key}/video.mp4",
-                                aspect="portrait" if short else "landscape", words=spoken.get("words"), preview=True,
-                                objects=drawn, scenes=places,
-                                music={"slug": track["slug"], "volume": settings.get("music_volume") / 100} if track else None)
-    checked = ""
-    if short and settings.get("visual_check") == "on":   # look at it like a viewer; fix what's visibly wrong
-        try:
-            out, checked = _visual_check(key, script, out, drawn)
-        except Exception as exc:
-            checked = f"visual check skipped ({type(exc).__name__})"
-        print(checked)
+                                aspect="landscape", words=spoken.get("words"), preview=True, objects={}, scenes={},
+                                music=None)
     thumb, note = None, ""
-    if short:                                         # a missing thumbnail never holds the video back
-        from script import thumbs
-        from video import stage
-        try:
-            lead = stage.lead_character([{"say": b["say"], "do": b["do"]} for b in script["beats"]], seed=reel["title"])
-            pick = dict(script.get("thumb") or thumbs.fallback(script["title"]))
-            if drawn:                                # the thumbnail shows this video's own drawing, not an icon
-                hero = next((objects_icon for objects_icon in _story_objects(reel) if objects_icon.split("|")[0][4:] in drawn), None)
-                if hero:
-                    pick["icon"] = hero
-            thumb = render_thumb.remote({**pick, "lead": lead, "objects": drawn})
-        except Exception as exc:
-            note = f"thumbnail failed ({type(exc).__name__}: {exc}); YouTube will pick a frame"[:300]
-    if object_notes or checked:
-        note = "; ".join(([checked] if checked else []) + object_notes + ([note] if note else []))[:900]
     from voice import music as music_lib
     return {"path": out["path"], "seconds": out["timeline"]["seconds"], "preview": out.get("preview"),
             "voice": spoken.get("model"), "thumb": thumb, "note": note,
             "music": {"slug": track["slug"], "title": track["title"], "mood": track["mood"], "isrc": track.get("isrc", ""),
                       "credit": music_lib.credit(track)} if track else None}
-
-
-def _camera_of(b: dict) -> dict:
-    from video import stage
-    return stage.camera_of(b)
-
-
-def _story_objects(script: dict) -> list:
-    """The drawn things a story puts on stage ("obj:<name>|<icon>"), in the order they first appear."""
-    from video import stage
-    states, _ = stage.compile_beats([{"say": s["narration"], "do": s.get("do", [])} for s in script["scenes"]], "portrait",
-                                    seed=script.get("title", ""))
-    out = []
-    for st in states:
-        for a in st["actors"].values():
-            if a["icon"].startswith("obj:") and a["icon"] not in out:
-                out.append(a["icon"])
-    return out
-
-
-def _objects_for(script: dict) -> tuple[dict, dict, list]:
-    """Every object and place the story names, from the library or drawn now, checked by eye (video/objects.py):
-    (objects, scenes, notes)."""
-    from services import llm
-    from video import objects
-
-    notes: list = []
-    beats = [{"do": s.get("do", [])} for s in script["scenes"]]
-    out = {}
-    for kind, concepts in (("object", objects.needed(beats)), ("scene", objects.needed_scenes(beats))):
-        if not concepts:
-            out[kind] = {}
-            continue
-
-        def sheet(items, wide=kind == "scene"):
-            return render_thumb.remote({"objects": dict(items), "names": [n for n, _ in items], "wide": wide}, "ObjectSheet")
-        out[kind] = objects.ensure(concepts, llm.tiered("draw"), llm.see_json, sheet,
-                                   None, None, notes, kind=kind)   # drawn fresh for this video, not kept
-        print(f"{kind}s: {len(out[kind])}/{len(concepts)} ready")
-    volume.commit()
-    if notes:
-        print("  " + "; ".join(notes))
-    return out["object"], out["scene"], notes
 
 
 def _upload(key: str, script: dict, ep: dict) -> dict:
@@ -2165,40 +2071,6 @@ def video_test(script_json: str = "data/test_scripts/what-is-speculative-decodin
           f"{theme['font']}) in {time.time() - started:.0f}s total -> {name}")
     if out["chapters"]:
         print("Chapters:\n" + out["chapters"])
-
-
-@app.local_entrypoint()
-def reel_demo(voice: str = "british", tone: str = "deadpan", speed: int = 100, lock: str = "acted", full: bool = False):
-    """The hand-written stage demo (video/demo_reel.py): voice + continuous render, half resolution unless --full."""
-    import time
-
-    from video import demo_reel, themes
-
-    script = {"title": "Speculative decoding", "reel": True,
-              "scenes": [{"id": f"B{i + 1}", "narration": b["say"], "note": b.get("note", ""), "do": b["do"], **_camera_of(b),
-                          "beat": b.get("chapter", "")} for i, b in enumerate(demo_reel.BEATS)]}
-    started = time.time()
-    spoken = narrate(script, voice, tone, speed, lock)
-    print(f"Voice: {spoken.get('model')}, {sum(spoken['durations'].values()):.0f}s of narration ({time.time() - started:.0f}s)")
-    if spoken.get("match"):
-        m = sorted(spoken["match"].values())
-        print(f"Voice match to the locked voice (1 = identical): lowest {m[0]:.2f}, typical {m[len(m) // 2]:.2f}; "
-              f"pitch fixed on {len(spoken.get('pitch_fixes') or {})} line(s) {spoken.get('pitch_fixes') or ''}")
-    from voice import qwen
-    rates = [qwen.syllables(s["narration"]) / max(0.1, spoken["durations"][s["id"]]) for s in script["scenes"]]
-    print("Pace (syllables/s per line): " + " ".join(f"{r:.1f}" for r in rates)
-          + f"  | slowest {min(rates):.1f}, typical {sorted(rates)[len(rates) // 2]:.1f}, fastest {max(rates):.1f}")
-    theme = themes.roll()
-    file_name = f"reel-demo-{theme['name']}-{time.strftime('%m%d-%H%M')}.mp4"   # unique: never overwrite one you liked
-    out = _wait(render_episode.spawn(script, spoken["wavs"], spoken["durations"], theme,
-                                     save_as=f"test/{file_name}", scale=1.0 if full else 0.5))
-    folder = os.path.join(_HERE, "data", "test_videos")
-    os.makedirs(folder, exist_ok=True)
-    name = os.path.join(folder, file_name)
-    _fetch_render(out, name)
-    print(f"Rendered {out['timeline']['seconds']:.0f}s reel in {time.time() - started:.0f}s -> {name} (+ .voice.wav)")
-    if out.get("notes"):
-        print("Stage notes: " + "; ".join(out["notes"]))
 
 
 @app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=300)
@@ -2769,20 +2641,6 @@ def voice_cast(cast: str = "first", picked: str = ""):
 
 
 @app.local_entrypoint()
-def accent_test(lines: int = 7):
-    """Indian English accent test: the demo's opening lines in three accent strengths -> data/test_voices/accent-*.wav."""
-    from video import demo_reel
-    picked = [[b["say"], b.get("note", "")] for b in demo_reel.BEATS[:lines]]
-    out = Narrator().accents.remote(picked)
-    folder = os.path.join(_HERE, "data", "test_voices")
-    os.makedirs(folder, exist_ok=True)
-    for name, data in out.items():
-        with open(os.path.join(folder, f"accent-{name}.wav"), "wb") as fh:
-            fh.write(data)
-    print(f"Saved {len(out)} accent samples to {folder}")
-
-
-@app.local_entrypoint()
 def peek(url: str, chars: int = 1500):
     """Read any public URL as text through the intake (for checking APIs and pages)."""
     res = Intake().batch.remote([{"url": url, "kind": "text"}])[0]
@@ -2802,38 +2660,6 @@ def shot_test(url: str = "https://arxiv.org/abs/2211.17192"):
         fh.write(res["data"])
     print(f"Screenshot: {len(res['data']) / 1e3:.0f} KB -> data/test_videos/shot.png")
 
-
-
-@app.local_entrypoint()
-def thumb_test():
-    """Sample Short thumbnails (render/src/ShortThumb.tsx) -> data/test_videos/thumb-*.jpg, to check the template."""
-    from script import thumbs
-
-    samples = [thumbs.clean({"text": "Encryption is doomed?", "highlight": "encryption", "icon": "lock",
-                             "mood": "worried"}, "encryption"),
-               thumbs.clean({"text": "Amazon's free AI", "highlight": "AI", "icon": "brain", "mood": "shocked"}, "ai"),
-               thumbs.clean({"text": "GPUs cost HOW much?", "highlight": "GPUs", "icon": "cpu", "mood": "angry"}, "gpu")]
-    folder = os.path.join(_HERE, "data", "test_videos")
-    os.makedirs(folder, exist_ok=True)
-    from video import cast
-    samples[0]["lead"] = {"role": "human", "icon": "user", "costume": cast.look_for("human", {"outfit": "hoodie", "face": "mask",
-                                                                                          "hat": "none"}, "t", "hacker")}
-    samples[1]["lead"] = {"role": "animal", "icon": "brain", "costume": cast.look_for("animal", {"species": "fox"}, "t", "fox")}
-    samples[2]["lead"] = None                       # no characters in the story: the icon comes alive
-    drawn = {"test-satellite": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect x="70" y="70" width="60" '
-                               'height="60" rx="8" fill="#ffbe3d" stroke="#1b2a4a" stroke-width="5"/><rect x="10" y="85" width="55" '
-                               'height="30" fill="#4a8cff" stroke="#1b2a4a" stroke-width="4"/><rect x="135" y="85" width="55" '
-                               'height="30" fill="#4a8cff" stroke="#1b2a4a" stroke-width="4"/><circle cx="100" cy="100" r="12" '
-                               'fill="#1b2a4a"/></svg>'}
-    for lead in (None, samples[0]["lead"]):         # the video's own drawing on the thumbnail, alive or beside the lead
-        samples.append({**thumbs.clean({"text": "Satellites that breathe air", "highlight": "air", "icon": "satellite",
-                                        "mood": "shocked"}, "air"), "icon": "obj:test-satellite|satellite",
-                        "objects": drawn, "lead": lead})
-    for i, data in enumerate(render_thumb.map(samples), 1):
-        path = os.path.join(folder, f"thumb-{i}.jpg")
-        with open(path, "wb") as fh:
-            fh.write(data)
-        print(f"{path} ({len(data):,} bytes)")
 
 
 @app.function(image=app_image, secrets=secrets, timeout=120)
@@ -2890,52 +2716,6 @@ def research_check(title: str):
     for origin, url, chars in out["sources"]:
         print(f"  [{origin}] {url} ({chars:,} chars)")
     print("Notes:\n  " + "\n  ".join(out["notes"]))
-
-
-@app.local_entrypoint()
-def cast_test(seed: str = "gallery", sheets: int = 2, cover: bool = False):
-    """Sheets of random cast members (video/cast.py looks, render/src/reel/Cast.tsx drawings) ->
-    data/test_videos/cast-*.jpg, to check the drawings."""
-    import random
-
-    from video import cast
-
-    moods = ["calm", "happy", "worried", "shocked", "angry", "smug", "excited", "confused", "tired", "strained", "proud"]
-    poses = ["talk", "point", "wave", "think", "celebrate", "shrug", "facepalm", "flex"]
-    icons = ["lock", "cpu", "server", "coins", "smartphone", "database", "cloud", "key", "shield", "battery"]
-    rng = random.Random(seed)
-    jobs = []
-    for sheet in range(sheets):
-        members = []
-        for i, role in enumerate(["human"] * 5 + ["robot"] * 3 + ["animal"] * 3 + ["creature"]):
-            look = cast.random_look(role, f"{seed}-{sheet}", str(i))
-            members.append({"role": role, "costume": look, "icon": rng.choice(icons), "mood": rng.choice(moods),
-                            "pose": rng.choice(poses), "prop": rng.choice([None, None, "coffee", "pen", "megaphone"]),
-                            "caption": " ".join(str(v) for k, v in look.items() if isinstance(v, str) and v != "none")})
-        jobs.append({"members": members, "cols": 6, "cell": 420})
-    if cover:                                       # every part of every role at least once
-        L = cast.LOOKS
-        people = [{"role": "human", "costume": {"outfit": o, "hat": L["human"]["hat"][i % 11], "face": L["human"]["face"][i % 8],
-                                                "hair": L["human"]["hair"][i % 10], "build": L["human"]["build"][i % 4],
-                                                "skin": i % 6, "hair_color": i % 8, "pants": i % 6, "dark": i % 4}}
-                  for i, o in enumerate(L["human"]["outfit"])]
-        bots = [{"role": "robot", "costume": {"head": h, "body": L["robot"]["body"][i % 4], "legs": L["robot"]["legs"][i % 4],
-                                              "antenna": L["robot"]["antenna"][i % 5]}} for i, h in enumerate(L["robot"]["head"])]
-        beasts = [{"role": "animal", "costume": {"species": sp, "coat": i % 4}} for i, sp in enumerate(L["animal"]["species"])]
-        things = [{"role": "creature", "costume": {"limbs": lm, "eyes": L["creature"]["eyes"][i % 2]}, "icon": icons[i]}
-                  for i, lm in enumerate(L["creature"]["limbs"])]
-        everyone = people + bots + beasts + things
-        for i, m in enumerate(everyone):
-            m.update(mood=moods[i % len(moods)], pose=poses[i % len(poses)],
-                     caption=" ".join(str(v) for v in m["costume"].values() if isinstance(v, str) and v != "none"))
-        jobs = [{"members": everyone[i:i + 12], "cols": 6, "cell": 420} for i in range(0, len(everyone), 12)]
-    folder = os.path.join(_HERE, "data", "test_videos")
-    os.makedirs(folder, exist_ok=True)
-    for i, data in enumerate(render_thumb.starmap([(j, "CastGallery") for j in jobs]), 1):
-        path = os.path.join(folder, f"cast-{i}.jpg")
-        with open(path, "wb") as fh:
-            fh.write(data)
-        print(path)
 
 
 @app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=300)
@@ -3043,38 +2823,6 @@ def _pronounce_voice(script: dict, lock: str) -> dict:
     return {"wavs": out["wavs"], "said": {l["id"]: l.get("speak", l["text"]) for l in lines}}
 
 
-@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=1800)
-def _objects_test(concepts: list) -> dict:
-    """objects.ensure for real (Gemini draws, the sheet is rendered, Gemini checks), then a sheet of the results."""
-    from services import llm
-    from video import objects
-
-    volume.reload()
-    notes: list = []
-
-    def sheet(items):
-        return render_thumb.remote({"objects": dict(items), "names": [n for n, _ in items]}, "ObjectSheet")
-    drawn = objects.ensure(concepts, llm.tiered("draw"), llm.see_json, sheet, objects.store_load, objects.store_save, notes)
-    volume.commit()
-    final = sheet([(k, v) for k, v in drawn.items()]) if drawn else b""
-    meta = {k: objects.store.read(f"{objects.LIB}/{k}.json") if hasattr(objects, "store") else None for k in drawn}
-    return {"ready": list(drawn), "notes": notes, "sheet": final}
-
-
-@app.local_entrypoint()
-def objects_test(concepts: str = "stolen data bag,quantum computer,browser window,old padlock,hacker laptop"):
-    """Draw (or reuse) objects -> data/test_videos/objects.jpg, to judge the on-the-fly drawings."""
-    out = _wait(_objects_test.spawn([c.strip() for c in concepts.split(",") if c.strip()]))
-    print("ready:", out["ready"])
-    print("notes:", out["notes"])
-    if out["sheet"]:
-        path = os.path.join(_HERE, "data", "test_videos", "objects.jpg")
-        with open(path, "wb") as fh:
-            fh.write(out["sheet"])
-        print(path)
-
-
-
 @app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=300)
 def _remember_published() -> list:
     """Put every published episode's lines into the freshness memory (script/freshness.py), e.g. ones published
@@ -3100,56 +2848,6 @@ def remember_published():
 
 
 @app.function(image=app_image, secrets=secrets, timeout=300)
-def _draw_debug(concept: str, model: str) -> dict:
-    """One raw drawing request, to see why a reply comes back empty (finish reason, token counts)."""
-    import requests
-
-    from services import llm
-    from video import objects
-    captured = {}
-
-    def grab(prompt, **kw):
-        captured["prompt"] = prompt
-        return {"svg": ""}
-    objects.draw(concept, grab)
-    body = {"contents": [{"parts": [{"text": captured["prompt"]}]}],
-            "generationConfig": {"temperature": 0.6, "responseMimeType": "application/json",
-                                 "responseSchema": objects._SCHEMA}}
-    r = requests.post(llm._GEMINI_URL.format(model=model), headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
-                      json=body, timeout=240)
-    j = r.json() if r.text else {}
-    cand = (j.get("candidates") or [{}])[0]
-    text = "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", []) or [])
-    return {"http": r.status_code, "finish": cand.get("finishReason"), "usage": j.get("usageMetadata"),
-            "chars": len(text), "prompt_chars": len(captured["prompt"]), "error": (j.get("error") or {}).get("message", "")[:200]}
-
-
-@app.local_entrypoint()
-def draw_debug(concept: str = "memory stick", model: str = "gemini-3.5-flash"):
-    print(_draw_debug.remote(concept, model))
-
-
-
-@app.function(image=app_image, secrets=secrets, timeout=300)
-def _draw_debug2(concept: str, model: str) -> str:
-    """The drawing request through the same code path the pipeline uses (llm._gemini_request), error text kept."""
-    from services import llm
-    from video import objects
-    captured = {}
-    objects.draw(concept, lambda prompt, **kw: captured.update(prompt=prompt) or {"svg": ""})
-    try:
-        out = llm._gemini_request(model, captured["prompt"], 0.6, objects._SCHEMA)
-        return f"ok {len(out)} chars"
-    except Exception as exc:
-        return f"{type(exc).__name__}: {str(exc)[:400]}"
-
-
-@app.local_entrypoint()
-def draw_debug2(concept: str = "memory stick", model: str = "gemini-3.5-flash"):
-    print(_draw_debug2.remote(concept, model))
-
-
-@app.function(image=app_image, secrets=secrets, timeout=300)
 def _second_key_check(models: list) -> list:
     """The second Gemini key against each model: status only, the key itself is never shown."""
     import requests
@@ -3172,282 +2870,6 @@ def second_key_check(models: str = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5
     for line in _second_key_check.remote(models.split(",")):
         print(line)
 
-
-
-@app.function(image=app_image, volumes={"/data": volume}, timeout=1800)
-def _motion_demo(scale: float = 0.5, beats: list | None = None, given: dict | None = None,
-                 given_scenes: dict | None = None, series: str = "") -> dict:
-    """video/demo_motion.py (or a saved Short's beats) rendered as a Short: silent, fixed timings, objects and places
-    from the library (the rest show their fallbacks). No Gemini."""
-    import io
-    import wave
-
-    from video import demo_motion, objects
-
-    volume.reload()
-    scenes = [{"id": f"M{i + 1}", "narration": b["say"], "note": "", "do": b["do"], **_camera_of(b)}
-              for i, b in enumerate(beats or demo_motion.BEATS)]
-    script = {"title": "motion demo", "reel": True, "scenes": scenes, "series": series}
-    rate = 24000
-    wavs, durations = {}, {}
-    for s in scenes:
-        buf = io.BytesIO()
-        with wave.open(buf, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(rate)
-            w.writeframes(b"\x00\x00" * int(rate * demo_motion.SECONDS))
-        wavs[s["id"]], durations[s["id"]] = buf.getvalue(), demo_motion.SECONDS
-    drawn = {objects.slug(c): objects.store_load(objects.slug(c)) for c in objects.needed(scenes)}
-    drawn = {k: v for k, v in drawn.items() if v}
-    for name, svg in (given or {}).items():               # hand-made test drawings, cleaned like Gemini's
-        drawn[objects.slug(name)] = objects.sanitize(svg, objects.slug(name))
-    places = {objects.slug(c): objects.store_load(objects.slug(c), "scene") for c in objects.needed_scenes(scenes)}
-    places = {k: v for k, v in places.items() if v}
-    for name, svg in (given_scenes or {}).items():        # test places ("example:<name>" = one of SCENE_EXAMPLES)
-        svg = objects.SCENE_EXAMPLES[svg[8:]] if svg.startswith("example:") else svg
-        places[objects.slug(name)] = objects.sanitize(svg, objects.slug(name), "scene")
-    # captions too (no narration to time them from): each sentence's words spread evenly over its seconds
-    words = {s["id"]: [[w, round(i * (demo_motion.SECONDS - 0.4) / max(1, len(s["narration"].split())), 2),
-                        round((i + 0.9) * (demo_motion.SECONDS - 0.4) / max(1, len(s["narration"].split())), 2)]
-                       for i, w in enumerate(s["narration"].split())] for s in scenes}
-    out = render_episode.remote(script, wavs, durations, {}, save_as="test/motion-demo.mp4", scale=scale,
-                                aspect="portrait", objects=drawn, scenes=places, words=words)
-    sheet = None
-    if given:                                             # and the review sheet, with the parts-moved insets
-        names = [objects.slug(n) for n in given]
-        sheet = render_thumb.remote({"objects": {n: drawn[n] for n in names}, "names": names}, "ObjectSheet")
-    if given_scenes:
-        names = [objects.slug(n) for n in given_scenes]
-        sheet = render_thumb.remote({"objects": {n: places[n] for n in names}, "names": names, "wide": True}, "ObjectSheet")             if not given else sheet
-    return {"path": out["path"], "drawn": sorted(drawn), "notes": out.get("notes", []), "sheet": sheet}
-
-
-@app.local_entrypoint()
-def motion_demo(scale: float = 0.5, saved_short: str = ""):
-    """Silent render of video/demo_motion.py, or of a saved Short ({"short": {"beats"}}, optionally with
-    "objects": {name: svg} hand-made drawings to test moving parts without Gemini)."""
-    import json
-    saved = json.load(open(os.path.join(_HERE, saved_short), encoding="utf-8")) if saved_short else {}
-    beats = saved["short"]["beats"] if saved else None
-    out = _wait(_motion_demo.spawn(scale, beats, saved.get("objects"), saved.get("scenes"), (saved.get("short") or {}).get("series", "")))
-    print("drawn objects used:", out["drawn"])
-    print("notes:", out["notes"])
-    target = os.path.join(_HERE, "data", "test_videos", "motion-demo.mp4")
-    _fetch_render({"path": out["path"]}, target)
-    print(target)
-    if out.get("sheet"):
-        sheet = os.path.join(_HERE, "data", "test_videos", "parts-sheet.jpg")
-        with open(sheet, "wb") as fh:
-            fh.write(out["sheet"])
-        print(sheet)
-
-
-@app.function(image=render_image, cpu=16.0, memory=24576, timeout=3600, volumes={"/data": volume})
-def _fix_render(key: str, first: int, last: int, overrides: dict | None = None, theme: dict | None = None,
-                region: list | None = None, video: str | None = None) -> dict:
-    """Sentences first..last of episode `key`'s video re-rendered with today's renderer and stitched back in, the
-    rest of the video and the voice untouched (video/redo.py). Exact for videos whose render inputs were saved;
-    rebuilt from the script and the voice track for older ones. No secrets, no Gemini. `video`: patch this render
-    (the visual check, before the episode records it) and leave the episode record alone.
-    -> {"path" (the fixed video on the Volume), "preview", "mode", "notes", "frames"}"""
-    import json
-    import re
-    import subprocess
-    import time
-    from pathlib import Path
-
-    from video import props, redo, themes
-    from voice import timeline
-
-    volume.reload()
-    ep_file = Path(f"/data/episodes/{key}.json")
-    ep = json.loads(ep_file.read_text(encoding="utf-8")) if ep_file.is_file() else {}
-    if video:                                                 # a render the episode doesn't record yet
-        base = re.sub(r"\.checked[\d-]+(?=\.mp4$)", "", video)
-        current = Path("/data") / video
-    else:
-        if not ep.get("video"):
-            raise RuntimeError(f"episode {key} has no video yet")
-        base = ep.get("render_base") or ep["video"]           # the first render: its voice track and inputs
-        current = Path("/data") / (ep["fixes"][-1]["path"] if ep.get("fixes") else ep["video"])   # earlier fixes included
-    inputs_path = (Path("/data") / base).with_suffix(".inputs.json")
-    overrides = overrides or {}
-    notes: list = []
-
-    def probe(path) -> str:
-        return subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-af", "silencedetect=noise=-40dB:d=0.12",
-                               "-vn", "-f", "null", "-"], capture_output=True, text=True, timeout=300).stderr
-
-    def seconds_of(log: str) -> float:
-        h, m, s = re.search(r"Duration: (\d+):(\d+):([\d.]+)", log).groups()
-        return int(h) * 3600 + int(m) * 60 + float(s)
-
-    if inputs_path.is_file():
-        mode = "exact"
-        saved = json.loads(inputs_path.read_text(encoding="utf-8"))
-        reel, tl, look, words, aspect = saved["script"], saved["timeline"], saved["theme"], saved["words"], saved["aspect"]
-        drawn = {**saved["objects"], **overrides.get("objects", {})}
-        places = {**saved["scenes"], **overrides.get("scenes", {})}
-        if overrides:                                          # later fixes keep the new drawings
-            inputs_path.write_text(json.dumps({**saved, "objects": drawn, "scenes": places}), encoding="utf-8")
-    else:
-        mode = "rebuilt"
-        short = json.loads(Path(f"/data/episodes/{key}/script.json").read_text(encoding="utf-8"))
-        reel = {"title": short["title"], "reel": True,      # as script/reel_writer.as_reel_script shapes it
-                "scenes": [{"id": f"B{n + 1}", "narration": b["say"], "note": b.get("note", ""), "do": b["do"], **_camera_of(b),
-                            "beat": "", "joke": bool(b.get("joke"))} for n, b in enumerate(short["beats"])]}
-        aspect = "portrait"
-        flavour = (theme or {}).get("name") or "violet"
-        look = {**themes.BRAND, **next((f for f in themes.FLAVOURS if f["name"] == flavour), themes.FLAVOURS[0]),
-                "motif": (theme or {}).get("motif") or "dots"}
-        notes.append(f"colours: {look['name']} {look['motif']} (older videos don't record theirs)")
-        drawn, places = dict(overrides.get("objects", {})), dict(overrides.get("scenes", {}))
-        tl, words = _rebuild_timing(reel, (Path("/data") / base).with_suffix(".voice.wav"), first, last, probe, seconds_of)
-    scenes = reel["scenes"]
-    if not 1 <= first <= last <= len(scenes):
-        raise ValueError(f"the video has sentences 1 to {len(scenes)}")
-    built = props.build_reel(reel, tl, look, audio_name=None, aspect=aspect, words=words, objects=drawn, scenes=places)
-    used = " ".join(json.dumps(b["state"]) for b in built["beats"][first - 1:last])
-    for name in sorted(set(re.findall(r"obj:([a-z0-9-]+)\|", used))):
-        if name not in drawn:
-            notes.append(f"no drawing of '{name}' was kept: it shows its icon (pass one in --drawings)")
-    for name in sorted(set(re.findall(r"scene:([a-z0-9-]+)\|", used))):
-        if name not in places:
-            notes.append(f"no drawing of the place '{name}' was kept: it shows a standard set")
-    total = min(tl["total_frames"], round(seconds_of(probe(current)) * tl["fps"]))
-    p = redo.plan(tl["scenes"], first, last, total)
-    if region:                                                 # only this box is replaced (feathered edges)
-        p["region"] = [int(v) for v in region]
-
-    public = Path("/root/render/public")
-    public.mkdir(exist_ok=True)
-    for name in ("full", "mark"):
-        (public / f"brand_{name}.png").write_bytes(Path(f"/root/brand/logo_{name}.png").read_bytes())
-    Path("/tmp/props.json").write_text(json.dumps(built), encoding="utf-8")
-    subprocess.run(["npx", "remotion", "render", "src/index.ts", "Reel", "/tmp/part.mp4", "--props=/tmp/props.json",
-                    f"--frames={p['start']}-{p['end'] - 1}", "--concurrency=16", "--crf=16", "--log=error", "--muted"],
-                   cwd="/root/render", check=True, timeout=3000)
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(current), "-i", "/tmp/part.mp4", "-filter_complex",
-                    redo.splice_filter(p, tl["fps"], aspect), "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-crf", "17",
-                    "-preset", "slow", "-c:a", "copy", "-movflags", "+faststart", "/tmp/fixed.mp4"], check=True, timeout=1200)
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/fixed.mp4", "-vf", "scale=-2:960", "-c:v", "libx264",
-                    "-crf", "30", "-preset", "veryfast", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart",
-                    "/tmp/fixed_preview.mp4"], check=True, timeout=600)
-
-    fixes = ep.get("fixes", [])
-    if video:                                                 # the visual check's own patch: the record is left alone
-        target = Path("/data") / Path(base).parent / f"{Path(base).stem}.checked{first}-{last}.mp4"
-        target.write_bytes(Path("/tmp/fixed.mp4").read_bytes())
-        volume.commit()
-        return {"path": target.relative_to("/data").as_posix(), "preview": Path("/tmp/fixed_preview.mp4").read_bytes(),
-                "mode": mode, "notes": notes, "frames": [p["start"], p["end"]], "published": False, "title": reel["title"]}
-    target = Path("/data") / Path(base).parent / f"{Path(base).stem}.fix{len(fixes) + 1}.mp4"
-    target.write_bytes(Path("/tmp/fixed.mp4").read_bytes())
-    path = target.relative_to("/data").as_posix()
-    ep = json.loads(ep_file.read_text(encoding="utf-8"))      # fresh: the bot or the tick may have touched it
-    ep["render_base"] = base
-    ep["fixes"] = fixes + [{"sentences": [first, last], "at": time.time(), "path": path, "mode": mode}]
-    if ep.get("status") not in ("published", "uploading"):    # not on YouTube yet: this is the one to publish
-        ep["video"] = path
-        Path(f"/data/episodes/{key}").mkdir(parents=True, exist_ok=True)
-        Path(f"/data/episodes/{key}/preview.mp4").write_bytes(Path("/tmp/fixed_preview.mp4").read_bytes())
-    ep_file.write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
-    volume.commit()
-    return {"path": path, "preview": Path("/tmp/fixed_preview.mp4").read_bytes(), "mode": mode, "notes": notes,
-            "frames": [p["start"], p["end"]], "published": ep.get("status") in ("published", "uploading"),
-            "title": reel["title"]}
-
-
-def _rebuild_timing(reel: dict, wav_path, first: int, last: int, probe, seconds_of) -> tuple[dict, dict]:
-    """For a video rendered before its inputs were saved: the timeline and caption timings, from the voice track.
-    Sentence starts = the pauses nearest where the recogniser hears each sentence begin; the captions of the
-    sentences being redone (and the next, seen in the hand-off) are timed on each sentence's own audio, the way
-    the narrator timed them when the video was made."""
-    from video import redo
-    from voice import qwen, timeline
-
-    scenes = reel["scenes"]
-    wav = wav_path.read_bytes()
-    log = probe(wav_path)
-    seconds = seconds_of(log)
-    narrator = Narrator()
-    heard = redo.merge_heard([(c, narrator.hear.remote(wav, c[0], c[1])) for c in redo.chunks(seconds)])
-    timed = qwen.word_times(heard, " ".join(s["narration"] for s in scenes))
-    coarse, k = [], 0
-    for s in scenes:
-        coarse.append(timed[k][1] if k < len(timed) else coarse[-1] + 1.0)
-        k += len(s["narration"].split())
-    starts = redo.line_starts(redo.silences(log), coarse, first_at=timeline.REEL_LEAD_IN)
-    gap = timeline.REEL_GAP
-    durations = {s["id"]: starts[i + 1] - gap - starts[i] for i, s in enumerate(scenes[:-1])}
-    durations[scenes[-1]["id"]] = max(0.5, (timed[-1][2] if timed else seconds) - starts[-1] + 0.1)
-    tl = timeline.build(reel, durations, lead_in=starts[0], gap=gap, outro=timeline.OLD_SHORT_OUTRO, tail=timeline.REEL_TAIL)
-    words = {}
-    for i in range(first - 1, min(len(scenes), last + 1)):
-        end = starts[i + 1] - gap / 2 if i + 1 < len(scenes) else seconds
-        line = narrator.heard.remote(wav, starts[i], end, [scenes[i]["narration"]])[0]
-        words[scenes[i]["id"]] = [[w, round(max(s, starts[i]) - starts[i], 3), round(max(e, s + 0.05, starts[i] + 0.05) - starts[i], 3)]
-                                  for w, s, e in line]
-    return tl, words
-
-
-@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=3600)
-def fix_part(key: str, first: int, last: int, chat_id: int | None = None) -> None:
-    """/fix: re-render those sentences, then send the fixed video back on Telegram (the render runs without secrets)."""
-    from pathlib import Path
-
-    import bot
-    from episodes import runner
-    from services import telegram
-
-    chat = chat_id or telegram.owner_id()
-    try:
-        out = _fix_render.remote(key, first, last)
-    except Exception as exc:
-        telegram.send(chat, f"⚠️ Fixing sentences {first}-{last} failed: {type(exc).__name__}: {exc}"[:600])
-        return
-    what = f"sentence {first}" if first == last else f"sentences {first}-{last}"
-    text = (f"🔧 {out['title']}: {what} re-rendered ({out['mode']}) and stitched back in; the rest, voice included, "
-            "is unchanged.") + "".join(f"\n• {n}" for n in out["notes"])
-    volume.reload()
-    if out["published"]:
-        text += ("\nIt's already on YouTube, which can't swap a video's file: upload this one as a new Short and "
-                 "delete or unlist the old one if you want it there.")
-        telegram.send_video(chat, f"omnitek-{key}-fixed-preview.mp4", out["preview"], caption=text[:1000])
-        full = Path("/data") / out["path"]
-        telegram.send_document(chat, f"omnitek-{key}-fixed.mp4", full.read_bytes(), caption="Full quality, for YouTube")
-    else:
-        telegram.send(chat, text + "\nThis is now the video that gets published.")
-        bot.send_video_review(runner.episode(key), out["preview"], chat=chat)
-
-
-@app.local_entrypoint()
-def fix(episode: str, sentences: str, drawings: str = "", theme: str = "", motif: str = "", region: str = ""):
-    """Re-render some sentences of a finished video and stitch them back in (video/redo.py), e.g.
-    modal run modal_app.py::fix --episode 2026-12-07-2 --sentences 8 [--drawings data/test_scripts/x.json]
-    -> data/test_videos/fix/<episode>-fixed.mp4. --drawings: {"objects": {name: svg}, "scenes": {...}} to use instead
-    of (or where nothing kept) the video's own; --theme/--motif: the colours of videos older than saved inputs;
-    --region x,y,w,h: replace only that box of the frame (for an older video whose other drawings weren't kept)."""
-    import json
-
-    from video import objects, redo
-    first, last = redo.parse_sentences(sentences, 999)
-    overrides = {}
-    if drawings:
-        given = json.load(open(os.path.join(_HERE, drawings), encoding="utf-8"))
-        overrides = {"objects": {objects.slug(n): objects.sanitize(svg, objects.slug(n)) for n, svg in given.get("objects", {}).items()},
-                     "scenes": {objects.slug(n): objects.sanitize(svg, objects.slug(n), "scene")
-                                for n, svg in given.get("scenes", {}).items()}}
-    box = [int(v) for v in region.split(",")] if region else None
-    out = _wait(_fix_render.spawn(episode, first, last, overrides, {"name": theme, "motif": motif} if theme else None, box))
-    target = os.path.join(_HERE, "data", "test_videos", "fix", f"{episode}-fixed.mp4")
-    os.makedirs(os.path.dirname(target), exist_ok=True)
-    _fetch_render({"path": out["path"]}, target)
-    print(f"{out['mode']}: frames {out['frames']}, saved on the Volume as {out['path']}")
-    for n in out["notes"]:
-        print("  " + n)
-    print(target)
 
 
 @app.function(image=render_image, volumes={"/data": volume}, timeout=3600, cpu=8.0, memory=16384)   # no secrets
@@ -3487,122 +2909,6 @@ def _weekly_build(videos: list, out: str) -> dict:
                    check=True, timeout=1200)
     volume.commit()
     return {"path": out, "seconds": seconds, "preview": Path("/tmp/weekly_preview.mp4").read_bytes()}
-
-
-@app.function(image=render_image, volumes={"/data": volume}, timeout=300)          # no secrets
-def _qa_sheet(video: str, times: list) -> bytes:
-    """The visual check's contact sheet (video/qa.py): one frame at each time from a rendered video, in a grid with
-    white borders, as one JPEG."""
-    import subprocess
-    from pathlib import Path
-
-    from video import qa
-    volume.reload()
-    src = Path("/data") / video
-    for k, t in enumerate(times):
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{float(t):.2f}", "-i", str(src), "-frames:v", "1",
-                        "-vf", "scale=360:640", f"/tmp/qa{k:02d}.png"], check=True, timeout=60)
-    rows = -(-len(times) // qa.COLS)
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-framerate", "1", "-i", "/tmp/qa%02d.png", "-vf",
-                    f"tile={qa.COLS}x{rows}:padding=10:margin=10:color=white", "-frames:v", "1", "-q:v", "3", "/tmp/qa.jpg"],
-                   check=True, timeout=60)
-    return Path("/tmp/qa.jpg").read_bytes()
-
-
-def _visual_check(key: str, script: dict, out: dict, drawn: dict) -> tuple[dict, str]:
-    """Look at the finished Short and fix what's visibly wrong (video/qa.py): one vision call; when something
-    noticeable is flagged, one restaging call and a re-render of just those sentences. Returns the (maybe patched)
-    render result and a note for the review message. Never stops the video."""
-    from services import llm, settings
-    from video import qa
-    tl = out["timeline"]
-    beats = script["beats"]
-    picks = qa.cells(tl["scenes"], tl["fps"])
-    sheet = _qa_sheet.remote(out["path"], [t for _, t in picks])
-    found = qa.check(sheet, [(n, beats[n - 1]["say"]) for n, _ in picks], llm.see_json)
-    if not found:
-        return out, "visual check: nothing wrong seen"
-    seen = "; ".join(f"sentence {f['n']}: {f['problem']}" for f in found)
-    worth = {f["n"]: f["problem"] for f in found if f["severity"] >= qa.FIX_AT}
-    if not worth or settings.get("visual_fix") != "on":
-        return out, f"visual check saw: {seen}"
-    try:
-        return _visual_fix(key, script, out, drawn, worth, seen)
-    except Exception as exc:                           # the video goes ahead as it was, with what was seen
-        return out, f"visual check saw: {seen}. Couldn't fix it by itself ({type(exc).__name__}: {str(exc)[:120]}); /redo tries again"
-
-
-def _visual_fix(key: str, script: dict, out: dict, drawn: dict, worth: dict, seen: str) -> tuple[dict, str]:
-    """The fixing half of _visual_check: restage the sentences in `worth` and re-render just those."""
-    import json
-    from pathlib import Path
-
-    from script import director
-    from services import llm, store
-    from video import qa
-    beats = script["beats"]
-    new_beats, changed, note = director.restage(beats, script.get("title", ""), llm.tiered("write"), worth, set(drawn))
-    if not changed:
-        return out, f"visual check saw: {seen} ({note})"
-    # The render's container wrote this file: without a reload this one doesn't see it (FileNotFoundError on a first
-    # render), or sees the previous render's on a redo (owner, 2026-12-13: "visual checks skipped").
-    volume.commit()
-    volume.reload()
-    inputs_path = Path("/data") / Path(out["path"]).with_suffix(".inputs.json")
-    saved = json.loads(inputs_path.read_text(encoding="utf-8"))
-    for n in changed:
-        saved["script"]["scenes"][n - 1]["do"] = new_beats[n - 1]["do"]
-    inputs_path.write_text(json.dumps(saved), encoding="utf-8")
-    volume.commit()
-    runs = qa.fix_ranges(beats, new_beats, changed, "portrait", script.get("title", ""))
-    current, preview = out["path"], out.get("preview")
-    for first, last in runs:
-        fixed = _fix_render.remote(key, first, last, video=current)
-        current, preview = fixed["path"], fixed["preview"]
-    script["beats"] = new_beats
-    store.write(f"episodes/{key}/script.json", script)            # later fixes start from what's in the video now
-    done = ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in runs)
-    return {**out, "path": current, "preview": preview}, f"visual check saw: {seen}. Restaged and re-rendered sentence(s) {done}."
-
-
-@app.function(image=app_image, secrets=secrets, volumes={"/data": volume}, timeout=600)
-def _visual_check_test(key: str, original: bool = False) -> dict:
-    """The visual check's look-and-report half on an existing video (one vision call); nothing is changed.
-    original: the first render, before any /fix (older videos without saved inputs: times estimated from the words)."""
-    import json
-    from pathlib import Path
-
-    from services import analytics, llm
-    from video import qa
-    volume.reload()
-    ep = json.loads(Path(f"/data/episodes/{key}.json").read_text(encoding="utf-8"))
-    base = ep.get("render_base") or ep["video"]
-    beats = json.loads(Path(f"/data/episodes/{key}/script.json").read_text(encoding="utf-8"))["beats"]
-    inputs = (Path("/data") / base).with_suffix(".inputs.json")
-    if inputs.is_file():
-        tl = json.loads(inputs.read_text(encoding="utf-8"))["timeline"]
-        picks = qa.cells(tl["scenes"], tl["fps"])
-    else:                                              # spread by word count over the video's length
-        starts = [t for t, _ in analytics.sentence_times(ep, float(ep.get("video_seconds") or 55))] + [float(ep.get("video_seconds") or 55)]
-        scenes = [{"start_frame": round(starts[i] * 30), "frames": round((starts[i + 1] - starts[i]) * 30)} for i in range(len(beats))]
-        picks = qa.cells(scenes, 30)
-    video = base if original else (ep["fixes"][-1]["path"] if ep.get("fixes") else ep["video"])
-    sheet = _qa_sheet.remote(video, [t for _, t in picks])
-    return {"sheet": sheet, "found": qa.check(sheet, [(n, beats[n - 1]["say"]) for n, _ in picks], llm.see_json),
-            "sentences": [(n, beats[n - 1]["say"]) for n, _ in picks]}
-
-
-@app.local_entrypoint()
-def visual_check_test(episode: str, original: bool = False):
-    import json
-    out = _visual_check_test.remote(episode, original)
-    target = os.path.join(_HERE, "data", "test_videos", f"qa-{episode}.jpg")
-    with open(target, "wb") as fh:
-        fh.write(out["sheet"])
-    for n, say in out["sentences"]:
-        print(f"  {n}. {say}")
-    print("found:", json.dumps(out["found"], indent=1) if out["found"] else "nothing")
-    print(target)
 
 
 MUSIC_HOST = "https://incompetech.com/"
@@ -3726,29 +3032,6 @@ def _analytics_check() -> dict:
 @app.local_entrypoint()
 def analytics_check():
     print(_analytics_check.remote())
-
-
-@app.function(image=app_image, secrets=secrets, timeout=600)
-def _direct_test(short: dict) -> dict:
-    """The director pass alone on a saved Short (one Gemini call)."""
-    from script import director
-    from services import llm
-    beats, note = director.direct(short["beats"], short["title"], llm.tiered("write"))
-    return {**short, "beats": beats, "directed": note}
-
-
-@app.local_entrypoint()
-def direct_test(saved_short: str):
-    """Restage a saved Short with the director -> <same name>-directed.json, and print each picture and staging."""
-    import json
-    path = os.path.join(_HERE, saved_short)
-    saved = json.load(open(path, encoding="utf-8"))
-    out = _direct_test.remote(saved["short"])
-    print(out["directed"])
-    for i, b in enumerate(out["beats"], 1):
-        print(f"{i}. {b['say']}\n   picture: {b.get('picture', '')}\n   do: {json.dumps(b['do'], ensure_ascii=False)}")
-    with open(path.replace(".json", "-directed.json"), "w", encoding="utf-8") as fh:
-        json.dump({**saved, "short": out}, fh, ensure_ascii=False, indent=1)
 
 
 # --- 3D film (experiment): Gemini plans the film as data, Blender builds it, Reel lays captions/sound over it -----

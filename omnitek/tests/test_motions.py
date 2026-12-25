@@ -264,31 +264,6 @@ class TallScreen(unittest.TestCase):
         self.assertTrue(callable(one_row))
 
 
-class Director(unittest.TestCase):
-    BEATS = [{"say": "Satellites run out of fuel.", "note": "", "facts": [], "joke": False,
-              "do": [{"add": "sat", "thing": "satellite"}, {"drain": "sat"}]},
-             {"say": "So this one breathes air instead.", "note": "", "facts": [], "joke": False,
-              "do": [{"add": "n", "kind": "number", "value": "400km"}]}]
-
-    def test_a_better_staging_is_kept_with_its_picture(self):
-        from script import director
-        reply = {"beats": [{"n": 2, "picture": "Air streams into the satellite's scoop and it surges ahead.",
-                            "do_json": '[{"emit": "sat", "stuff": "air"}, {"fly": "sat", "dir": "right", "at": 0.5}]'}]}
-        out, note = director.direct([dict(b) for b in self.BEATS], "T", lambda p, **k: reply)
-        self.assertEqual(out[1]["do"][1]["fly"], "sat")
-        self.assertIn("scoop", out[1]["picture"])
-        self.assertEqual(out[0]["do"], self.BEATS[0]["do"])                    # not restaged: kept
-        self.assertIn("staged 1", note)
-
-    def test_a_worse_or_broken_staging_is_refused(self):
-        from script import director
-        worse = {"beats": [{"n": 1, "picture": "", "do_json": '[{"add": "a"}, {"add": "b"}, {"add": "c"}]'}]}
-        out, note = director.direct([dict(b) for b in self.BEATS], "T", lambda p, **k: worse)
-        self.assertEqual(out[0]["do"], self.BEATS[0]["do"])
-        self.assertIn("kept the writer", note)
-        out, note = director.direct([dict(b) for b in self.BEATS], "T", lambda p, **k: 1 / 0)
-        self.assertEqual(out, self.BEATS)
-
 
 if __name__ == "__main__":
     unittest.main()

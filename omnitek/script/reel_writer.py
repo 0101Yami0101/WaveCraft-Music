@@ -112,12 +112,9 @@ _BEATS_SCHEMA = {"type": "OBJECT", "properties": {
 
 
 def _example() -> str:
-    """A few beats of the hand-written demo, showing the format and the level of staging wanted."""
-    from video import demo_reel
-    picks = [demo_reel.BEATS[i] for i in (0, 1, 5, 11)]
-    return json.dumps([{"say": b["say"], "note": b["note"], "do_json": json.dumps(b["do"])} for b in picks],
-                      ensure_ascii=False, indent=1)
-
+    """The old 2D staging example (video/demo_reel.py) is gone with the 2D reels (2026-12-25); the film prompt never
+    showed it."""
+    return ""
 
 def _parse(reply: dict) -> list[dict]:
     out = []
@@ -286,8 +283,6 @@ def _story_problems(beats: list[dict], film: bool = False) -> list[str]:
         n = sum(1 for a in b["do"] if is_motion(a))
         if n > MAX_ACTIONS:
             found.append(f"sentence {i}: {n} actions at once is busy; keep the ones that show what it says")
-    if not film:                                     # a 3D film's lines carry no 2D stage to pace
-        found += _pacing_problems(beats)
     found += hook_problems(beats)
     found += reading_problems(beats)
     found += tight_problems(beats)
@@ -475,59 +470,6 @@ def close_with_question(beats: list[dict], question: str = "") -> list[str]:
     return notes
 
 
-def still_seconds(say: str, do: list) -> float:
-    """The longest stretch of a sentence with nothing new on screen (seconds, at the narrator's pace): what
-    appears or changes holds the eye for CHANGE_HOLD; a motion for as long as it plays."""
-    from video import motions, stage
-    dur = max(1.5, len(say.split()) / WORDS_PER_SECOND)
-    busy, moving = [], []
-    for a in do:
-        if not isinstance(a, dict):
-            continue
-        verb = motions.is_motion(a)
-        if verb:
-            moving.append(motions.clean(a, verb))
-        elif any(k in a for k in ("add", "set", "send", "remove", "backdrop", "bigtext", "caption", "check", "focus")
-                 + stage.FX):
-            busy.append((0.0, CHANGE_HOLD * (1.5 if "send" in a else 1.0)))
-    for m in motions.schedule(moving):
-        busy.append((m["at"] * dur, (m["at"] + m["dur"]) * dur))
-    t, gap = 0.0, 0.0
-    for a, b in sorted(busy):
-        gap = max(gap, a - t)
-        t = max(t, b)
-    return round(max(gap, dur - t), 1)
-
-
-def _pacing_problems(beats: list[dict]) -> list[str]:
-    """Sentences that sit still too long (owner, 2026-12-08: retention; a Short loses people on a frozen frame)."""
-    found = []
-    for i, b in enumerate(beats, 1):
-        still = still_seconds(b["say"], b["do"])
-        if still > MAX_STILL:
-            found.append(f"sentence {i}: about {still:.0f} s with nothing new on screen; spread 2-4 actions through it "
-                         "with \"at\" (0-1) so something happens every couple of seconds")
-    return found
-
-
-def _staging_problems(i: int, do: list, first: bool = False) -> list[str]:
-    """One sentence's staging, judged the way a viewer sees it (owner, 2026-12-05: "items on screen with no context,
-    connection or meaning")."""
-    from video import cast
-    found = []
-    adds = [a for a in do if isinstance(a, dict) and "add" in a]
-    if not any(isinstance(a, dict) and any(k in a for k in ACTED) for a in do):
-        found.append(f"sentence {i}: nothing is ACTED out; show what the sentence says with ACTIONS (hold, pour, "
-                     "emit, break, transform, hit, spin, grow, send...), not just things appearing or changing labels")
-    if len(adds) > (2 if first else 1):
-        found.append(f"sentence {i}: brings on {len(adds)} things at once; bring them on one at a time, when needed")
-    for a in adds:
-        if a.get("kind") == "character" and a.get("role") in ("human", "animal") and cast.is_thing(a["add"], a.get("label")):
-            found.append(f"sentence {i}: \"{a.get('label') or a['add']}\" is a thing, not a person: make it a creature "
-                         "(the thing itself with a face) or an object")
-    return found
-
-
 def _problems(beats: list[dict], sheet: dict, target: int, film: bool = False) -> list[str]:
     """What the code found wrong (before its own fixes), in words the model can act on. film=True: lines for the 3D
     film, so nothing about the 2D stage (script/film_writer.py films them and checks the film)."""
@@ -557,10 +499,6 @@ def _problems(beats: list[dict], sheet: dict, target: int, film: bool = False) -
         shown = unsupported_numbers(_shown_text(b["do"]), sheet)
         if shown:
             found.append(f"sentence {i}: number(s) shown on screen but not in the fact sheet: {', '.join(sorted(shown))}")
-        if not film and not b["do"] and not b.get("cta"):
-            found.append(f"sentence {i}: nothing happens on stage; give it at least one action")
-        if not film:
-            found += _staging_problems(i, b["do"], first=i == 1)
         if b.get("cta"):
             continue
         if len(b["say"].split()) > BEAT_WORDS + 2:
@@ -571,11 +509,6 @@ def _problems(beats: list[dict], sheet: dict, target: int, film: bool = False) -
     things = {str(a["add"]) for b in beats for a in b["do"] if isinstance(a, dict) and "add" in a}
     if len(things) > MAX_THINGS:
         found.append(f"{len(things)} different things over the Short; use at most {MAX_THINGS}")
-    if not film and beats and not any("add" in a for a in beats[0]["do"]):
-        found.append("sentence 1 must put something on stage immediately (the video opens on it)")
-    if not film:
-        _, notes = stage.compile_beats(beats)
-        found += [f"stage: {n}" for n in notes[:8]]
     found += [f"opening: {n}" for n in style.check_hook([{"narration": b["say"]} for b in beats])]
     return found
 
@@ -876,9 +809,11 @@ def _for_film(prompt: str, facts: str) -> str:
 
 
 def write_short(topic: dict, sheet: dict, seconds: int = SHORT_SECONDS, tone: str = "deadpan", note: str = "",
-                chat_json=None, film: bool = False) -> dict:
+                chat_json=None) -> dict:
     """{"title", "beats": [{"say", "note", "do", "facts"}], "issues", "words", "description", "sources"}.
-    film=True: lines written for the 3D film (FILM_PICTURE), no 2D staging; script/film_writer.py films them."""
+    Lines written for the 3D film (FILM_PICTURE); script/film_writer.py films them. (The 2D reels and their staging
+    are gone, 2026-12-25.)"""
+    film = True
     from video import stage
     from voice import qwen
 
@@ -1129,9 +1064,6 @@ Return ONLY JSON: {{"title": "{title}", "beats": [...], "notes": []}}""", temper
     # 4b. the director: each final sentence storyboarded and staged to show exactly what it says
     # (a 3D film is staged by script/film_writer.py instead: the 2D stage isn't shown)
     directed = ""
-    if not film:
-        from script import director
-        beats, directed = director.direct(beats, title, own or llm.tiered("write"))
     hook_words = getattr(judged, "hook_words", "")
     if not film and beats and hook_words and not any(isinstance(a, dict) and "bigtext" in a for a in beats[0]["do"]):
         beats[0]["do"] = list(beats[0]["do"]) + [{"bigtext": hook_words}]      # the restaging keeps the hook's words

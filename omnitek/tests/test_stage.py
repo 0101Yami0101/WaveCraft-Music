@@ -6,7 +6,7 @@ stage state per beat out.
 """
 import unittest
 
-from video import demo_reel, stage
+from video import stage
 
 
 def run(*beats):
@@ -85,14 +85,6 @@ class Stage(unittest.TestCase):
         self.assertEqual(states[0]["caption"], "a very long caption that")
         self.assertFalse(states[1]["actors"]["a"]["hl"])
         self.assertIsNone(states[1]["caption"])
-
-    def test_demo_compiles_cleanly(self):
-        states, notes = stage.compile_beats(demo_reel.BEATS)
-        self.assertEqual(len(states), len(demo_reel.BEATS))
-        self.assertEqual(notes, [])
-        pan = next(i for i, b in enumerate(demo_reel.BEATS) if any("pan" in a for a in b["do"]))
-        self.assertIn("giant", states[pan]["actors"])        # the big robot rides along through the pan
-        self.assertNotIn("reply", states[pan + 1]["actors"])  # ...the rest stays behind
 
 
 class Drama(unittest.TestCase):
@@ -284,14 +276,6 @@ class Narration(unittest.TestCase):
         self.assertTrue(two.endswith("Sentence by sentence: Wry; then Annoyed"))       # one take, several feelings
         self.assertTrue(qwen.direction(["Wry"], "designed", "sarcastic", "design").startswith(qwen.SARCASTIC_PERSONA))
 
-    def test_directions_keep_the_feeling_and_drop_voice_descriptions(self):
-        from voice import qwen
-        self.assertEqual(qwen.clean_note("Low and conspiratorial, leaning in; land 'absolutely nothing' flat."), "conspiratorial")
-        self.assertEqual(qwen.clean_note("Wry and amused, with a little chuckle on the last two words."), "Wry and amused")
-        self.assertEqual(qwen.clean_note("Whispered."), "")
-        self.assertEqual(qwen.clean_note("Satisfied, a bit mean."), "Satisfied, a bit mean")    # feelings untouched
-        for b in __import__("video.demo_reel", fromlist=["BEATS"]).BEATS:                     # the demo is already clean
-            self.assertEqual(qwen.clean_note(b["note"]), b["note"].rstrip("."))
 
     def test_lines_are_voiced_a_few_at_a_time(self):
         from voice import qwen

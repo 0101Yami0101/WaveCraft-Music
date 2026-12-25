@@ -240,15 +240,6 @@ class StageStaysReadable(unittest.TestCase):
         st, _ = stage.compile_beats([{"say": "a", "do": [{"add": "browser", "kind": "character", "role": "human"}]}])
         self.assertEqual(st[0]["actors"]["browser"]["role"], "creature")
 
-    def test_writer_checks_staging(self):
-        found = reel_writer._staging_problems(3, [{"add": "x"}, {"add": "y"}])
-        self.assertTrue(any("nothing is ACTED" in f for f in found))
-        self.assertTrue(any("2 things at once" in f for f in found))
-        self.assertTrue(any("is a thing" in f for f in
-                            reel_writer._staging_problems(2, [{"add": "browser", "kind": "character", "role": "human"},
-                                                              {"send": "x", "from": "a", "to": "b"}])))
-        self.assertEqual(reel_writer._staging_problems(2, [{"send": "x", "from": "a", "to": "b"}]), [])
-
 
 if __name__ == "__main__":
     unittest.main()
